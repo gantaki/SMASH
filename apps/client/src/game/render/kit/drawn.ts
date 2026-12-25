@@ -133,7 +133,7 @@ export function underDrawingPart(d: Drawing, geometry: THREE.BufferGeometry, col
 export const planks = (tint: THREE.ColorRepresentation = 0xffffff): THREE.MeshToonMaterial => toon(tint, arenaTexture("planks", THREE.RepeatWrapping));
 /** Dark timber for posts and beams; the drawing is mirrored across its grain, where its sides do not meet. */
 export const timber = (tint: THREE.ColorRepresentation = 0xffffff): THREE.MeshToonMaterial => toon(tint, arenaTexture("timber", THREE.MirroredRepeatWrapping));
-/** A crate's face, whole on each side of a box with 0..1 UVs on its faces (`G.box`). */
+/** A crate's face, whole on each side of a box with 0..1 UVs on its faces (`crateGeometry`). */
 export const crateFaces = (tint: THREE.ColorRepresentation = 0xffffff): THREE.MeshToonMaterial => toon(tint, arenaTexture("crate"));
 
 /** The walls' masonry, laid in meters (`masonryBox`), in a part's old flat tone. */
@@ -142,3 +142,14 @@ export const dressedMasonry = (tone: THREE.ColorRepresentation): THREE.MeshToonM
 export const dressedBlock = (tone: THREE.ColorRepresentation): THREE.MeshToonMaterial => toon(underDrawing(tone, STONE_BLOCK_MEAN), arenaTexture("stone-block"));
 /** The stone's plain grain, for shapes laid with `laidInMetres` or `cylinderInMetres`, in a part's old tone. */
 export const dressedGrain = (tone: THREE.ColorRepresentation): THREE.MeshToonMaterial => toon(underDrawing(tone, STONE_GRAIN_MEAN), arenaTexture("stone-grain", THREE.RepeatWrapping));
+
+/** A unit disc under one drawing in fixtures.webp. Leave a narrow margin for mip filtering.
+ * The UVs belong to the disc, so every mechanism can share the same atlas unchanged. */
+const FACE = { socket: [0.25, 0.75], pad: [0.75, 0.75], hide: [0.25, 0.25], coals: [0.75, 0.25] } as const;
+export function fixtureFace(name: keyof typeof FACE): THREE.CircleGeometry {
+  const [u, v] = FACE[name];
+  const disc = new THREE.CircleGeometry(1, 48);
+  const uv = disc.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u + (uv.getX(i) - 0.5) * 0.49, v + (uv.getY(i) - 0.5) * 0.49);
+  return disc.rotateX(-Math.PI / 2);
+}

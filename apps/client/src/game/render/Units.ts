@@ -23,6 +23,8 @@ import { CounterShell } from "./counterShell.ts";
 import { CandleFlames } from "./candleFlames.ts";
 import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
+import { waxThread } from "./vfx/wick/Thread.ts";
+import { buildAnchor, buildCrane, buildHoglet, buildJar, buildStandard, buildTicker, companionPaint } from "./kit/CompanionModels.ts";
 import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
@@ -2449,7 +2451,7 @@ export class CompanionView {
   /** Her Votives: the flames on their candles, the glyph of their circle, how far they have settled, where the glyph is traced from. */
   private votive?: { flames: CandleFlames; glyph: GlyphRing; down: number; start: number | null };
   /** An effigy's thread along the floor to the champion it stands for (tether). */
-  private thread?: THREE.Mesh;
+  private thread?: ReturnType<typeof waxThread>;
   /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
@@ -2555,15 +2557,13 @@ export class CompanionView {
       }
       limb(body, dark, V(0.06, 0.74, 0.2), V(0.34, 1.0, 0.52), 0.015, 0.015);
       add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
-      this.thread = new THREE.Mesh(G.line, basic(0xf3e3b3, 0.5, true));
-      this.thread.position.y = 0.06;
-      this.thread.visible = false;
+      this.thread = waxThread();
       // Its link on the floor (EffigyAbility.link): who stands inside it is the one the wax takes. Faint while it holds nobody.
       const doll = getChampion("wick").abilities.ultimate;
       this.linkRing = new THREE.Mesh(G.ring, basic(0xf3e3b3, LINK_RING_IDLE, true));
       this.linkRing.scale.setScalar(doll?.kind === "effigy" ? doll.link : 6);
       this.linkRing.position.y = 0.045;
-      root.add(this.thread, this.linkRing);
+      root.add(this.thread.mesh, this.linkRing);
     } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
       // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
       body.position.y = 1.8;
@@ -2601,80 +2601,18 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
     } else if (kind === "hoglet") {
-      // A small porcupine on all fours: a round umber back full of short bone quills with magenta tips, a pale snout.
-      const { M, add } = builder(body, this.mats);
-      const fur = M(0x5a4330);
-      const pale = M(0xb09676);
-      const dark = M(0x2a211a);
-      const bone = M(0xf4f0dc);
-      const venom = M(0xe455c8);
-      add(G.sphere, fur, 0, 0.42, 0, [0.46, 0.4, 0.52]);
-      const head = new THREE.Group();
-      head.position.set(0, 0.38, 0.46);
-      body.add(head);
-      add(G.sphere, pale, 0, 0, 0, [0.2, 0.18, 0.22], head);
-      add(G.sphere, dark, 0, -0.02, 0.2, [0.05, 0.045, 0.05], head);
-      for (const sx of [-1, 1]) add(G.sphere, dark, sx * 0.09, 0.07, 0.1, [0.03, 0.035, 0.03], head);
-      this.head = head;
-      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-      // Quills all over the back, pointing up and out.
-      for (let ring = 0; ring < 3; ring++) {
-        const n = 5 + ring * 3;
-        const tilt = 0.25 + ring * 0.45;
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * TAU + ring * 0.4;
-          const dir = V(Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt) * 1.1 - 0.12).normalize();
-          const from = V(0, 0.42, 0).addScaledVector(dir, 0.36);
-          const mid = from.clone().addScaledVector(dir, 0.26);
-          limb(body, bone, from, mid, 0.03, 0.018);
-          limb(body, venom, mid, mid.clone().addScaledVector(dir, 0.1), 0.018, 0.004);
-        }
-      }
-      for (const [x, z] of [
-        [-0.2, 0.26],
-        [0.2, 0.26],
-        [-0.2, -0.26],
-        [0.2, -0.26],
-      ] as const) {
-        const leg = new THREE.Group();
-        leg.position.set(x, 0.2, z);
-        body.add(leg);
-        add(G.sphere, dark, 0, -0.1, 0.03, [0.08, 0.1, 0.1], leg);
-        this.legs.push(leg);
-      }
+      const hog = buildHoglet(body, companionPaint(this.mats));
+      this.spinner = hog.back;
+      this.head = hog.head;
+      this.legs.push(...hog.legs);
     } else if (kind === "ticker") {
-      // A wind-up mine: a round brass shell with a patina band and a fuse light on top, a key in its back, four little
-      // legs. The light is the tell: dark while it lies, lit and quicker as its fuse runs down.
-      const { M, add } = builder(body, this.mats);
-      const brass = M(0xc9a23f);
-      const patina = M(0x2f9d7a);
-      const iron = M(0x363b38);
-      add(G.sphere, brass, 0, 0.42, 0, [0.34, 0.3, 0.34]);
-      add(new THREE.TorusGeometry(0.335, 0.045, 6, 18), patina, 0, 0.42, 0).rotation.x = Math.PI / 2;
-      add(new THREE.CylinderGeometry(0.07, 0.09, 0.1, 8), iron, 0, 0.72, 0);
-      // Warm amber, not red: red is the enemy's colour.
-      this.halo = new THREE.Mesh(G.sphere, basic(0xffc35a, 0.9));
-      this.halo.scale.setScalar(0.07);
+      const mine = buildTicker(body, companionPaint(this.mats));
+      this.head = mine.key;
+      this.legs.push(...mine.legs);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xffc35a, 0.94));
       this.halo.position.y = 0.8;
+      this.halo.visible = false;
       body.add(this.halo);
-      const key = new THREE.Group();
-      key.position.set(0, 0.46, -0.36);
-      body.add(key);
-      add(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 6), iron, 0, 0, 0.04, undefined, key).rotation.x = Math.PI / 2;
-      for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.07, 0.022, 6, 10), brass, sx * 0.07, 0, -0.03, undefined, key);
-      this.head = key;
-      for (const [x, z] of [
-        [-0.2, 0.2],
-        [0.2, 0.2],
-        [-0.2, -0.2],
-        [0.2, -0.2],
-      ] as const) {
-        const leg = new THREE.Group();
-        leg.position.set(x, 0.24, z);
-        body.add(leg);
-        add(G.box, iron, 0, -0.12, 0.02, [0.06, 0.24, 0.07], leg);
-        this.legs.push(leg);
-      }
     } else if (kind === "tadpole") {
       // A tadpole in a bubble of spit: a dark blue head and a tail, pale under it, two eyes. The bubble is its whole
       // look: small while it drifts to its host, closed round the host while it rides (update), where it swims about.
@@ -2735,25 +2673,7 @@ export class CompanionView {
       this.halo.position.y = 1.3;
       body.add(this.halo);
     } else if (kind === "anchor") {
-      // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
-      // a few links of chain on the floor beside it. Whirled on its chain, then thrown crown first (anchorLay.ts).
-      const { M, add } = builder(body, this.mats);
-      const iron = M(0x4d5d6b);
-      const worn = M(0x8fb3c9);
-      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-      limb(body, iron, V(0, 0.14, 0), V(0, 1.4, 0), 0.1, 0.075);
-      // The arms: half a ring, open upward, with a fluke on each tip.
-      add(new THREE.TorusGeometry(0.52, 0.09, 6, 14, Math.PI), iron, 0, 0.66, 0).rotation.z = Math.PI;
-      for (const sx of [-1, 1]) add(G.cone, worn, sx * 0.52, 0.8, 0, [0.17, 0.34, 0.1]);
-      add(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 6), iron, 0, 1.22, 0).rotation.x = Math.PI / 2;
-      add(new THREE.TorusGeometry(0.14, 0.04, 6, 12), worn, 0, 1.54, 0);
-      for (let i = 0; i < 4; i++) {
-        const link = add(new THREE.TorusGeometry(0.09, 0.03, 5, 8), iron, 0.3 + i * 0.15, 0.06, -0.34 - i * 0.07);
-        link.rotation.x = Math.PI / 2;
-        link.rotation.y = i % 2 ? 0.5 : 0;
-        this.loose.push(link);
-      }
-      // Big enough to read as cover from above. Turned first about the vertical, then tipped (anchorLay.ts).
+      this.loose.push(buildAnchor(body, companionPaint(this.mats)));
       body.scale.setScalar(ANCHOR_SCALE);
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
@@ -2763,23 +2683,7 @@ export class CompanionView {
       add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
       add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
-      // Korean clay onggi jar with a tied chili-coral cloth lid. Built about its middle, which it tumbles on.
-      const ball = this.addBall(kind);
-      const y = -ball.position.y;
-      const { M, add } = builder(ball, this.mats);
-      const clay = M(0x522b29);
-      const iron = M(0x281e24);
-      const cloth = M(0xff5c8a);
-      const cream = M(0xfff0d6);
-      add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42 + y, 0);
-      add(G.sphere, clay, 0, 0.45 + y, 0, [0.54, 0.42, 0.54]);
-      add(new THREE.TorusGeometry(0.38, 0.07, 8, 16), iron, 0, 0.78 + y, 0).rotation.x = Math.PI / 2;
-      add(new THREE.CylinderGeometry(0.46, 0.48, 0.14, 16), cloth, 0, 0.88 + y, 0);
-      add(new THREE.TorusGeometry(0.36, 0.045, 6, 16), cream, 0, 0.8 + y, 0).rotation.x = Math.PI / 2;
-      this.halo = new THREE.Mesh(G.sphere, basic(0xff5c8a, 0.25, true));
-      this.halo.scale.setScalar(0.68);
-      this.halo.position.y = 0.55 + y;
-      ball.add(this.halo);
+      buildJar(this.addBall(kind), companionPaint(this.mats));
     } else if (kind === "stake") {
       // The stake in flight, the same one that will stand (StakeModel.ts): turned end over end about its middle, so
       // that it comes down foot first. Thrown and gone; what stays is the obstacle.
@@ -2790,24 +2694,7 @@ export class CompanionView {
       body.add(spinner);
       this.spinner = spinner;
     } else if (kind === "crane") {
-      // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
-      // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
-      const { M, add } = builder(body, this.mats);
-      const sheet = M(0xfff4ec);
-      const paper = M(0xffb6a3);
-      const crease = M(0xc9655a);
-      add(G.oct, sheet, 0, 0, 0, [0.16, 0.14, 0.3]);
-      add(G.box, sheet, 0, 0.16, 0.3, [0.05, 0.36, 0.05]).rotation.x = 0.7;
-      add(G.box, crease, 0, 0.27, 0.5, [0.04, 0.04, 0.16]).rotation.x = 0.5;
-      add(G.box, paper, 0, 0.14, -0.34, [0.05, 0.34, 0.05]).rotation.x = -0.8;
-      for (const sx of [-1, 1]) {
-        const wing = new THREE.Group();
-        wing.position.set(sx * 0.08, 0.04, 0);
-        body.add(wing);
-        add(G.box, paper, sx * 0.3, 0, 0, [0.6, 0.02, 0.32], wing);
-        add(G.box, crease, sx * 0.3, 0.012, 0, [0.6, 0.012, 0.03], wing);
-        this.wings.push(wing);
-      }
+      this.wings.push(...buildCrane(body, companionPaint(this.mats)));
       body.position.y = 1.8;
     } else if (kind === "spirit") {
       // Efua's Spirit is drawn by her module (vfx/efua/): this view has only what lies round it, no body of its own.
@@ -2836,21 +2723,7 @@ export class CompanionView {
       add(new THREE.TorusGeometry(0.45, 0.055, 6, 20), ivory, 0, 0.08, 0).rotation.x = Math.PI / 2;
       add(new THREE.TorusGeometry(0.28, 0.045, 6, 16), rose, 0.25, 1.92, 0).rotation.x = 1.1;
     } else if (kind === "standard") {
-      // Grakk's legion Standard (a placeholder): an iron-shod oak pole with a crossbar, the legion's cloth hanging from
-      // it in red with a gold border, a gold boss on top. No face: it is a thing. Its ring of guard is drawn round it
-      // on the floor while it stands (update).
-      const { M, add } = builder(body, this.mats);
-      const oak = M(0x5a3b22);
-      const iron = M(0x3b3d42);
-      const cloth = M(0xa8231f);
-      const gold = M(0xffc93c);
-      add(new THREE.ConeGeometry(0.07, 0.3, 6), iron, 0, 0.15, 0).rotation.x = Math.PI;
-      add(new THREE.CylinderGeometry(0.05, 0.06, 2.5, 8), oak, 0, 1.55, 0);
-      add(G.box, oak, 0, 2.55, 0, [0.95, 0.07, 0.07]);
-      add(G.box, cloth, 0, 1.95, 0.04, [0.82, 1.1, 0.03]);
-      add(G.box, gold, 0, 1.38, 0.04, [0.84, 0.08, 0.035]);
-      for (const sx of [-1, 1]) add(G.box, gold, sx * 0.41, 1.95, 0.04, [0.05, 1.1, 0.035]);
-      add(G.sphere, gold, 0, 2.82, 0, [0.12, 0.12, 0.12]);
+      buildStandard(body, companionPaint(this.mats));
       if (standard.command.kind === "post" && standard.command.aura) {
         this.lightRing = new THREE.Mesh(G.hairline, basic(0xffc93c, 0.5));
         this.lightRing.scale.setScalar(standard.command.aura.radius);
@@ -2968,15 +2841,14 @@ export class CompanionView {
    * An effigy's thread: drawn along the floor from where it stands to `to`, the champion it stands for; none when
    * `to` is null (the viewer does not see that champion).
    */
-  tether(to: { x: number; z: number } | null, holds = !!to): void {
+  tether(to: { x: number; z: number } | null, holds = !!to, time = 0): void {
     if (!this.thread) return;
     if (this.linkRing) this.linkRing.material.opacity = holds ? LINK_RING_HELD : LINK_RING_IDLE;
-    this.thread.visible = !!to;
+    this.thread.mesh.visible = !!to;
     if (!to) return;
     const dx = to.x - this.root.position.x;
     const dz = to.z - this.root.position.z;
-    this.thread.rotation.y = Math.atan2(dx, dz);
-    this.thread.scale.set(0.09, 1, Math.max(0.01, Math.hypot(dx, dz)));
+    this.thread.set(dx, dz, time);
   }
 
   /** The Lantern Moth's reach, drawn on the ground while it hangs its light. */
@@ -3343,7 +3215,7 @@ export class CompanionView {
       const rolling = c.mode === "roll";
       const curled = c.mode === "cover" || rolling;
       this.spin = rolling ? this.spin + Math.hypot(c.vx, c.vz) * dt * 1.6 : 0;
-      this.body.rotation.x = this.spin;
+      if (this.spinner) this.spinner.rotation.x = this.spin;
       const speed = Math.hypot(c.vx, c.vz);
       const sw = !curled && speed > 0.8 ? Math.sin(time * 26) * 0.8 : 0;
       this.legs.forEach((leg, i) => {

@@ -451,7 +451,8 @@ view without editing `Fx.ts` or `GameView.ts`:
 | `frame(c, dt)` | every frame | what lasts: a channel's area, a status on a unit, a companion's light, a held zone |
 | `projectile(p, x, z, dx, dz, c, dt)` | every projectile in flight | its trail (true: no plain sparks); with `flight` in its code's hooks, its head too (no core) |
 | `cast(…)`, `channel(…)` | every frame of a wind-up, of a channel | what gathers in the hand, what the channel holds |
-| `head(p, state)` | when the view makes a projectile's look | true for a shot it draws whole though the shot is not of its kit (Senba's Return to Sender gives back an enemy's shot as her dart): the view makes no core for it |
+| `head(p, state)` | when a shot first appears | draws its head in place of the core. Other modules can attach a line or a trail |
+| `returns(p, state)` | on first sight, or on impact for a point-blank shot | takes over a foreign projectile's flight and impact. The shot still carries its original ability ID |
 | `presence(unit, c)` | every frame, for each champion | how much of that champion's body to show, 0..1 (undefined: the module has no say; the least of all modules' answers wins): an effect that takes the body's place (Senba's flock of cranes, a champion turned into a paper frog). Presentation only: the sim still has the body where it is |
 | `clear()` | a round ends, the view rewinds | drop everything |
 | `warm(kit, c)` | once, at the start of a match | build every effect once on a kit that is never drawn: the shaders compile before the fight (docs/PERFORMANCE.md §1) |
@@ -507,8 +508,9 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Trill** (`trill/`, music played fast: his violet warm with ivory): every button. The Note, an eighth note in his
   chitin with the stave opening behind it; where it strikes a burst of magic, and what it does to a body's cooldowns in
   the status's own colour (lento on an enemy, tempo on a friend, normal blend), a band of the stave sliding along the
-  body; on a wall a soft ring of sound. Aria: the circle closing in as five voices come down into it, a column of light (made for the circle Aria was; since it
-  became a chord it flies as the Note, `trill_note`, until a take of its own: `Aria.ts` waits for it).
+  body and a soft ring of sound on a wall. Aria uses a chord glyph between two notes. `Chord.ts` draws a short
+  stave from the first target to the second on `shotJump` while both ends are visible. `Aria.ts` is the earlier
+  ground spell and has no live slot.
   Flutter: wings of light, haste in its lime on landing; Sforzando: a wavy sound wave as he leaves. Allegro: a run of
   notes to the friend and a cage of the stave for its shield (the `shell` hook: no bubble on top). Tacet: a rest, the
   sound shut off round the enemy, notes hanging still. The Fork: rings of tempo on its hum's beat, a soft shock when
@@ -516,13 +518,14 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
 - **Tenebra** (`wick/`, wax: glossy ivory drops with an amber edge, her small pale flame): Drip and Hex Candle as
   hot wax dripping as it flies, the drips setting as spots on the floor; the doom's candle (drawn by `Units.ts`, grown
   in when lit) gathering wax thrown up off the body, its flame jumping at a feed; the burst melting it down the body
-  into a pool, its wax flying back to her in arcs, more for every feed. Her other buttons have no effect of their own yet.
+  into a pool, its wax flying back to her in arcs, more for every feed. Jinx flies as a slit eye,
+  crossed out at the fizzle. Wax Seal turns with the block. See `Rites.ts` for Melt, Rise, the Votives and Effigy.
 - **Senba** (`fold/`, paper lit as paper: peach front, cream back, light only in creases, flashes and a gate's seam;
   `engine.ts` holds the lights, lives, scraps and paper things every effect draws with, sent once a frame): every
   button. The Paper Dart, folded in her hand and thrown with a thin crease of light behind it, shut through a gate and
   opened out of the other; crumpled into a body with a flash and torn scraps, stuck in a wall, gliding down out of
   range. Crease, a sheet opened between her palms that flies as a shallow V, wraps a body and is torn off. Pleat, a
-  pleated fan that swallows shots down its pleats; Return to Sender gives them back as her darts (the `head` hook).
+  pleated fan that swallows shots down its pleats; Return to Sender gives them back as her darts (the `returns` hook).
   Slip, a flock of paper cranes that takes her place and flies to the spot (the `presence` hook). Paper Frog, a frog
   hopping to the circle; whoever it turns is drawn as a hopping green paper frog until he is himself again. The
   Crane's gates, a standing hoop over each ring, the two facing each other, a rim of darts running round with motes of
@@ -532,7 +535,7 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   which keeps its look. The Spitball, a glob let go on a string of spit, stretched in flight, dripping, sticking to a
   body and sliding down. The Tongue drawn from his mouth to its tip (`flight` and `chain`: no core, no thread), sticking
   with strings of spit as it pulls. What he swallows goes in as a glob; a friend he spits flies out in one (the
-  `presence` hook) and lands in a small crown of spit; shots he spits back are his globs (the `head` hook). Open Wide
+  `presence` hook) and lands in a small crown of spit; shots he spits back are his globs (the `returns` hook). Open Wide
   draws air and spit in from its arc. Belly Flop's landing throws up a crown of jelly, torn into drops gone at the floor:
   nothing lies where he lands. The Bog, his jelly over pale mud with an irregular edge, a foe stuck in it by strings to
   the floor. Big Gulp, a huge tongue lashing out writhing, a coil round everyone in the cone, reeled in; a thick shell
@@ -541,12 +544,15 @@ Modules under `apps/client/src/game/render/vfx/`. Each effect is named by its ab
   `tools/vfx-preview/kits/efua.js`): every button, and the Spirit's own body. One ring closing on what charges is the
   wind-up of all of them but the Cowrie. Every part is one instanced draw a frame (`Batch` in `parts.ts`; smoke is one
   ribbon mesh written afresh), so a Terror's two dozen masks cost what one does. `champions/efua.md` "Effects".
-- **Atrax**: no effects of his own yet; the view's plain rings, discs and particles.
+- **Atrax** (`latch/`): paired slashes, the forked hook at the end of his silk, a web at the stake, the leap
+  thread, landing, vault, perch, spray and Frenzy. The hand-to-hook line belongs to `Silk.ts`.
+- **Cross-kit effects**. See [the roster audit](ABILITY_VFX_AUDIT.md) for the shared projectile and release
+  shaders, fallback rules and the distinction between ornamental light and gameplay markers.
 - **The arenas' portal pairs** (`Portal.ts`, built by `Lab.ts` with its layout's set): Омут, standing, the take
   approved in `tools/vfx-preview/kits/portal.js`. An oval over the sim's ring facing the camera (turned with the view
   for team 1), a dark well under a spiral of the pair's light, specks drawn into it, a spill on the floor; a passage
   (`portal` event, `GameView.portalPassage`) flashes both ends and bends them where it crossed. A gate pair an ability
-  opens (Senba's) keeps the plain particles beside her hoops. Kept in the scene for the match, so `warmHidden` compiles it.
+  opens (Senba's) lights the paper hoops on passage. Kept in the scene for the match, so `warmHidden` compiles it.
 
 Shared by every kit: `projectileCore.ts` (the core of a shot with no code flight), `EnergyPillar.ts` (a column of
 gold round a champion of the viewer's team whose energy bar fills). Two fallbacks draw a ground area no module claims:

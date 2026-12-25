@@ -8,12 +8,14 @@ import { arenaOutline, surfaceAt, wallReach, type MatchState, type Obstacle } fr
 import { arenaTexture, hash, lookOf, type ArenaLook } from "./arenaLook.ts";
 import { Floor, type Ground } from "./Floor.ts";
 import { roofSlopes } from "./kit/lowpoly.ts";
+import { crateGeometry } from "./kit/crate.ts";
+import { spikeRow } from "./kit/spikes.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { ThunderCourt, buildDrum, buildTempleWall } from "./sets/ThunderCourt.ts";
 import { Scenery } from "./sets/Scenery.ts";
 import { QuayScene, awningStripes } from "./sets/Quay.ts";
 import { MASONRY_TILE, buildAnvilWall, buildIceWall, masonryBox } from "./ArenaWalls.ts";
-import { IRON_PLATE_MEAN, crateFaces, cylinderInMetres, planks, planksBox, timber, timberBox, underDrawing } from "./kit/drawn.ts";
+import { IRON_PLATE_MEAN, crateFaces, cylinderInMetres, fixtureFace, planks, planksBox, timber, timberBox, underDrawing } from "./kit/drawn.ts";
 import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
@@ -23,8 +25,8 @@ import { LabView } from "./Lab.ts";
 import { ORB_HOVER, ORB_SPARK, OrbGlow } from "./OrbGlow.ts";
 import { PressWalls } from "./PressWalls.ts";
 import { waterLevel } from "./Water.ts";
-import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
-import { edgeRing, soften } from "./telegraph.ts";
+import { G, ORB_DAIS, TAU, basic, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
+import { BlastMark } from "./BlastMark.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { isZoned } from "./zone.ts";
@@ -56,7 +58,7 @@ interface ObstacleView {
   /** Its dust has been thrown up (when the rise begins, after its wait). */
   dusted: boolean;
   /** A powder barrel's blast on the floor while it burns: its reach, and a fill that grows as it burns down. */
-  blast?: { group: THREE.Group; fill: THREE.Object3D };
+  blast?: BlastMark;
   /** Where a powder barrel's fuse burns, from its foot, as it stands unturned (its model's fuse bends off its axis). */
   fuse?: THREE.Vector3;
 }
@@ -83,8 +85,6 @@ const CONCRETE_CAP = 0x9b968d;
 const IRON = 0x3a302a;
 /** The iron plate's drawing covers this many meters each way. */
 const IRON_TILE = 1.2;
-const PEDESTAL = 0x9c8a72;
-const PEDESTAL_RIM = 0x6e5c4a;
 /** A market stall's awning: how high its eaves hang, how far its ridge rises above them, how deep it is. */
 const STALL_EAVES = 1.7;
 const STALL_RISE = 0.34;
@@ -101,8 +101,6 @@ const BARREL_FLASH = 0xff5a1f;
  * plain drum takes it whole), so the flashing barrel still shows its staves.
  */
 const BARREL_MODEL = { height: 1.7, waist: 0.8, flash: 0.3 };
-/** Its blast on the floor while it burns: no side's colour (the barrel takes none), the fire's. */
-const BARREL_BLAST = { color: 0xff7a2b, base: 0.12, fill: 0.35, edge: 0.9 };
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
 const FUSE_A = rgb("#ffb84d");
 const FUSE_B = rgb("#bf1f05");
@@ -204,7 +202,6 @@ export class World {
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
   private readonly orbLight = new THREE.PointLight(ORB_LIGHT, 0, 14, 1.6);
-  private readonly pedestal = new THREE.Group();
   private orbFlash = 0;
   /** Sudden death's void as drawn, and what is not toon that it hides (setVoid). */
   private voidR = Infinity;
@@ -215,7 +212,7 @@ export class World {
   readonly ready: Promise<void>;
 
   /** `turned`: the view is turned for team 1 (turnedView.ts), the camera on the −z side. */
-  constructor(state: MatchState, private readonly particles: Particles, turned = false, reducedMotion = false) {
+  constructor(state: MatchState, private readonly particles: Particles, turned = false, private readonly reducedMotion = false) {
     const shape = arenaOutline(state);
     // Weather spans the full outline, including a polygon's corners.
     const R = wallReach(shape);
@@ -225,6 +222,10 @@ export class World {
     this.fireA = rgb(air.fire[0]);
     this.fireB = rgb(air.fire[1]);
     this.coalMat.color.set(air.coals);
+    if (this.look.rim === "forged") {
+      this.coalMat.map = arenaTexture("fixtures");
+      this.coalMat.color.setScalar(1);
+    }
     this.reach = R;
     const scene = this.look.scene;
     this.floor = scene === "quay" ? new QuayScene(state) : new Floor(state);
@@ -245,23 +246,15 @@ export class World {
     // The wall's own braziers burn too (a forged wall has one on every corner).
     for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
 
-    // The orb's plate: a disc of stone flush with the floor, a darker rim round it, a ring of the orb's light on it.
-    // It lies in the floor's own plane and wins it by a hair of depth (as the Mill Quay's dais does, which it beats by
-    // a hair more): anything raised here would cover the telegraphs and effects drawn over the floor (0.005 m and up).
-    // Only a constant offset: one scaled by the slope (polygonOffsetFactor) comes to more than a centimeter at this
-    // camera's tilt, and would cover the telegraphs as the old raised drum did.
-    const flush = <M extends THREE.Material>(m: M, units: number): M => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: units });
-    const plate = new THREE.Mesh(new THREE.CircleGeometry(ORB_DAIS.radius - ORB_DAIS.rim, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL), -4));
+    // The socket, its brass lip and the blue inlay share one face. Keep it flush with the paving,
+    // ahead of the Quay's dais (-2) but below the clock and the lowest floor telegraphs.
+    const plate = new THREE.Mesh(fixtureFace("socket"), toon(0xffffff, arenaTexture("fixtures")));
+    plate.material.polygonOffset = true;
+    plate.material.polygonOffsetUnits = -4;
     plate.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.RingGeometry(ORB_DAIS.radius - ORB_DAIS.rim, ORB_DAIS.radius, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL_RIM), -4));
-    rim.receiveShadow = true;
-    const pr = new THREE.Mesh(G.ring, flush(basic(ORB_LIGHT, 0.9), -8));
-    pr.scale.setScalar(0.85);
-    // Over the fog, under the telegraphs (it writes no depth, so they are never hidden by it).
-    pr.renderOrder = FLOOR_MARK_ORDER;
-    this.pedestal.add(plate, rim, pr);
-    this.pedestal.position.set(ORB_DAIS.x, 0, ORB_DAIS.z);
-    add(this.pedestal);
+    plate.scale.setScalar(ORB_DAIS.radius);
+    plate.position.set(ORB_DAIS.x, 0, ORB_DAIS.z);
+    add(plate);
 
     // Until the model loads (or if it fails), a plain crystal stands in.
     const crystal = toon(0x8aa4ff, null, "thing", false);
@@ -334,7 +327,7 @@ export class World {
       part(cylinderInMetres(new THREE.CylinderGeometry(1.2 * k, 1.3 * k, 2.2, 20), MASONRY_TILE), stone, 1.55);
       part(pillar ? masonryBox(2.8 * k, 0.4, 2.8 * k) : timberBox(2.8 * k, 0.4, 2.8 * k, "x"), trim, 2.85);
       part(cylinderInMetres(new THREE.CylinderGeometry(0.75 * k, 0.45 * k, 0.45, 14), IRON_TILE), metal, 3.27);
-      const coal = new THREE.Mesh(G.circle, coalMat);
+      const coal = new THREE.Mesh(coalMat.map ? fixtureFace("coals") : G.circle, coalMat);
       coal.scale.setScalar(0.66 * k);
       coal.position.y = 3.52;
       g.add(coal);
@@ -363,9 +356,12 @@ export class World {
       const mat = planks();
       part(planksBox(o.halfWidth * 2, 1.3, o.halfDepth * 2), mat, 0.65);
       const postGeometry = timberBox(0.32, 1.55, o.halfDepth * 2 + 0.16, "y");
+      // Iron post shoes and two straps clamp the top boards. All fittings weld as one.
       for (const sx of [-1, 1]) {
-        const post = part(postGeometry, dark, 0.78);
-        post.position.x = sx * (o.halfWidth - 0.1);
+        const x = sx * (o.halfWidth - 0.1);
+        part(postGeometry, dark, 0.78).position.x = x;
+        part(masonryBox(0.38, 0.28, o.halfDepth * 2 + 0.22, IRON_TILE), metal, 0.14).position.x = x;
+        part(masonryBox(0.18, 0.48, o.halfDepth * 2 + 0.12, IRON_TILE), metal, 1.1).position.x = x * 0.7;
       }
       part(timberBox(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08, "x"), dark, 1.0);
       g.rotation.y = -o.rot;
@@ -451,29 +447,33 @@ export class World {
     } else if (o.kind === "bumper" && this.court && !lab) {
       view.mat = buildDrum(g, o.radius);
     } else if (o.kind === "bumper") {
-      // A squat drum with a bright rubber band: reads as "bounces", not as cover.
+      // The lab's rebound pad has no lightning bolt or cooldown gauge.
       const band = glowing(0xff5fa8, 0xd1407a, 0.5);
       part(cylinderInMetres(new THREE.CylinderGeometry(o.radius * 1.05, o.radius * 1.15, 0.25, 24), IRON_TILE), metal, 0.12);
       part(new THREE.CylinderGeometry(o.radius, o.radius, 0.7, 24), band, 0.6);
-      part(new THREE.CylinderGeometry(o.radius * 0.7, o.radius * 0.9, 0.18, 24), toon(0xfff0f7), 1.04);
+      part(cylinderInMetres(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.92, 0.18, 24), IRON_TILE), metal, 1.04);
+      const cap = part(fixtureFace("hide"), toon(0xffffff, arenaTexture("fixtures")), 1.135);
+      cap.scale.setScalar(o.radius * 0.74);
+      cap.castShadow = false;
+      cap.userData.noInk = true;
+      weld(g);
       view.mat = band;
     } else if (o.kind === "spikes") {
       // A low iron-bound beam with spikes along both long faces.
       const mat = toon(SPIKES_FRESH, arenaTexture("iron-plate", THREE.RepeatWrapping));
       part(masonryBox(o.halfWidth * 2, 0.8, o.halfDepth * 2), mat, 0.4);
-      const spike = toon(0xd6d9de);
-      const cone = new THREE.ConeGeometry(0.12, 0.55, 8);
+      const spike = spikeRow(0.14, 0.55);
       const n = Math.max(2, Math.round(o.halfWidth * 2.4));
       for (let i = 0; i < n; i++) {
         const x = -o.halfWidth + ((i + 0.5) * o.halfWidth * 2) / n;
         for (const side of [-1, 1]) {
           for (const y of [0.25, 0.6]) {
-            const m = part(cone, spike, y);
+            const m = part(spike.geometry, spike.material, y);
             m.position.set(x, y, side * (o.halfDepth + 0.22));
             m.rotation.x = (side * Math.PI) / 2;
           }
         }
-        const top = part(cone, spike, 0.95);
+        const top = part(spike.geometry, spike.material, 0.95);
         top.position.x = x;
       }
       g.rotation.y = -o.rot;
@@ -492,18 +492,19 @@ export class World {
         view.fuse = new THREE.Vector3(0, FUSE_FLAME.y, 0);
         this.plainBarrels.push({ view, radius: o.radius });
       }
-      view.blast = this.blastMark();
+      view.blast = new BlastMark();
+      this.group.add(view.blast.mesh);
     } else {
       // A crate: the drawing of one face whole on each of its sides.
       const mat = crateFaces();
-      const c = part(G.box, mat, 0.525);
+      const c = part(crateGeometry, mat, 0.525);
       c.scale.set(o.radius * 1.6, 1.05, o.radius * 1.6);
       view.mat = mat;
     }
-    // What never breaks or changes is welded into a few meshes: a wall of thirteen parts and forty cards of ivy
-    // would otherwise be drawn part by part, three times over (colour, outline, shadow).
+    // Weld rigid parts within each obstacle. A wooden barrier still owns its individual wear tint.
     // Temple walls already come welded with their colours baked into the vertices.
-    if (o.kind === "stone" || (o.kind === "concrete" && this.look.walls !== "temple") || o.kind === "spikes" || o.kind === "hedge") {
+    if (o.kind === "wood") weld(g);
+    else if (o.kind === "stone" || (o.kind === "concrete" && this.look.walls !== "temple") || o.kind === "spikes" || o.kind === "hedge") {
       weld(g);
       view.mat = undefined;
     }
@@ -512,28 +513,6 @@ export class World {
     this.group.add(g);
     this.obstacles.set(o.id, view);
     return view;
-  }
-
-  /**
-   * A powder barrel's blast drawn on the floor while it burns, as a delayed area is (Fx.makeGround): its reach, faint,
-   * a fill that grows out to the edge as it burns down. Built with the barrel, shown only while it burns.
-   */
-  private blastMark(): { group: THREE.Group; fill: THREE.Object3D } {
-    const { radius } = rules.barrel;
-    const c = BARREL_BLAST;
-    const group = new THREE.Group();
-    const base = new THREE.Mesh(G.circle, basic(c.color, c.base));
-    base.scale.setScalar(radius);
-    const fill = new THREE.Mesh(G.circle, basic(c.color, c.fill, true));
-    fill.position.y = 0.006;
-    const edge = new THREE.Mesh(edgeRing(radius), basic(c.color, c.edge));
-    edge.scale.setScalar(radius);
-    edge.position.y = 0.012;
-    group.add(base, fill, edge);
-    soften(group);
-    group.visible = false;
-    this.group.add(group);
-    return { group, fill };
   }
 
   /** Puts the barrel's model in `g`, if it has loaded: false while it has not. */
@@ -662,6 +641,8 @@ export class World {
     const sphere = new THREE.Sphere();
     this.group.updateMatrixWorld(true);
     this.group.traverse((o) => {
+      // A burning barrel can roll after the void starts. Its warning follows the current position.
+      if (o.userData.movingBlast) return;
       const mesh = o as THREE.Mesh;
       if (!(mesh.isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints)) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -717,7 +698,7 @@ export class World {
       v.hit = Math.max(0, v.hit - dt);
       if (o.kind === "crate") {
         v.group.visible = o.alive;
-        if (v.blast) v.blast.group.visible = o.alive && o.lit;
+        if (v.blast && (!o.alive || !o.lit)) v.blast.mesh.visible = false;
         if (!v.group.visible) continue;
         const p = pos(o);
         // In a canal it floats, low in the water.
@@ -728,7 +709,10 @@ export class World {
           const cfg = rules.barrel;
           // Lit: it flashes faster and faster as its health burns away, its fuse flames, and its blast fills on the floor.
           const urgency = o.lit ? Math.min(1, Math.max(0, 1 - o.hp / cfg.lightAt)) : 0;
-          if (v.mat) v.mat.emissiveIntensity = o.lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
+          if (v.mat) {
+            const glow = this.reducedMotion ? urgency : Math.max(0, Math.sin(time * (12 + 30 * urgency)));
+            v.mat.emissiveIntensity = o.lit ? 0.4 + 0.8 * glow : 0;
+          }
           // On the fuse's tip, turned with the barrel. (Afloat in a canal, its fuse rides as low as it does.)
           if (o.lit && v.fuse) {
             const { x, y, z } = v.fuse;
@@ -736,8 +720,9 @@ export class World {
             this.fuseFlame(p.x + x * c + z * s, v.group.position.y + y, p.z - x * s + z * c, urgency, dt);
           }
           if (v.blast && o.lit) {
-            v.blast.group.position.set(p.x, 0.03, p.z);
-            v.blast.fill.scale.setScalar(Math.max(0.01, cfg.radius * urgency));
+            v.blast.mesh.visible = Math.hypot(p.x, p.z) - cfg.radius <= this.voidR - VOID_HIDE;
+            v.blast.mesh.position.set(p.x, 0.03, p.z);
+            v.blast.burnt.value = urgency;
           }
           continue;
         }
@@ -768,17 +753,21 @@ export class World {
         v.mat.emissiveIntensity = WALL_GLOW.rest + WALL_GLOW.flare * Math.exp(-v.age * WALL_GLOW.decay);
       }
       // A wooden barrier darkens as it is chopped down (its texture is tinted by the material's colour).
-      else if (wood) v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
+      else if (wood) {
+        v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
+        v.group.scale.y = 1 - 0.16 * (1 - k);
+      }
       v.rise = Math.max(0, v.rise - dt);
       const shake = v.hit > 0 && dt > 0 ? (wood ? 0.06 : 0.035) : 0;
       // A raised wall comes up out of the floor.
       const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : wood ? this.regrowth(v, o, dt) : 0;
       v.group.position.set(o.x + rand(-shake, shake), -sunk, o.z + rand(-shake, shake));
     }
-    // Walls that are gone (time up, broken, burst) take their models with them.
+    // Expired walls and obstacles removed on a lab switch take their models and warnings with them.
     for (const [id, v] of this.obstacles) {
       if (present.has(id)) continue;
       discard(this.group, v.group);
+      if (v.blast) discard(this.group, v.blast.mesh);
       this.obstacles.delete(id);
     }
     const orb = state.orb;

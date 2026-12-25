@@ -6,7 +6,7 @@ import { arenaOf, arenaOutline, type MatchState } from "@smash/sim";
 import { arenaTexture } from "../arenaLook.ts";
 import { masonryBox } from "../ArenaWalls.ts";
 import { StaticSet } from "../kit/StaticSet.ts";
-import { cylinderInMetres, drawnPaint } from "../kit/drawn.ts";
+import { cylinderInMetres, drawnPaint, fixtureFace } from "../kit/drawn.ts";
 import { ENV_INK, inkMaterial, toon } from "../toon.ts";
 import { rand, rgb } from "../gfx.ts";
 import type { Particles } from "../Particles.ts";
@@ -79,7 +79,11 @@ export function buildDrum(group: THREE.Group, radius: number): THREE.MeshToonMat
   ring(0, 0.93, 0, radius * 1.04, 0.21, 0x542736, radius, 24);
   ring(0, 1.06, 0, radius, 0.08, GOLD, radius, 24);
   ring(0, 1.12, 0, radius * 0.95, 0.08, 0xffffff, radius * 0.95, 24, band);
-  ring(0, 1.18, 0, radius * 0.76, 0.04, 0xffdfad, radius * 0.76, 32);
+  // Keep the painted skin below the bolt and the independent cooldown gauge.
+  const hide = fixtureFace("hide");
+  const r = radius * 0.76;
+  set.place(toon(0xffffff, arenaTexture("fixtures")), hide, { y: 1.2, sx: r, sz: r }, { cast: false });
+  hide.dispose();
   for (let i = 0; i < 16; i++) {
     const a = i * Math.PI / 8;
     ring(Math.sin(a) * radius * 0.85, 1.18, Math.cos(a) * radius * 0.85, 0.052, 0.05, 0xffdc92, 0.052, 6);

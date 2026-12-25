@@ -26,7 +26,7 @@ const toadOf = (state: MatchState, id: number): ChampionUnit | null => {
 };
 
 /** A shot one of him spat back (it flies on as his own, its ability someone else's): he draws its head. */
-const spatBack = (p: Projectile, state: MatchState): boolean => !!toadOf(state, p.owner) && !!p.abilityId && !gulpCode(p.abilityId);
+const spatBack = (p: Pick<Projectile, "owner" | "abilityId">, state: MatchState): boolean => !!toadOf(state, p.owner) && !!p.abilityId && !gulpCode(p.abilityId);
 
 export const gulpFx: ChampionFxFactory = (kit) => {
   const e = new Engine(kit);
@@ -139,9 +139,7 @@ export const gulpFx: ChampionFxFactory = (kit) => {
       return false;
     },
 
-    head(p: Projectile, state: MatchState): boolean {
-      return spatBack(p, state);
-    },
+    returns: spatBack,
 
     presence(unit: number): number | undefined {
       return mouth.presence(unit);

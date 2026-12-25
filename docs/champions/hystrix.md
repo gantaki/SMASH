@@ -94,7 +94,8 @@ how it is built: [`MODELS.md`](../MODELS.md)). Every ability has a clip of its o
 like a javelin, the bow that flings the Quill Rain off his back, a ball that bursts open for the Quillburst). His shots are **drawn as quills**
 (`visual.shape: "quill"`: a venom tip, a dark band, a bone root, no halo), not as glowing balls; effects are in code
 (`apps/client/src/game/render/vfx/quill/`). The portrait and select tile come from an earlier marksman design and are
-kept. The Hoglet is a placeholder built in code.
+kept. The Hoglet has a painted coat and three-part quills with dark bands and venom tips.
+The paws and snout tuck away while the quilled back rolls around its own centre (`render/kit/CompanionModels.ts`).
 
 The client adjusts toe clearance and thigh rotation during the run and plays `send` for the Hoglet.
 One spray gives a single impact scaled by the number of early hits. The separate rising accent

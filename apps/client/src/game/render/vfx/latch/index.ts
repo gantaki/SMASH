@@ -8,6 +8,7 @@ import { powerReady, abilityOf, type MatchState, type Unit } from "@smash/sim";
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
 import type { ChampionFxFactory } from "../kits.ts";
+import { flourish } from "../Flourish.ts";
 import { Fang } from "./Fang.ts";
 import { Silk } from "./Silk.ts";
 import { Spray } from "./Spray.ts";
@@ -52,8 +53,10 @@ export const latchFx: ChampionFxFactory = (kit) => {
   return {
     claims(e, c) {
       switch (e.t) {
+        case "stakeDrive":
+          return true;
         case "abilityFire":
-          return isAny(e.abilityId, "latch_fang", "latch_silkspray");
+          return isAny(e.abilityId, "latch_fang", "latch_silkspray", "latch_backflip");
         case "buff":
           return isAny(e.abilityId, "latch_frenzy");
         case "leapLand":
@@ -80,7 +83,15 @@ export const latchFx: ChampionFxFactory = (kit) => {
     event(e, c) {
       const s = c.state;
       switch (e.t) {
+        case "stakeDrive":
+          silk.land(e.x, e.z, 1.4, false, c.palette(e.unit).col, c.palette(e.unit).hex);
+          flourish(kit, "latch", e.x, .08, e.z, 1.68, 0, .46);
+          return;
         case "abilityFire": {
+          if (isAny(e.abilityId, "latch_backflip") && c.seen(e.unit, e.x, e.z)) {
+            flourish(kit, "latch", e.x, .32, e.z, 2, Math.atan2(e.aimX - e.x, e.aimZ - e.z), .32, true);
+            return;
+          }
           const a = abilityById(e.abilityId);
           if (a?.kind !== "cone" || c.hidden.has(e.unit)) return;
           const { col, hex } = c.palette(e.unit);

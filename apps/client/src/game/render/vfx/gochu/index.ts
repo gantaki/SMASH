@@ -106,6 +106,7 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         const u = champ(s, e.unit);
         return !!u && codeOf(veilOf(u)) === "gochu_steam";
       }
+      case "companionCover":
       case "companionAttack":
       case "companionSpill":
         return !!jarOf(s, e.unit);
@@ -197,6 +198,11 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
         const u = champ(s, e.unit);
         if (!u || codeOf(veilOf(u)) !== "gochu_steam" || c.hidden.has(u.id)) return;
         veil.out(u.x, u.z);
+        return;
+      }
+      case "companionCover": {
+        const j = jarOf(s, e.unit);
+        if (j && c.seen(j.id, e.x, e.z)) jar.clack(e.x, e.z, palOf(c, j.id));
         return;
       }
       case "companionAttack": {

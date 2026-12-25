@@ -102,7 +102,8 @@ a winding key, a patina hat and duster, a revolver and a lever-action rifle. Ani
 drawn as bullets (`visual.shape: "bullet"`); the Longshot's is the heavy one, its head, tracer and halo twice a
 revolver bullet's. Drumfire is louder with every chamber: a larger flash at the muzzle, a
 ring of light under her and a burst where each slug strikes, the last the largest. Spine effects in `assets/vfx/tally_*` and code effects in
-`apps/client/src/game/render/vfx/tally/`. The Ticker is a placeholder built in code. The Lasso’s wire is
+`apps/client/src/game/render/vfx/tally/`. The Ticker has a brass dial, teal enamel housing, four hinged legs
+and a winding key. Its fuse light stays dark while idle and pulses faster on the chase. The Lasso’s wire is
 drawn from her hand to the bearer's waist while it holds, brightening as it nears its 8 m, and flares where it
 snaps (`vfx/tally/Lasso.ts`); she
 borrows other champions' sounds and has no voice lines yet. Palette: [`ART_STYLE.md`](../ART_STYLE.md) §3.

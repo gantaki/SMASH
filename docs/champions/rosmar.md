@@ -116,7 +116,8 @@ two iron weights whirling on a hemp line that coil round the legs and lie either
 on whom it strikes (a little water off them) and dents the floor where it lies; the groove goes from its start to its
 end in a second (`vfx/haul/AnchorThrow.ts`). Heave-Ho opens a slowly turning whirlpool under him while he spins the
 catch, collapses it into a ring of foam when he throws, and the catch bursts water where it slams
-(`vfx/haul/Whirlpool.ts`). The Anchor is a placeholder model. He has a portrait, a tile and painted ability icons, and a test voiceover (a loud,
+(`vfx/haul/Whirlpool.ts`). The Anchor has forged arms, a wrapped shank, a wooden stock and six loose links.
+Its brass eye stays on the line attachment in `anchorLay.ts` and the loose links hide when it tips over. He has a portrait, a tile and painted ability icons, and a test voiceover (a loud,
 roaring old sea dog, in the voice Fjalar: `audio/voice/packs/haul.ts`). His own effects include three Gaff sweeps, a line under load,
 a coil, the chain and an anchor clang. The two-handed lift stows the harpoon. Only a confirmed catch
 plays the grip, and only the throw plays the release. Palette: [`ART_STYLE.md` §3](../ART_STYLE.md).

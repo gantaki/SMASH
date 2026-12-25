@@ -91,7 +91,9 @@ while the model loads.
 The view's plain telegraphs stay under her effects: the gates' rings, the frog's circle, the fold's shaded far side.
 A champion under `frog` is drawn as a large green paper frog that hops, slowed, where he goes (`Frog.ts`, through the module's
 `presence`; `statusLooks.ts` lists it as drawn by hand). Her paper sounds separate folding, tearing,
-intake, the Crane exit and the EX return. Scraps at the exit travel along the outgoing shot.
+intake, the Crane exit and the EX return. The Crane is folded from two paper drawings with separate wing pivots
+(`render/kit/CompanionModels.ts`). On opening, the gate splits along a standing crease. The scraps fold inward
+as it shuts. The exit light follows one outgoing shot, while returned shots fan out from the last pleat.
 She has no voice pack.
 
 Effects (`apps/client/src/game/render/vfx/fold/`, code, ADR 0022): paper lit as an object (her peach front, a cream

@@ -10,6 +10,7 @@ import type { Ability } from "@smash/content";
 import type { MatchState, Projectile, SimEvent } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { foldCode } from "./codes.ts";
+import { flourish } from "../Flourish.ts";
 import { Crease } from "./Crease.ts";
 import { Dart } from "./Dart.ts";
 import { Paper } from "./engine.ts";
@@ -20,7 +21,7 @@ import { Hoops } from "./Hoops.ts";
 import { FoldOver } from "./FoldOver.ts";
 
 /** A shot she owns that is not of her kit: one her fold swallowed and gave back (Return to Sender), drawn as her dart. */
-function givenBack(p: Projectile, state: MatchState): boolean {
+function givenBack(p: Pick<Projectile, "owner" | "abilityId">, state: MatchState): boolean {
   if (foldCode(p.abilityId)) return false;
   const u = state.units.find((x) => x.id === p.owner);
   return u?.kind === "champion" && u.champion === "fold";
@@ -46,6 +47,11 @@ export const foldFx: ChampionFxFactory = (kit) => {
 
   return {
     claims(e: SimEvent, c: FxCtx): boolean {
+      if (e.t === "gateOpen" || e.t === "gateClose") return true;
+      if (e.t === "portal") return c.state.gates.some(g => isSenba(g.owner, c.state) &&
+        (Math.hypot(g.a.x - e.toX, g.a.z - e.toZ) < g.radius + .6 || Math.hypot(g.b.x - e.toX, g.b.z - e.toZ) < g.radius + .6));
+      if (e.t === "wellOpen" || e.t === "nova") return foldCode(e.abilityId) === "fold_pleat";
+      if (e.t === "wellPass" || e.t === "wellReturn") return isSenba(e.unit, c.state);
       // The release and where a shot ends are drawn here; sounds stay. A shot folded into her fan, and one it gave back.
       if (e.t === "projectileEnd" && (back.has(e.id) || pleat.takes(e))) return true;
       // Her blink is the flock's; the puffs and rings at its ends are not drawn.
@@ -61,7 +67,16 @@ export const foldFx: ChampionFxFactory = (kit) => {
     },
 
     event(e: SimEvent, c: FxCtx): void {
-      if (e.t === "projectileEnd") {
+      if (e.t === "gateOpen" || e.t === "gateClose") hoops.fold(e, c);
+      else if (e.t === "nova" && foldCode(e.abilityId) === "fold_pleat") {
+        flourish(kit, "fold", e.x, .16, e.z, e.radius, Math.PI / 4, .36);
+        kit.wave(e.x, e.z, .3, e.radius, .3, 0xffb887, .78, false);
+      }
+      else if (e.t === "wellPass" || e.t === "wellReturn") {
+        if (isSenba(e.unit, c.state)) pleat.release(e, c);
+      } else if (e.t === "projectileSpawn" && givenBack(e, c.state)) {
+        back.add(e.id);
+      } else if (e.t === "projectileEnd") {
         // Folded into her fan (her own shots too, in a mirror match), then gone as what it was.
         if (pleat.takes(e)) pleat.swallow(e);
         const code = foldCode(e.abilityId);
@@ -117,9 +132,7 @@ export const foldFx: ChampionFxFactory = (kit) => {
       return all.length ? Math.min(...all) : undefined;
     },
 
-    head(p: Projectile, state: MatchState): boolean {
-      return givenBack(p, state);
-    },
+    returns: givenBack,
 
     clear(): void {
       back.clear();

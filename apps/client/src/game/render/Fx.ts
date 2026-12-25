@@ -60,6 +60,7 @@ interface Transient {
 }
 
 interface ProjectileView {
+  returned?: ChampionFx;
   group: THREE.Group;
   /** The boiling ball of light a projectile is, with its halo. A quill has none: the shaft is what is read. */
   core?: ProjectileCore;
@@ -401,10 +402,20 @@ export class Fx {
     return false;
   }
 
-  /** Hands event `e` to every champion's module. */
+  /** A contact can happen before a shot has its first frame. */
+  returnedShot(e: Extract<SimEvent, { t: "projectileEnd" }>, state: MatchState): ChampionFx | undefined {
+    const view = this.projectiles.get(e.id);
+    if (view || e.owner === undefined) return view?.returned;
+    const p = { owner: e.owner, abilityId: e.abilityId };
+    return this.kits.find(k => k.returns?.(p, state));
+  }
+
+  /** A returned projectile must not play the original spell's impact a second time. */
   kitEvent(e: SimEvent, state: MatchState): void {
     this.lastState = state;
-    for (const k of this.kits) k.event?.(e, this.ctx);
+    const returned = e.t === "projectileEnd" && e.reason !== "swallowed" ? this.returnedShot(e, state) : undefined;
+    if (returned) returned.event?.(e, this.ctx);
+    else for (const k of this.kits) k.event?.(e, this.ctx);
   }
 
   /** The context the warm-up builds the modules' effects with (vfx/warm.ts). */
@@ -497,7 +508,8 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     // A shot whose head a code effect draws in flight has no head of the view's own: no core, quill, bullet or prop.
-    const drawn = codeOn(this.shotCode(p, state), "flight") || this.kits.some((k) => k.head?.(p, state));
+    const returned = this.kits.find(k => k.returns?.(p, state));
+    const drawn = !!returned || codeOn(this.shotCode(p, state), "flight") || this.kits.some((k) => k.head?.(p, state));
     const quill = !drawn && p.visual.shape === "quill";
     const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
@@ -553,6 +565,7 @@ export class Fx {
     // (telegraph.ts seenByOthers).
     this.group.add(group);
     const view: ProjectileView = {
+      returned,
       group,
       core,
       quill,
@@ -564,7 +577,7 @@ export class Fx {
       heavy: !!p.visual.heavy,
     };
     // (A line that reels its caster in is drawn as a thread back to him, like a hook's chain.)
-    if ((p.hook || p.tether) && !codeOn(this.shotCode(p, state), "chain")) {
+    if (!returned && (p.hook || p.tether) && !codeOn(this.shotCode(p, state), "chain")) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
       view.chain = new THREE.Line(geo, chainMat);
@@ -1199,6 +1212,10 @@ export class Fx {
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
+      }
+      if (v.returned) {
+        v.returned.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt);
+        continue;
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
       for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;

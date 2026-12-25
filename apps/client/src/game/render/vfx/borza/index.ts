@@ -6,6 +6,7 @@ import { onField, statusOf } from "@smash/sim";
 import { rgb } from "../../gfx.ts";
 import type { ChampionFxFactory } from "../kits.ts";
 import { BOLTS, Bolts, FOX, type Bolt } from "./Bolts.ts";
+import { flourish } from "../Flourish.ts";
 import { Hunt } from "./Hunt.ts";
 import { borzaCode } from "./codes.ts";
 
@@ -25,6 +26,9 @@ export const borzaFx: ChampionFxFactory = (kit) => {
         case "groundSpawn":
         case "groundBurst":
           return borzaCode(e.abilityId) === "borza_pack";
+        case "buff":
+          return borzaCode(e.abilityId) === "borza_chase";
+        case "leapLand":
         case "zoneSpawn":
           return borzaCode(e.abilityId) === "borza_bound";
         default:
@@ -72,6 +76,14 @@ export const borzaFx: ChampionFxFactory = (kit) => {
           if (e.status !== "prey") return;
           const u = c.state.units.find((v) => v.id === e.unit);
           if (u && c.seen(u.id, u.x, u.z)) hunt.snap(u.x, u.z, u.radius + 0.22, 1.35);
+          break;
+        }
+        case "buff":
+        case "leapLand": {
+          const chase = e.t === "buff";
+          if (borzaCode(e.abilityId) !== (chase ? "borza_chase" : "borza_bound") || !c.seen(e.unit, e.x, e.z)) return;
+          const u = c.state.units.find(unit => unit.id === e.unit);
+          flourish(kit, "borza", e.x, chase ? .52 : .12, e.z, chase ? 1.69 : 1.23, u?.face ?? 0, .29, chase);
           break;
         }
         case "zoneSpawn":

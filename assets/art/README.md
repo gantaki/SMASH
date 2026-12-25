@@ -230,6 +230,13 @@ paintings on horizontal planes below the playing surface. Their scale and elevat
 control the parallax. The remaining arenas use panoramas. The temple banner seams and bell cords
 in `SkyCloth.ts` use positions in the Thunder painting. Quay pennants attach to the mill roof masts.
 
+When replacing a floor drawing, measure the ring just outside the dais in source pixels, with y down.
+Set `paving.centre` in `arenaLook.ts` and use a crop `span` with the ring's width-to-height ratio. Keep the
+crop inside the image. In the lab, check the innermost seam against the socket and set `labCentre` if it
+differs. The Press uses the midpoint between its iron bands. The Quay lays cobbles in circular geometry.
+For `dais.webp`, measure the socket surround inside each cell and update `INLAY_CENTRES` in `Floor.ts`.
+The socket, rune band and gameplay markings all stay at their world coordinates.
+
 | File | What | Format |
 |---|---|---|
 | `arena/<id>-sky.webp` | Terrain for Classic, Frost and Quay | 1254×1254, opaque WebP |
@@ -238,10 +245,14 @@ in `SkyCloth.ts` use positions in the Thunder painting. Quay pennants attach to 
 | `arena/glacial-ice.webp` | Veins and highlights on the faceted ice spires | 512×512, opaque WebP |
 | `arena/oak.webp` | Wheel paddles, beams and timber rims, grain along v | 512×512, opaque WebP |
 | `arena/bronze.webp` | Worn gear teeth, rivets and fittings | 512×512, opaque WebP |
+| `arena/companions.webp` | Shared equipment, fabric, ceramic, fur and quill drawings for six summons, indexed by `TILE` in `kit/CompanionModels.ts` | 1024×1024 WebP, 4×4 grid, 256 px cells |
+| `arena/lab.webp` | Ice, water and mud above hot stone, conveyor slats and grass. The arrows follow the sim | 1152×768 WebP, 384 px cells composited into the training floor |
+| `arena/dais.webp` | Inner stonework in two rows of three. Classic, Forge, Frost above Quay, Press, Thunder | 1536×1024 WebP, 512 px cells composited into the floor canvas |
+| `arena/fixtures.webp` | Socket and jump pad above drum skin and coals. Arrows, clocks and lightning remain separate | 512×512 WebP, four 256 px cells sampled by `fixtureFace` |
 | `arena/floor-thunder.webp` | Slate paving and gold inlay for Thunder Court | 1024×1024, opaque WebP |
-| `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
+| `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82, laid from wall to wall (44 m) |
 | `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (48.5 m) |
-| `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
+| `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84, laid over the octagon out to its corners (36.8 m) |
 | `arena/floor-press.webp` | The Press's floor: small flagstones in staggered courses, crossed by bands of riveted iron plate | 2048×2048, opaque, WebP quality 82; laid over the hall out to its corners |
 | `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
 | `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |

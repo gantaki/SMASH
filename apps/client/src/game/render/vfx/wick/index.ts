@@ -9,28 +9,39 @@
 // pooled heat threads and wax pools).
 
 import type { Ability } from "@smash/content";
-import type { Projectile, SimEvent } from "@smash/sim";
+import { unitById, type Projectile, type SimEvent } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { wickCode, type WickCode } from "./codes.ts";
 import { Doom } from "./Doom.ts";
+import { Rites, isRite } from "./Rites.ts";
 import { Engine } from "./engine.ts";
+import { Seal } from "./Seal.ts";
 import { Shots, type ShotKind, type Struck } from "./Shots.ts";
 
 const KIND: Record<WickCode, ShotKind> = { wick_drip: "drip", wick_hex: "hex" };
 
 export const wickFx: ChampionFxFactory = (kit) => {
   const engine = new Engine(kit);
+  const seal = new Seal(engine);
   const shots = new Shots(engine);
   const doom = new Doom(engine);
+  const rites = new Rites(engine);
   /** This batch's drips on enemies and feeds: which drip fed which candle is known only once the batch is read. */
   const struck: Struck[] = [];
   const fed: Extract<SimEvent, { t: "doomFed" }>[] = [];
 
   return {
-    claims(e: SimEvent): boolean {
+    claims(e: SimEvent, c: FxCtx): boolean {
+      if (isRite(e)) return true;
       switch (e.t) {
         // The release and where it lands are drawn here; sounds stay.
+        case "shieldBlock": {
+          const u = unitById(c.state, e.unit);
+          return u?.kind === "champion" && u.champion === "wick";
+        }
         case "abilityFire":
+          if (e.abilityId === "wick.waxSeal") return true;
+          return wickCode(e.abilityId) !== undefined;
         case "projectileEnd":
           return wickCode(e.abilityId) !== undefined;
         // A doom is only ever hers: its feeds and burst are drawn here (the "+n" and the sound stay).
@@ -43,7 +54,9 @@ export const wickFx: ChampionFxFactory = (kit) => {
     },
 
     event(e: SimEvent, c: FxCtx): void {
-      if (e.t === "projectileEnd") {
+      if (e.t === "shieldBlock") seal.block(e, c);
+      else if (isRite(e)) rites.event(e, c);
+      else if (e.t === "projectileEnd") {
         const code = wickCode(e.abilityId);
         if (!code) return;
         const s = shots.end(KIND[code], e, c);
@@ -65,6 +78,8 @@ export const wickFx: ChampionFxFactory = (kit) => {
       fed.length = 0;
       doom.frame(c, dt);
       shots.frame(c, dt);
+      seal.frame(c);
+      rites.frame(c, dt);
       engine.frame(c, dt);
     },
 
@@ -85,12 +100,16 @@ export const wickFx: ChampionFxFactory = (kit) => {
       fed.length = 0;
       shots.clear();
       doom.clear();
+      seal.clear();
+      rites.clear();
       engine.clear();
     },
 
     warm(_kit, c: FxCtx): void {
       // This instance was built on the warm-up's kit: every part once, so each program compiles.
       shots.warm(c);
+      seal.warm();
+      rites.warm();
       engine.frame(c, 0.016);
       engine.warm();
     },

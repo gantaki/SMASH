@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { surfaces } from "@smash/content";
 import { arenaOf, arenaOutline, flowAt, surfaceAt, type MatchState } from "@smash/sim";
 import { arenaTexture, hash } from "../arenaLook.ts";
-import { glowTexture, paintDais, type Ground } from "../Floor.ts";
+import { glowTexture, paintDais, pavingImage, type Ground } from "../Floor.ts";
 import { ivyClump, ivyDrape } from "../Ivy.ts";
 import { buildIvyWall } from "../IvyWall.ts";
 import { clockRadius } from "../OrbClock.ts";
@@ -396,10 +396,15 @@ export class QuayScene implements Ground {
     if (R !== null) {
       const size = 512;
       const reach = R + 0.06;
-      const picture = canvasTexture(size, size, (g) => {
+      const draw = (g: CanvasRenderingContext2D) => {
         g.clearRect(0, 0, size, size);
-        paintDais(g, state, size / 2 / reach, size / 2);
+        paintDais(g, state, size / 2 / reach, size / 2, inlays);
+      };
+      const inlays = pavingImage("dais", () => {
+        draw(picture.image.getContext("2d")!);
+        picture.needsUpdate = true;
       });
+      const picture = canvasTexture(size, size, draw);
       const plate = toon(0xffffff, picture);
       plate.alphaTest = 0.5;
       plate.polygonOffset = true;

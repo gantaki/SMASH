@@ -68,6 +68,35 @@ export class Hoops {
     }
   }
 
+  /** The paper parts on a standing seam, then pinches back into it when the gate closes. */
+  fold(e: Extract<SimEvent, { t: "gateOpen" | "gateClose" }>, c: FxCtx): void {
+    const old = this.pairs.get(e.id);
+    const owner = c.state.gates.find(g => g.id === e.id)?.owner ?? old?.owner;
+    if (owner === undefined) return;
+    const open = e.t === "gateOpen";
+    const radius = open ? e.radius : old?.r ?? 1;
+    const side = sideOf(V(e.bx - e.ax, 0, e.bz - e.az).normalize());
+    for (const [x, z] of [[e.ax, e.az], [e.bx, e.bz]] as const) {
+      if (!c.seen(owner, x, z)) continue;
+      const pivot = V(x, radius, z);
+      this.p.seamAt(pivot, { h: radius * 2.2, w: open ? 0.72 : 0.44 });
+      if (open) this.p.pop(pivot, 1.18, 0.24, 0.78, 0.7);
+      this.p.creaseAcross(x, z, side, 2 * radius, 0.28, 0.18);
+      for (const sign of [-1, 1]) {
+        const dir = side.clone().multiplyScalar(sign);
+        const from = pivot.clone().addScaledVector(dir, open ? 0.08 : radius * 0.7);
+        const edge = pivot.clone();
+        this.p.live(0.26, k => {
+          edge.copy(pivot).addScaledVector(dir, radius * easeOut(open ? k : 1 - k)).setY(radius * 0.24);
+          const length = edge.distanceTo(pivot);
+          this.p.seam.ax(_c.lerpVectors(edge, pivot, 0.5), _t.subVectors(edge, pivot), length, 0.24, 1 - k, 0.55);
+        });
+        this.p.tear(from, dir, this.p.sparse ? 1 : 5, open ? 4.8 : -4.8,
+          { side: 0.75, up: [-1.6, 1.8], life: [0.28, 0.47], size: [0.14, 0.29] });
+      }
+    }
+  }
+
   private place(x: End, c: { x: number; z: number }, to: { x: number; z: number }): void {
     x.c.set(c.x, 0, c.z);
     x.n.set(to.x - c.x, 0, to.z - c.z);
@@ -96,7 +125,6 @@ export class Hoops {
       this.place(pr.ends[0], g.a, g.b);
       this.place(pr.ends[1], g.b, g.a);
       pr.r = g.radius;
-      if (g.open && !pr.open) for (const x of pr.ends) this.p.pop(_c.copy(x.c).setY(pr.r + HOOP.lift), 1.4, 0.24, 1, 0.8);
       pr.open = g.open;
     }
   }
