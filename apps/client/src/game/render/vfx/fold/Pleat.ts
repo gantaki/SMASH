@@ -92,6 +92,33 @@ export class Pleat {
     this.p.pop(q, 0.7, 0.16, 1, 0.85);
   }
 
+  /** Follow a single returning dart or fan out the stored shots from the last pivot. */
+  release(e: Extract<SimEvent, { t: "wellPass" | "wellReturn" }>, c: FxCtx): void {
+    if (!c.seen(e.unit, e.x, e.z)) return;
+    const pivot = V(e.x, 0.92, e.z);
+    const pass = e.t === "wellPass";
+    const side = pass ? sideOf(V(e.dx, 0, e.dz)) : this.fans.get(e.id)?.side ?? V(1, 0, 0);
+    const dir = pass ? V(e.dx, 0, e.dz) : V(side.z, 0, -side.x);
+    const n = pass ? 1 : Math.min(this.p.sparse ? 3 : 7, e.count);
+    if (!n) return;
+    this.p.seamAt(pivot, { h: 1.75, w: pass ? 0.42 : 0.73, life: 0.23 });
+    this.p.creaseAcross(e.x, e.z, side, pass ? 1.45 : 2.8, 0.26);
+    for (let i = 0; i < n; i++) {
+      const ray = dir.clone().applyAxisAngle(UP, n === 1 ? 0 : (i / (n - 1) - 0.5) * 1.68);
+      const tip = pivot.clone();
+      const start = pivot.clone();
+      this.p.live(0.26, k => {
+        const travel = easeOut(k);
+        tip.copy(pivot).addScaledVector(ray, 0.44 + travel * 1.35);
+        this.p.seam.ax(tip, ray, 1.82 - k, 0.32, tail(k, 0.18), 1 - k);
+        start.copy(pivot).addScaledVector(ray, travel * 0.68);
+        this.p.floorLine(start, tip, 0.18, tail(k, 0.16), 0.7 - k * 0.5);
+      });
+      this.p.tear(pivot, ray, this.p.sparse ? 1 : pass ? 6 : 3, 6.4,
+        { up: [-0.24, 1.3], side: 0.9, size: [0.22, 0.39], life: [0.26, 0.46] });
+    }
+  }
+
   frame(c: FxCtx, dt: number): void {
     for (const f of this.fans.values()) f.seen = false;
     for (const w of c.state.wells) {

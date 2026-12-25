@@ -15,6 +15,7 @@ import { abilityWithCode, trillCode, type TrillCode } from "./codes.ts";
 import { Engine } from "./engine.ts";
 import { Flutter } from "./Flutter.ts";
 import { ForkFx } from "./Fork.ts";
+import { jump, warmChord } from "./Chord.ts";
 import { Note } from "./Note.ts";
 import { Ritardando } from "./Ritardando.ts";
 import { Tacet } from "./Tacet.ts";
@@ -54,6 +55,9 @@ export const trillFx: ChampionFxFactory = (kit) => {
 
     event(e: SimEvent, c: FxCtx): void {
       switch (e.t) {
+        case "shotJump":
+          if (e.abilityId === "trill.aria") jump(e, c);
+          return;
         case "companionStand":
           if (fork.owns(c.state, e.unit)) fork.stand(e, c);
           return;
@@ -131,7 +135,7 @@ export const trillFx: ChampionFxFactory = (kit) => {
     cast(unit: number, x: number, z: number, dx: number, dz: number, a: Ability, k: number, c: FxCtx, dt: number): void {
       switch (trillCode(a.id)) {
         case "trill_note":
-          note.cast(c, unit, x, z, dx, dz, k);
+          note.cast(c, unit, x, z, dx, dz, k, a.id === "trill.aria");
           break;
         case "trill_aria":
           if (a.kind === "groundAoe") aria.cast(c, unit, x, z, dx, dz, a, k, dt);
@@ -162,6 +166,7 @@ export const trillFx: ChampionFxFactory = (kit) => {
 
     warm(_kit, c: FxCtx): void {
       // This instance was built on the warm-up's kit: every part once, so each program compiles.
+      warmChord(c);
       note.warm(c);
       aria.warm();
       flutter.warm();

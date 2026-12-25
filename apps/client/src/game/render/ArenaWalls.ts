@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
+import { spikeRow } from "./kit/spikes.ts";
 import { G, basic } from "./gfx.ts";
 import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
@@ -37,7 +38,6 @@ function solid(g: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.M
 const IRON = 0x3d3735;
 /** The cap is worn steel plate (its drawing as drawn), lighter than the floor: a dark top on a floor reads as a hole (ART_STYLE §8). */
 const STEEL_TILE = 2.4;
-const TOOTH = 0x5a5352;
 const EMBER = 0xff7a2b;
 /** A tooth is this wide at its foot and this tall; one stands about every this many meters. */
 const TOOTH_SIZE = [0.3, 0.52] as const;
@@ -55,7 +55,8 @@ export function buildAnvilWall(g: THREE.Group, width: number, depth: number, hei
   solid(g, masonryBox(width + 0.24, 0.18, depth + 0.26, STEEL_TILE), toon(0xffffff, arenaTexture("steel", THREE.RepeatWrapping)), height + 0.09);
   // Teeth along the cap: square pyramids, their edges to the wall's faces.
   const count = Math.max(3, Math.round(width / TOOTH_STEP));
-  const teeth = new THREE.InstancedMesh(new THREE.ConeGeometry(TOOTH_SIZE[0], TOOTH_SIZE[1], 4), toon(TOOTH), count);
+  const tooth = spikeRow(...TOOTH_SIZE, "tooth");
+  const teeth = new THREE.InstancedMesh(tooth.geometry, tooth.material, count);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
     dummy.position.set(-width / 2 + ((i + 0.5) * width) / count, height + 0.18 + TOOTH_SIZE[1] / 2, 0);
@@ -79,7 +80,6 @@ export function buildAnvilWall(g: THREE.Group, width: number, depth: number, hei
 
 /** The snow's drawing (drifts seen from above) covers this many meters each way. */
 const SNOW_TILE = 1.6;
-const ICICLE = 0xdff4ff;
 /** Ice takes a little light of its own, so a wall of it does not go grey in the shade. */
 const ICE_GLOW = 0x418fff;
 const ICICLE_STEP = 0.42;
@@ -104,7 +104,8 @@ export function buildIceWall(g: THREE.Group, width: number, depth: number, heigh
   }
   // Icicles under the snow's edge on both faces, long and short.
   const count = Math.max(2, Math.round(width / ICICLE_STEP));
-  const icicles = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 1, 6), toon(ICICLE), count * 2);
+  const shard = spikeRow(0.07, 1, "ice");
+  const icicles = new THREE.InstancedMesh(shard.geometry, shard.material, count * 2);
   const dummy = new THREE.Object3D();
   let n = 0;
   for (const side of [1, -1]) {

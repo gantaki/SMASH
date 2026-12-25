@@ -7,11 +7,12 @@
 import * as THREE from "three";
 import { arenaOf, arenaOutline, type MatchState } from "@smash/sim";
 import { rules } from "@smash/content";
-import { ICICLE_HEIGHTS, ICICLE_LENGTH, ICICLE_RADIUS, ICICLE_STEP, RIM_IRON } from "./Floor.ts";
+import { ICICLE_HEIGHTS, ICICLE_LENGTH, ICICLE_RADIUS, ICICLE_STEP } from "./Floor.ts";
+import { spikeRow } from "./kit/spikes.ts";
 import { arenaTexture } from "./arenaLook.ts";
 import { masonryBox } from "./ArenaWalls.ts";
 import type { Particles } from "./Particles.ts";
-import { FLOOR_MARK_ORDER, basic, rgb } from "./gfx.ts";
+import { FLOOR_MARK_ORDER, rgb } from "./gfx.ts";
 import { IRON_PLATE_MEAN, underDrawing } from "./kit/drawn.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
@@ -22,9 +23,39 @@ import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 const BLOCK_IRON = 0x4d4542;
 const BLOCK_TILE = 2.4;
 const BLOCK_HEIGHT = 1.15;
-/** The floor a step will cover: a warm red, laid in over the warning to this opacity and held while the wall moves. */
-const MARK_COLOUR = 0xff5a36;
-const MARK_OPACITY = 0.38;
+/** UV.x runs from either wall to its destination. The lit lip stays on that line as the wall
+ * advances. Chevrons point inwards and disappear before the remaining strip gets too thin. */
+function warningBand(along: number) {
+  const strength = { value: 0 };
+  const width = { value: 0 };
+  const material = new THREE.ShaderMaterial({
+    uniforms: { strength, width, lengthM: { value: along * 2 } },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -4,
+    vertexShader: `
+      varying vec2 v;
+      void main() {
+        v = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform float strength, width, lengthM;
+      varying vec2 v;
+      void main() {
+        float d = (1. - v.x) * width;
+        float aa = max(.01, fwidth(d));
+        float lip = 1. - smoothstep(.07 - aa, .07 + aa, d);
+        float z = abs(fract((v.y - .5) * lengthM / 2.4 + .5) - .5) * 2.4;
+        float arrow = (1. - smoothstep(.09, .09 + aa, abs(d - .32 - .68 * z)))
+                    * (1. - smoothstep(.68, .75, z)) * smoothstep(.8, 1.25, width);
+        float light = lip + .7 * arrow + .28 * exp(-5. * d);
+        vec3 color = mix(vec3(.92,.065,.012), vec3(1.,.62,.14), min(1., light));
+        gl_FragColor = vec4(color, strength * min(.95, .33 + .58 * light));
+        #include <colorspace_fragment>
+      }`,
+  });
+  return { strength, width, material };
+}
+
 const SPARK = rgb("#ffdd89");
 const COOL = rgb("#e0450a");
 /** A thinnest block, so a wall at rest (inside the rim) still has a matrix three.js can invert. */
@@ -44,7 +75,7 @@ export class PressWalls {
   private readonly sides: Side[] = [];
   /** How far out the moving walls stand at rest (the outline's side), in the group's frame, where they close along x. */
   private readonly out: number;
-  private readonly markMat = basic(MARK_COLOUR, MARK_OPACITY);
+  private readonly warning: ReturnType<typeof warningBand>;
   /**
    * The blocks' box, one meter thick and stretched to the block's thickness: the faces that thickness runs across
    * (its top and its ends) have their u laid again as it changes (`lay`), so the iron's drawing does not stretch.
@@ -73,10 +104,8 @@ export class PressWalls {
     const iron = toon(underDrawing(BLOCK_IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping));
     this.blockGeometry = masonryBox(1, BLOCK_HEIGHT, along * 2, BLOCK_TILE);
     this.blockUv = (this.blockGeometry.getAttribute("uv").array as Float32Array).slice();
-    const spikeIron = toon(RIM_IRON);
-    const cone = new THREE.ConeGeometry(ICICLE_RADIUS, ICICLE_LENGTH, 6);
-    this.markMat.polygonOffset = true;
-    this.markMat.polygonOffsetUnits = -4;
+    const spike = spikeRow(ICICLE_RADIUS, ICICLE_LENGTH);
+    this.warning = warningBand(along);
     const count = Math.max(1, Math.round((along * 2) / ICICLE_STEP));
     // A unit quad lying on the floor, scaled to the band and the wall's length.
     const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -87,7 +116,7 @@ export class PressWalls {
       block.castShadow = block.receiveShadow = true;
       block.position.y = BLOCK_HEIGHT / 2;
       face.add(block);
-      const spikes = new THREE.InstancedMesh(cone, spikeIron, count * ICICLE_HEIGHTS.length);
+      const spikes = new THREE.InstancedMesh(spike.geometry, spike.material, count * ICICLE_HEIGHTS.length);
       spikes.castShadow = true;
       let i = 0;
       for (let k = 0; k < count; k++) {
@@ -107,7 +136,7 @@ export class PressWalls {
       face.add(spikes);
       addInk(face, ink, true);
       this.group.add(face);
-      const mark = new THREE.Mesh(quad, this.markMat);
+      const mark = new THREE.Mesh(quad, this.warning.material);
       mark.position.y = 0.012;
       mark.scale.set(MIN_THICK, 1, along * 2);
       mark.renderOrder = FLOOR_MARK_ORDER;
@@ -144,13 +173,15 @@ export class PressWalls {
   private place(half: number, target: number, mark: number): void {
     const thick = Math.max(MIN_THICK, this.out - half);
     const band = Math.max(MIN_THICK, half - target);
-    this.markMat.opacity = MARK_OPACITY * mark;
+    this.warning.strength.value = mark;
+    this.warning.width.value = band;
     this.lay(thick);
     for (const s of this.sides) {
       s.face.position.x = s.sign * half;
       s.block.scale.x = thick;
       s.block.position.x = (s.sign * thick) / 2;
-      s.mark.scale.x = band;
+      s.mark.visible = mark > 0 && half > target;
+      s.mark.scale.x = -s.sign * band;
       s.mark.position.x = s.sign * (target + band / 2);
     }
   }

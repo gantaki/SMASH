@@ -8,9 +8,9 @@ export const FOE = 0xff4d3d;
 export const GOLD = 0xffc93c;
 /**
  * The orb's plate in the middle of the arena (World.ts builds it): a disc of stone flush with the floor, its radius
- * and the width of its darker rim. Flat, so that whatever is drawn on the floor is drawn over it too.
+ * including the brass rim. Flat, so that whatever is drawn on the floor is drawn over it too.
  */
-export const ORB_DAIS = { x: 0, z: 0, radius: 1.2, rim: 0.12 };
+export const ORB_DAIS = { x: 0, z: 0, radius: 1.2 };
 
 /**
  * The draw order of a see-through marking on the floor (a portal, a rift, a shard's spot, the zone, the orb's ring):

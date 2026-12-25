@@ -111,4 +111,8 @@ darks. Wax is drawn as a body in normal blend; only her flame is additive light.
   splash and the pool grow with it too (`BURST` in `Doom.ts`; the sim says how many times it was fed, `doomBurst.fed`).
   Outlived (invulnerable as it went off) the candle only goes out, a few cold drops falling.
 
-Melt, Wax Seal, Jinx, the Votives and the effigy have no effects of their own yet; they come next, in the same wax.
+`Rites.ts` draws the wet rim pulling in on Melt and running out to the damage radius on Rise. The moving
+area under the floor retains its team colour and clock. Jinx interrupts a cast with a crossed green eye.
+The Votives settle in wax. When their circle snaps, the rim separates and drops converge on the visible
+target. The effigy draws beads down a wax thread (`Thread.ts`), shatters on a hit and drains on expiry.
+A hidden victim has no thread. Wax Seal keeps its existing held pose and impact cues.

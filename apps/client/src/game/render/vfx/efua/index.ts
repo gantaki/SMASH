@@ -18,7 +18,7 @@ const code = (id?: string | null): string | undefined => {
   return c?.startsWith("efua_") ? c : undefined;
 };
 // `puff`: what Shroud leaves behind; its mist is drawn with the blink.
-const claimed = new Set<SimEvent["t"]>(["abilityFire", "blink", "puff", "nova", "buff", "groundBurst", "companionAttack"]);
+const claimed = new Set<SimEvent["t"]>(["abilityFire", "blink", "puff", "nova", "buff", "groundSpawn", "groundBurst", "companionAttack"]);
 
 /** How high the Spirit is drawn: hanging or on its way, and over the shoulder of who it sits on. */
 const HANG = 1.75;
@@ -251,7 +251,12 @@ export const efuaFx: ChampionFxFactory = (kit) => {
 
   return {
     claims(ev: SimEvent, c: FxCtx): boolean {
-      if (ev.t === "companionAttack") return !!isSpirit(c, ev.unit);
+      if (ev.t === "companionAttack" || ev.t === "companionLeave" || ev.t === "companionSummon") return !!isSpirit(c, ev.unit);
+      // Damage already releases a mask and a spray at the target.
+      if (ev.t === "projectileEnd" && ev.reason === "hit") {
+        const k = code(ev.abilityId);
+        return k === "efua_cowrie" || k === "efua_rush";
+      }
       return "abilityId" in ev && !!code(ev.abilityId) && claimed.has(ev.t);
     },
 
@@ -335,7 +340,7 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           break;
         }
         case "nova": {
-          if (code(ev.abilityId) !== "efua_dread" || c.hidden.has(ev.unit)) break;
+          if (code(ev.abilityId) !== "efua_dread") break;
           const ex = ev.abilityId.endsWith(".ex");
           e.front(ev.x, ev.z, ev.radius, 0.48);
           if (ex) e.front(ev.x, ev.z, ev.radius, 0.45, { delay: 0.12 });

@@ -8,6 +8,7 @@ import { abilityById, getChampion, type Ability } from "@smash/content";
 import { abilityOf, hasStatus, statusOf, type ChampionUnit, type MatchState, type Unit } from "@smash/sim";
 import type { RGB } from "../../gfx.ts";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
+import { flourish } from "../Flourish.ts";
 import { AxeThrow } from "./AxeThrow.ts";
 import { Cleave } from "./Cleave.ts";
 import { Counter } from "./Counter.ts";
@@ -57,7 +58,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       switch (e.t) {
         case "abilityFire": {
           const code = codeOf(e.abilityId);
-          return code === "grakk_cleave" || code === "grakk_bash";
+          return code === "grakk_cleave" || code === "grakk_bash" || code === "grakk_whirl";
         }
         case "projectileEnd":
           return e.reason === "hit" && codeOf(e.abilityId) === "grakk_axe";
@@ -66,7 +67,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
         case "counter":
         case "shieldBlock": {
           const u = unitOf(s, e.unit);
-          return u?.kind === "champion" && kitHas(u.champion, "grakk_counter") && (e.t === "counter" || e.blow);
+          return u?.kind === "champion" && kitHas(u.champion, "grakk_counter");
         }
         case "meleeHit":
           return codeOf(e.abilityId) === "grakk_bash";
@@ -132,7 +133,13 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           // A blow stopped on the raised shield (Shield Wall) is answered as the Counter was, toward its dealer.
           const u = unitOf(s, e.unit);
           if (u?.kind !== "champion" || !kitHas(u.champion, "grakk_counter")) return;
-          if (e.t === "shieldBlock" && !e.blow) return;
+          if (e.t === "shieldBlock" && !e.blow) {
+            if (c.seen(u.id, u.x, u.z)) {
+              const p = c.pos(u);
+              flourish(kit, "grakk", p.x + Math.sin(u.face), 1.28, p.z + Math.cos(u.face), .92, u.face, .23);
+            }
+            return;
+          }
           const by = unitOf(s, e.attacker);
           const p = c.pos(u);
           const b = by ? c.pos(by) : { x: p.x, z: p.z - 3 };

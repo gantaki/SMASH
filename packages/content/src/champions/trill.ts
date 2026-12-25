@@ -77,7 +77,7 @@ export const trill: Champion = {
       throughAlly: [{ id: "tempo", amount: 0.3, duration: 1.5 }],
       stopsOnAlly: true,
       jump: { radius: 6 },
-      // The Note's own look, larger, until the chord has its own (a separate task).
+      // Shares the Note's stave. The chord glyph and jump between targets are drawn by the Trill module.
       visual: { core: ROSIN, glow: VIOLET, size: 0.22 },
       vfx: { code: "trill_note" },
       color: ROSIN,

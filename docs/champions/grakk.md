@@ -4,7 +4,7 @@
 > the Standard in [`packages/content/src/companions.ts`](../../packages/content/src/companions.ts) · tests
 > `packages/sim/src/eSkills.test.ts` ("Grakk: Shield Bash and his Standard", "Grakk: Leap to his Standard", "Shield
 > Wall"), `packages/sim/src/crossKit.test.ts` (a hook meets the Shield Wall), `packages/sim/src/scenario.test.ts` (Cleave
-> and the axe) · status: art and playtested, HP 205; the Standard (placeholder model) and the slowed Bash not yet
+> and the axe) · status: art and playtested, HP 205; the Standard and the slowed Bash not yet
 > playtested
 
 A legion veteran, the front of a shield line: he plants his standard and fights round it, slows a runner with a thrown
@@ -51,10 +51,10 @@ his until they were split off into Borza ([borza](borza.md)).
 
 ## Look
 
-Model `assets/characters/grakk.glb`. The Standard is a placeholder drawn in code (`Units.ts`: an oak pole with a
-crossbar, red cloth with a gold border, a gold boss) with its ring of guard on the floor. A wave spreads out
+Model `assets/characters/grakk.glb`. The Standard has a brass-tipped oak pole and two-sided, folded red cloth with a
+gold crest and two pennants (`render/kit/CompanionModels.ts`). Its guard ring stays on the floor. A wave spreads out
 when it lands, and the gold shields along the inside of the ring catch light on each refresh of the guard
-(`render/vfx/grakk/Standard.ts`). Its model is still owed. The thrown axe is his own, cut from his
+(`render/vfx/grakk/Standard.ts`). The thrown axe is his own, cut from his
 model (`assets/characters/grakk_axe.glb`, a projectile with `visual.shape: "prop"`), drawn twice its size and spinning
 flat. Spine: the Cleave's slash and hit, the axe's throw and hit, the Leap's landing, the old Counter's stance and answer (raised with the Shield Wall for now),
 the Whirlwind's loop, tick and end. In code (`render/vfx/grakk/`): a crescent on the floor, a

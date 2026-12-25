@@ -2,6 +2,7 @@
 import { abilityById } from "@smash/content";
 import { onField, statusOf } from "@smash/sim";
 import type { ChampionFxFactory } from "../kits.ts";
+import { flourish } from "../Flourish.ts";
 import { Silk } from "./silk.ts";
 
 const code = (id?: string | null) => id ? abilityById(id)?.vfx?.code : undefined;
@@ -27,7 +28,14 @@ export const nagiFx: ChampionFxFactory = (kit) => {
     started = true;
   }
   return {
-    claims(e) {
+    claims(e, c) {
+      if (e.t === "companionCover") {
+        const pet = c.state.units.find(u => u.id === e.unit);
+        return pet?.kind === "companion" && pet.def === "shuttle";
+      }
+      if (e.t === "abilityFire") return code(e.abilityId) === "nagi_needle" || e.abilityId === "nagi.cut";
+      if (e.t === "groundBurst" || e.t === "groundSpawn" || e.t === "blink" || e.t === "buff")
+        return code(e.abilityId) === "nagi_silk";
       return e.t === "projectileEnd" && e.reason === "hit" && code(e.abilityId) === "nagi_needle";
     },
 
@@ -60,10 +68,15 @@ export const nagiFx: ChampionFxFactory = (kit) => {
           }
         }
       }
-      if (e.t === "groundBurst" && e.owner !== undefined && code(e.abilityId) === "nagi_silk" && c.seen(e.owner,e.x,e.z)) {
-        flashes.push({ x:e.x, z:e.z, age:0, size:e.radius * 2, kind:"wind", y:.25 });
+      if (e.t === "groundBurst" && code(e.abilityId) === "nagi_silk") {
         const a = abilityById(e.abilityId!);
-        if (a?.kind === "groundAoe" && (a.plantPins ?? 0) > 1) falls.push({ x: e.x, z: e.z, radius: e.radius, age: 0 });
+        if (a?.kind === "groundAoe" && (a.plantPins ?? 0) > 1) {
+          // Needlefall already draws its own inward pull and individual pin impacts.
+          falls.push({ x: e.x, z: e.z, radius: e.radius, age: 0 });
+        } else {
+          flourish(kit, "nagi", e.x, .12, e.z, e.radius, 0, .26);
+          flashes.push({ x:e.x, z:e.z, age:0, size:e.radius * 2, kind:"wind", y:.25 });
+        }
       }
       if (e.t === "blink" && code(e.abilityId) === "nagi_silk") {
         for (const [x,z] of [[e.fromX,e.fromZ],[e.toX,e.toZ]] as const) {

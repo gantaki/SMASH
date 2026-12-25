@@ -17,10 +17,11 @@ export class Repulse implements Part {
   constructor(private readonly kit: Kit) {}
 
   claims(e: SimEvent): boolean {
-    return e.t === "groundBurst" && codeOf(e.abilityId) === CODE;
+    return (e.t === "groundSpawn" || e.t === "groundBurst") && codeOf(e.abilityId) === CODE;
   }
 
   event(e: SimEvent, c: FxCtx): void {
+    if (e.t === "groundSpawn" && codeOf(e.abilityId) === CODE) wave(this.kit, e.x, e.z, .25, e.radius, .28, .14, .48);
     if (e.t === "groundBurst" && codeOf(e.abilityId) === CODE) this.blast(e.x, e.z, e.radius, c.time);
   }
 

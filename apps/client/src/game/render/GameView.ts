@@ -82,6 +82,7 @@ import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./scr
 import { HEDGE_HEIGHT } from "./Hedge.ts";
 import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
+import { flourish } from "./vfx/Flourish.ts";
 import { CombatLight, combatLook } from "./vfx/CombatLight.ts";
 import { cameraWeight, directContact, strongestKick } from "./impactMotion.ts";
 import { bumpBurst, impactSurface, slamBurst, wake } from "./vfx/impacts.ts";
@@ -374,7 +375,7 @@ export class GameView {
       const u = s.units.find((o) => o.id === id);
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
     };
-    this.hazards = new Hazards(this.particles);
+    this.hazards = new Hazards(this.particles, state, this.reducedMotion);
     this.objectives = new ObjectivesView(viewerTeam, this.turned, this.reducedMotion);
     this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
@@ -976,7 +977,7 @@ export class GameView {
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
-          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, !!victim && !victim.dead);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, !!victim && !victim.dead, time);
         }
       }
       if (fogTeam !== null && u.team !== fogTeam && !u.dead && view.root.visible && (u.kind === "champion" || twin)) {
@@ -1756,10 +1757,8 @@ export class GameView {
             if (look) this.combatLight.power(e.x, e.z, face, look);
           }
           if (a.energyCost) {
-            if (!ex) {
-              fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
-              fx.disc(e.x, e.z, 2.2, a.color, 0.4, 0.45);
-              p.emit(e.x, 1, e.z, { n: 50, spd: 8, up: 0.6, col: col[0], col2: col[1], life: 0.6, size: 0.5, drag: 3 });
+            if (e.slot === "ultimate" && !claimed && u.kind === "champion" && !this.unseen(state, u)) {
+              flourish(fx0.kit, u.champion, e.x, 0.14, e.z, 3.1, face, 0.45, false, this.reducedMotion);
             }
             this.shakeAt(e.x, e.z, 0.25);
             if (!a.castTime) this.sound(a.sfx?.cast, e.x, e.z, 1, e.unit, focus(e.unit, e.slot));
@@ -1802,7 +1801,8 @@ export class GameView {
           break;
         case "projectileEnd": {
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
-          const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
+          const shooter = e.owner === undefined ? undefined : unit(e.owner);
+          const owner = shooter ?? state.units.find((u) => u.kind === "champion" && u.team === e.team);
           const col = this.palette(owner, state);
           const flight = this.flights.get(e.id);
           this.flights.delete(e.id);
@@ -1813,11 +1813,15 @@ export class GameView {
             const fdx = flight ? flight.dx : from ? e.x - from.x : 0;
             const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
-            const hit = flight ? flight.hit : a?.vfx?.hit;
+            // A sentry may hit on its spawn tick, before the view ever records a flight.
+            const master = shooter?.kind === "companion" ? unit(shooter.owner) : undefined;
+            const returned = fx0.returnedShot(e, state);
+            const hit = flight ? flight.hit : a?.vfx?.hit ??
+              (master?.kind === "champion" ? getChampion(master.champion).companion?.vfx?.shotHit : undefined);
             // A shot whose blast is a code effect (the Fireball and its shards): a ball of fire that cools, cracks.
-            const blast = codeOn(a?.vfx?.code, "hit");
+            const blast = !returned && codeOn(a?.vfx?.code, "hit");
             if (blast) fx.fireShots.blast(e.x, e.z, flight?.size ?? (a?.kind === "projectile" ? a.visual.size : 0.4), col);
-            const played = blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
+            const played = !!returned || blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
             if (a?.kind === "projectile" && a.visual.shape === "bullet") {
               // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
               // shot or a slug hits harder.
@@ -1827,6 +1831,8 @@ export class GameView {
                 p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
                 if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
               }
+            } else if (!played && shooter?.kind === "companion" && shooter.def === "wisp" && !claimed) {
+              flourish(fx0.kit, "pyra", e.x, 1.1, e.z, .84, Math.atan2(fdx, fdz), .23);
             } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             if (e.quillHit) {
               const { salvo, target } = e.quillHit;
@@ -2035,7 +2041,11 @@ export class GameView {
           const dx = t.x - s.x;
           const dz = t.z - s.z;
           const d = Math.hypot(dx, dz) || 1;
-          if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, { empowered: e.empowered })) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
+          if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, { empowered: e.empowered }) && !claimed && !this.unseen(state, t)) {
+            const look = s.kind === "champion" ? combatLook(s.champion) : undefined;
+            if (look) this.combatLight.spray(t.x, t.z, Math.atan2(dx, dz), look, false);
+            else p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
+          }
           this.sound(a?.sfx?.hit, t.x, t.z, 1, e.source, focus(e.source));
           break;
         }
@@ -2349,10 +2359,11 @@ export class GameView {
           const c = unit(e.unit);
           // (A double steps out beside its champion without a flourish: which of the two came second is not marked.)
           if (!c || this.doubles.has(c.id)) break;
-          const col = this.palette(c, state);
-          if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, col, this.hexOf(c, state, 0x8fc46b));
-          p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
-          fx.wave(e.x, e.z, 1.3, teamHex(c.team), 0.3, true);
+          if (c.kind !== "companion" || !fx0.seenAt?.(state, c.id, e.x, e.z)) break;
+          const owner = unit(c.owner);
+          if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, this.palette(c, state), this.hexOf(c, state, 0x8fc46b));
+          else if (!claimed && owner?.kind === "champion")
+            flourish(fx0.kit, owner.champion, e.x, 0.14, e.z, 1.65, c.face, 0.4, false, this.reducedMotion, teamHex(c.team));
           break;
         }
         case "companionLeave": {
@@ -2369,8 +2380,8 @@ export class GameView {
             if (!this.hidden.has(c.id)) this.popDouble(fx, p, e.x, e.z, 0.5);
             break;
           }
-          const col = this.palette(c, state);
-          p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 20, spd: 2, vy: 1.6, col: col[0], col2: col[1], life: 0.45, size: 0.36, jit: 0.4 });
+          if (!claimed && owner?.kind === "champion" && fx0.seenAt?.(state, c.id, e.x, e.z))
+            flourish(fx0.kit, owner.champion, e.x, 0.38, e.z, 1.45, c.face, 0.32, true, this.reducedMotion);
           break;
         }
         case "companionBounce":
@@ -2435,7 +2446,10 @@ export class GameView {
         case "companionCommand": {
           const c = unit(e.unit);
           // (Where a double is headed is its own team's to know.)
-          if (c && !(this.doubles.has(c.id) && c.team !== this.viewerTeam)) fx.wave(e.x, e.z, 1.1, teamHex(c.team), 0.4, true);
+          if (claimed || c?.kind !== "companion" || (this.doubles.has(c.id) && c.team !== this.viewerTeam)) break;
+          const owner = unit(c.owner);
+          if (owner?.kind === "champion" && fx0.seenAt?.(state, c.id, e.x, e.z))
+            flourish(fx0.kit, owner.champion, e.x, 0.095, e.z, 1.16, Math.atan2(e.x - c.x, e.z - c.z), 0.36, true, this.reducedMotion, teamHex(c.team));
           break;
         }
         case "doublePop": {
@@ -2633,8 +2647,12 @@ export class GameView {
           const view = this.pets.get(e.unit);
           if (!c || !view) break;
           view.attack(e.heavy);
-          if (!hound && view.centerHeight > 1.5) {
-            p.emit(c.x, 1.8, c.z, { n: 7, spd: 2, col: rgb("#ffcc66"), col2: rgb("#cc3305"), life: 0.3, size: 0.32 });
+          if (this.rollsInCode(c, state)) {
+            fx.boulder.bounce(e.x, e.z, this.palette(c, state), this.hexOf(c, state, 0x8fc46b));
+            this.sound("stone_hit", e.x, e.z, e.heavy ? 1 : 0.6, c.id);
+          } else if (c.kind === "companion" && c.def === "wisp") {
+            if (!claimed && fx0.seenAt?.(state, c.id, e.x, e.z))
+              flourish(fx0.kit, "pyra", e.x, 1.8, e.z, .72, c.face, .23, false, this.reducedMotion);
             this.sound("wisp_shot", c.x, c.z);
           } else {
             // The companion's own bite or pounce effect, along its lunge; or sparks.
@@ -2759,7 +2777,7 @@ export class GameView {
         }
         case "ringRaise": {
           const a = abilityById(e.abilityId);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
+          if (!codeOn(a?.vfx?.code, "ring")) fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
           const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           if (codeOn(a?.vfx?.code, "ring")) fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
@@ -2835,7 +2853,12 @@ export class GameView {
           const t = unit(e.target);
           if (!t) break;
           const a = abilityById(e.abilityId);
-          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          const source = unit(e.unit);
+          const look = source?.kind === "champion" ? combatLook(source.champion) : undefined;
+          if (!claimed && !this.unseen(state, t)) {
+            if (look && source) this.combatLight.spray(t.x, t.z, source.face, look, false);
+            else p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          }
           this.sound(a?.sfx?.hit, t.x, t.z, 1, e.unit, focus(e.unit));
           break;
         }
@@ -2959,7 +2982,7 @@ export class GameView {
           break;
         case "portal": {
           this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
-          // A pair of the layout's own is drawn by its ovals (vfx/Portal.ts); a gate pair an ability opened, plainly.
+          // Arena portals have their own ovals. Senba lights her paper hoops on passage.
           if (this.portalPassage(state, e)) break;
           const col: [RGB, RGB] = [rgb("#e3d4ff"), rgb("#7c4ddb")];
           for (const [x, z] of [
@@ -2971,7 +2994,7 @@ export class GameView {
           }
           break;
         }
-        // ---------- Senba (a first draft: plain rings and scraps of paper) ----------
+        // ---------- Senba (the fold module claims the gate and fan transitions) ----------
         case "gateOpen": {
           const owner = unit(state.gates.find((g) => g.id === e.id)?.owner ?? -1);
           const col = this.palette(owner, state);
@@ -3049,7 +3072,7 @@ export class GameView {
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);
           break;
-        // ---------- Tenebra's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
+        // ---------- Tenebra's hexes (the wick module claims the wax, sound and text stay here) ----------
         case "fizzle": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
@@ -3251,13 +3274,13 @@ export class GameView {
   }
 }
 
-/** Tenebra's placeholder particles: wax, its flame, and the green of a jinx. */
+/** Tenebra's fallback palette: wax, its flame, and the green of a jinx. */
 const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
 const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];
 const HEX_GREEN: [RGB, RGB] = [rgb("#d8ff7a"), rgb("#3a6b00")];
 
 /** Fx's plain visuals, left out for an event a champion's module draws itself. */
-const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch"]);
+const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch", "strand", "slab"]);
 /** Particles that drop what they are given, for an event a champion's module draws itself. */
 const MUTED_PARTICLES = { emit() {} } as unknown as Particles;
 

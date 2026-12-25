@@ -95,7 +95,8 @@ hit, an Owl or his own next ability shows him.
 ## Look
 
 Animated model `assets/characters/gochu.glb` ([ADR 0008](../adr/0008-animated-champion-models.md)); Sear Claw's first two pinches swing `attack` (one clip for both: the model has no left-claw swing yet), its third the whole `heavy` gesture; Pinch Toss and Crab Slide use the `toss` cut of the heavy gesture. Scuttle uses the short `sidestep` loop, and he drops into a crouch (`duck`) as Broth Steam bursts out from under him.
-The `pot` gesture sends out the jar. Steam is heard at departure and the jar rattles where it lands. The Kimchi Jar is a placeholder built in code. Effects are drawn in code
+The `pot` gesture sends out the jar. Steam is heard at departure and the jar rattles where it lands. The Kimchi Jar has a glazed leaf band, a checkered
+skirt, a painted chili on the lid and a knotted cord, all turning together around the jar's middle. Effects are drawn in code
 (`apps/client/src/game/render/vfx/gochu/`): two jaws closing with a snap and a sear (the ambush and the chain's blow
 of both claws hotter), a glazed cake with a ribbon of heat, a glossy strip of chili sauce behind the scuttle, a steam
 cloud and wake, dust where Crab Slide pushes off and the jaws closing on what it catches, a jar that tumbles through the air and rattles with steam while he hides in it, a thin brine

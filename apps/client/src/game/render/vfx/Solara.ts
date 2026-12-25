@@ -83,10 +83,11 @@ export const solaraFx: ChampionFxFactory = (kit) => {
       light.warm();
     },
     claims(e, c) {
-      if (e.t === "companionStand") {
+      if (e.t === "companionStand" || e.t === "companionLeave") {
         const pet = unitById(c.state, e.unit);
         return pet?.kind === "companion" && pet.def === "sunDisc";
       }
+      if (e.t === "groundSpawn") return e.abilityId === flare.id;
       return "abilityId" in e && !!e.abilityId?.startsWith("solara.") && claimed.has(e.t);
     },
     event(e, c) {

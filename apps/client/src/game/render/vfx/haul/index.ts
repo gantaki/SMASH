@@ -17,7 +17,7 @@ import { Bola } from "./Bola.ts";
 import type { HaulCode } from "./codes.ts";
 import { Gaff } from "./Gaff.ts";
 import { CHAIN_HEIGHTS, HarpoonChain, type ChainEnd } from "./HarpoonChain.ts";
-import { Spray } from "./water.ts";
+import { Spray, foamRing, shed } from "./water.ts";
 import { Whirlpool } from "./Whirlpool.ts";
 import { anchorEye, anchorLay, anchorLine } from "../../anchorLay.ts";
 
@@ -132,7 +132,7 @@ export const haulFx: ChampionFxFactory = (kit) => {
         // in place of the cone flashed on the floor and the sparks along it).
         case "abilityFire": {
           const code = codeOf(e.abilityId);
-          return is(code, "haul_belly_slide") || is(code, "haul_gaff");
+          return is(code, "haul_belly_slide") || is(code, "haul_gaff") || is(code, "haul_harpoon") || is(code, "haul_tangle");
         }
         // Blubber's shake, in place of the plain wave.
         case "buff":
@@ -142,7 +142,7 @@ export const haulFx: ChampionFxFactory = (kit) => {
           return is(codeOf(e.abilityId), "haul_gaff");
         // The bola's end: drops off the body, or its weights down where it fell.
         case "projectileEnd":
-          return is(codeOf(e.abilityId), "haul_tangle");
+          return is(codeOf(e.abilityId), "haul_tangle") || is(codeOf(e.abilityId), "haul_harpoon");
         // The Anchor's clang, in place of the sparks and the white ring.
         case "companionAttack":
           return e.heavy && !!anchorOf(c.state, e.unit);
@@ -162,7 +162,15 @@ export const haulFx: ChampionFxFactory = (kit) => {
           if (is(codeOf(e.abilityId), "haul_blubber") && !c.hidden.has(e.unit)) blubber.swell(e.unit, e.x, e.z);
           return;
         case "abilityFire": {
-          if (!is(codeOf(e.abilityId), "haul_gaff") || c.hidden.has(e.unit)) return;
+          const code = codeOf(e.abilityId);
+          if (is(code, "haul_harpoon") || is(code, "haul_tangle")) {
+            if (!c.seen(e.unit, e.x, e.z)) return;
+            const a = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
+            const dx = Math.sin(a), dz = Math.cos(a);
+            shed(spray, e.x + dx, 1.18, e.z + dz, 6, .14, [1.3, 2.4], [.6, 2.3], [.05, .12], dx * 3, 0, dz * 3);
+            return;
+          }
+          if (!is(code, "haul_gaff") || c.hidden.has(e.unit)) return;
           const d = Math.hypot(e.aimX - e.x, e.aimZ - e.z);
           const u = unit(e.unit);
           const face = d > 0.05 ? Math.atan2(e.aimX - e.x, e.aimZ - e.z) : (u?.face ?? 0);
@@ -181,6 +189,13 @@ export const haulFx: ChampionFxFactory = (kit) => {
           return;
         }
         case "projectileEnd": {
+          if (is(codeOf(e.abilityId), "haul_harpoon")) {
+            if (e.reason === "hit" || e.reason === "hook") {
+              foamRing(kit, e.x, e.z, .26, e.heavy ? 1.44 : 1.1, .33);
+              shed(spray, e.x, 1.12, e.z, 11, .25, [1.8, 4.2], [1.6, 3.7], [.08, .16]);
+            }
+            return;
+          }
           if (!is(codeOf(e.abilityId), "haul_tangle")) return;
           // Caught only if somebody there is grounded now (the status lands before the shot ends): a hit on the orb,
           // or on a body the ground does not take, drops the weights as a miss does.

@@ -143,6 +143,11 @@ class ScrapSet {
 }
 
 export class Paper {
+  private readonly quiet = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  get sparse(): boolean {
+    return this.quiet || this.kit.particles.crowded;
+  }
+
   /** Small things of her paper (darts, cranes), plain: lit by the arena as objects. */
   readonly mats = paperMaterials();
   /** Large sheets of it, a little lit from within. */

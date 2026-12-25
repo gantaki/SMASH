@@ -79,12 +79,12 @@ export class Note {
   // ---------- the wind-up ----------
 
   /** Every frame of his wind-up (k 0..1): the note forms in his hand. */
-  cast(c: FxCtx, unit: number, x: number, z: number, dx: number, dz: number, k: number): void {
+  cast(c: FxCtx, unit: number, x: number, z: number, dx: number, dz: number, k: number, chord = false): void {
     if (c.hidden.has(unit)) return;
     const { e } = this;
     const hand = _a.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y, z + dx * HAND.side + dz * HAND.fwd);
     const ee = easeOut(k);
-    e.note(_b.copy(hand).addScaledVector(UP, 0.18 * (1 - ee)), NOTE.hand * (0.35 + 0.65 * ee), Math.min(1, k * 3), 0.5 * (1 - ee), -0.25 * ee);
+    e.note(_b.copy(hand).addScaledVector(UP, 0.18 * (1 - ee)), NOTE.hand * (0.35 + 0.65 * ee), Math.min(1, k * 3), 0.5 * (1 - ee), -0.25 * ee, chord ? GLYPH.chord : GLYPH.eighth);
     e.glow.own.bb(hand, 1.3 * ee, 0.5, 0.2);
   }
 
@@ -105,7 +105,17 @@ export class Note {
     const d = f.dist;
     const { e } = this;
     const bob = 0.05 * Math.sin(d * 2.6);
-    e.note(_b.copy(head).addScaledVector(UP, bob), NOTE.fly, 1, 0, -0.2 + 0.2 * Math.sin(d * 1.9), 0);
+    if (p.abilityId === "trill.aria") {
+      e.note(_b.copy(head).addScaledVector(UP, bob), NOTE.fly * 1.22, 1, .14, -.14, GLYPH.chord);
+      for (const side of [-1, 1]) {
+        const h = .31 + .075 * Math.cos(d * 2);
+        const at = _b.copy(head).addScaledVector(f.dir, -.48);
+        at.x += side * dz * h;
+        at.z -= side * dx * h;
+        at.y += side * .24 * Math.sin(d * 2);
+        e.note(at, NOTE.fly * .54, .94, .1, side * .32, GLYPH.eighth, side > 0 ? "tempo" : "lento");
+      }
+    } else e.note(_b.copy(head).addScaledVector(UP, bob), NOTE.fly, 1, 0, -0.2 + 0.2 * Math.sin(d * 1.9), 0);
     e.glow.own.bb(head, NOTE.glow, 0.45, 0.15);
     aimStrip(f.trail.staff, _b.copy(head).addScaledVector(f.dir, -TRAIL.back), f.dir, Math.min(d, TRAIL.staff), d, 1);
     aimStrip(f.trail.halo, head, f.dir, Math.min(d, TRAIL.halo), d, 1);

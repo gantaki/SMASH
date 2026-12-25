@@ -51,12 +51,10 @@ export interface ChampionFx {
    * core (projectileCore.ts): the module draws its head too.
    */
   projectile?(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): boolean;
-  /**
-   * Whether this module draws the head of shot `p` in flight though its ability is not of the kit (a shot the kit took
-   * over and sends back as its own): the view then makes it no core, as for a code that lists `flight`. Asked once,
-   * when the view first sees the shot.
-   */
+  /** Draws the head instead of the core. Other modules can still attach an effect such as Dragline's thread. */
   head?(p: Projectile, state: MatchState): boolean;
+  /** A returned shot keeps its original ability ID. Only the returning kit draws its new flight and impact. */
+  returns?(p: Pick<Projectile, "owner" | "abilityId">, state: MatchState): boolean;
   /**
    * How much of champion `unit`'s body is shown this frame: 1 all of it, 0 none (the effect stands in its place for a
    * moment: a flock it has come apart into, a paper frog), undefined when this module has nothing to say. Asked every

@@ -257,14 +257,15 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 The arena frames the fight. `render/World.ts` draws obstacles and the orb, `render/Floor.ts` handles paving and
 walls, and `render/sets/Scenery.ts` builds the surroundings. Each look in `render/arenaLook.ts` uses drawings from
-`assets/art/arena/` (see the Arena section in `assets/art/README.md`).
+`assets/art/arena/` (see the Arena section in `assets/art/README.md`). See the [arena visual audit](ARENA_VISUAL_AUDIT.md)
+for the model and effect passes, including the distinction between live assets and loading fallbacks.
 
 - **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
   Battlerite arena: big readable shapes, hand-painted detail in a narrow range of values.
-  - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses (its
-    rings sit off the drawing's centre, so the look shifts it, `pavingCentre`, and the dais lies inside the ring of
-    setts), its sight-cutting walls old masonry under ivy (`render/IvyWall.ts`), its hedges clipped box in planters of
+  - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses.
+    The crop centres the setts around the rune band. In the lab the exposed inner stone frames the orb socket.
+    Its sight-cutting walls are old masonry under ivy (`render/IvyWall.ts`), its hedges clipped box in planters of
     the same masonry, their top edges cut back and their tops the lighter tone (`render/Hedge.ts`), its columns the
     same masonry in courses on an octagonal plinth, an urn of ivy on the capital in place of a brazier
     (`render/GardenColumn.ts`), and on the arena wall a low stone plinth with stone piers, wrought-iron panels and
@@ -328,6 +329,9 @@ walls, and `render/sets/Scenery.ts` builds the surroundings. Each look in `rende
   or more saturated than a champion. A rift's crack is the darkest mark on the floor either way, and a rift's warning is sparks out of the crack, not a shape laid on the floor: where it burns is shown by the iron frame it runs in. A dark floor (the
   Forge's slate) is lifted with a wash when it is laid (`pavingWash`): champions and their shadows are read against
   the floor, so it stays a middle value in every arena, and the dais is its lightest part.
+- **Keep the clock clear.** Each arena takes one drawing from `dais.webp`. Clip it inside the inner rail
+  of the rune band. The socket sits flush with the floor so even the lowest attack marks remain visible.
+  `fixtures.webp` carries only the surfaces beneath the moving indicators. Draw pad arrows and drum bolts separately.
 - **Light stays local.** `paintFootprints` bakes contact shadows and the warm or icy spill of permanent cover
   into the paving before painting channels, surfaces and objectives. Keep destructible and moving objects out
   of it. The Quay weights lantern reflections at the water vertices and breaks them up with its two ripple samples.

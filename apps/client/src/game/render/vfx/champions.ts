@@ -1,6 +1,7 @@
 // Every champion's module of code effects (kits.ts). A new champion's module is added here.
 
 import type { ChampionFxFactory } from "./kits.ts";
+import { charmFx } from "./Charms.ts";
 import { borzaFx } from "./borza/index.ts";
 import { efuaFx } from "./efua/index.ts";
 import { ferroFx } from "./ferro/index.ts";
@@ -20,4 +21,4 @@ import { solaraFx } from "./Solara.ts";
 import { trillFx } from "./trill/index.ts";
 import { wickFx } from "./wick/index.ts";
 
-export const CHAMPION_FX: readonly ChampionFxFactory[] = [ferroFx, grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, nagiFx, solaraFx, wickFx, foldFx, gulpFx, borzaFx, efuaFx];
+export const CHAMPION_FX: readonly ChampionFxFactory[] = [charmFx, ferroFx, grakkFx, luneFx, gochuFx, quillFx, tallyFx, hushFx, feintFx, haulFx, latchFx, trillFx, nagiFx, solaraFx, wickFx, foldFx, gulpFx, borzaFx, efuaFx];

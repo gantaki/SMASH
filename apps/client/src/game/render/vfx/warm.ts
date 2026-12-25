@@ -22,6 +22,7 @@ import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
 import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
+import { flourish } from "./Flourish.ts";
 import { contact } from "./CombatLight.ts";
 import { orbBurst } from "../OrbGlow.ts";
 import { ARENA_LOOKS } from "../arenaLook.ts";
@@ -73,6 +74,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     wake(kit, 0, 0, 0);
     orbBurst(kit, 0, 0, false);
     kit.swing(0, 0, 0, 3, 0.8, HEX, 0.55);
+    flourish(kit, "pyra", 0, 0, 0, 1, 0, 0.3);
     contact(kit, 0, 0, 0, 1, new THREE.Color(HEX), true);
   });
   // Pyra's.

@@ -33,10 +33,15 @@ export class Moonring implements Part {
   constructor(private readonly kit: Kit) {}
 
   claims(e: SimEvent): boolean {
-    return (e.t === "abilityFire" || e.t === "zoneSpawn") && codeOf(e.abilityId) === CODE;
+    return (e.t === "abilityFire" || e.t === "groundSpawn" || e.t === "groundBurst" || e.t === "zoneSpawn") && codeOf(e.abilityId) === CODE;
   }
 
   event(e: SimEvent, c: FxCtx): void {
+    if (e.t === "groundSpawn" && codeOf(e.abilityId) === CODE) {
+      wave(this.kit, e.x, e.z, e.radius, .32, .45, .16, .46);
+      return;
+    }
+    // Moonring closes directly into its pool. A single silver crest replaces the explosive hit.
     if (e.t === "zoneSpawn" && codeOf(e.abilityId) === CODE) {
       // The pool spreads: a ring of light out to its edge (an area that acts on enemies: never hidden).
       wave(this.kit, e.x, e.z, 0.4, e.radius, 0.35, 0.3, 0.6);

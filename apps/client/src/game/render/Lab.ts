@@ -10,7 +10,7 @@ import { arenaTexture } from "./arenaLook.ts";
 import { FixtureGauge } from "./FixtureGauge.ts";
 import { G, basic } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
-import { STEEL_MEAN, STONE_BLOCK_MEAN, cylinderInMetres, underDrawing } from "./kit/drawn.ts";
+import { STEEL_MEAN, STONE_BLOCK_MEAN, cylinderInMetres, fixtureFace, underDrawing } from "./kit/drawn.ts";
 import { toon } from "./toon.ts";
 import { PORTAL_PAIRS, PortalGate } from "./vfx/Portal.ts";
 
@@ -21,8 +21,8 @@ interface Pair {
   ends: [PortalGate, PortalGate];
 }
 
-/** A jump pad's tones: sandstone, a sunk face a shade darker, bronze, and the faint warm line round its face. */
-const PAD = { stone: 0xcbbb9c, face: 0x8e7f68, rim: 0x9a7440, line: 0xf0d79a } as const;
+/** A jump pad's tones: sandstone, a riveted brass face, and the faint warm line round its face. */
+const PAD = { stone: 0xcbbb9c, rim: 0x9a7440, line: 0xf0d79a } as const;
 /** The pad's rim is a band of worn metal (the steel drawing tinted to bronze), laid this many meters to a repeat. */
 const PAD_TILE = 1.2;
 
@@ -75,11 +75,12 @@ export class LabView {
       // A dressed stone plate: the drawing of one block laid over its top, round the dark face.
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.16, 32), toon(underDrawing(PAD.stone, STONE_BLOCK_MEAN), arenaTexture("stone-block")));
       plate.position.y = 0.08;
-      const face = new THREE.Mesh(G.circle, basic(PAD.face, 1));
-      face.scale.setScalar(r * 0.74);
+      const face = new THREE.Mesh(fixtureFace("pad"), toon(0xffffff, arenaTexture("fixtures")));
+      face.material.emissive.set(0xff530a);
+      face.scale.setScalar(r * 0.93);
       face.position.y = 0.165;
       const line = new THREE.Mesh(G.ring, basic(PAD.line, 0.4));
-      line.scale.setScalar(r * 0.78);
+      line.scale.setScalar(r * 0.73);
       line.position.y = 0.168;
       const arrowMat = basic(PAD.line, 1);
       arrowMat.side = THREE.DoubleSide;
@@ -115,7 +116,7 @@ export class LabView {
         piston.position.y = piston.scale.y / 2;
         gauge.fill(stroke > 0 ? 1 : charge);
         arrowMat.color.setHex(charging || stroke > 0 ? 0xffed80 : PAD.line);
-        face.material.color.setHex(charging || stroke > 0 ? 0x963815 : PAD.face);
+        face.material.emissiveIntensity = 0.38 * (stroke > 0 ? 1 : charge);
         line.material.opacity = charging ? .9 : .4;
       });
       set.add(g);

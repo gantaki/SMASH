@@ -1,10 +1,15 @@
-import { abilityById, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { abilityById, getChampion, playableChampions, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, setStatus, step } from "@smash/sim";
 import { describe, expect, it } from "vitest";
 import { Particles } from "../Particles.ts";
 import { borzaFx } from "./borza/index.ts";
 import { efuaFx } from "./efua/index.ts";
 import { Standard, isStandard } from "./grakk/Standard.ts";
+import { charmFx } from "./Charms.ts";
+import { flourish } from "./Flourish.ts";
+import { jump } from "./trill/Chord.ts";
+import { Seal } from "./wick/Seal.ts";
+import { Engine } from "./wick/engine.ts";
 import { Kit } from "./kit.ts";
 import type { FxCtx } from "./kits.ts";
 import type { Layer } from "./layer.ts";
@@ -40,6 +45,90 @@ function range(champion: string) {
   }
   return { c, kit, u, hidden, press };
 }
+
+describe("champion releases", () => {
+  it("covers every playable hero with a single fading surface and one program", () => {
+    const { kit } = range("wick");
+    const programs = new Set<string>();
+    for (const { id } of playableChampions) {
+      flourish(kit, id, 1, .1, 2, 1.4, .3, .35, true);
+      expect(kit.group.children).toHaveLength(1);
+      const m = kit.group.children[0] as Layer;
+      programs.add(m.material.fragmentShader);
+      expect(m.material.uniforms.uMotif!.value).toBeTypeOf("number");
+      kit.update(.36, .36);
+      expect(kit.group.children).toHaveLength(0);
+    }
+    expect(programs.size).toBe(1);
+    kit.particles.dispose();
+  });
+
+  it.each([
+    ["wick", "e", "wick.jinx", 0],
+    ["latch", "secondary", "latch.dragline", 1],
+  ] as const)("keeps %s %s centred and drops the wake on a lost snapshot", (id, slot, abilityId, shape) => {
+    const { c, kit, press, hidden, u } = range(id);
+    const fx = charmFx(kit);
+    const a = abilityById(abilityId)!;
+    hidden.add(u.id);
+    fx.cast!(u.id, u.x, u.z, 1, 0, a, .5, c, TICK_DT);
+    expect(kit.group.children).toHaveLength(0);
+    hidden.clear();
+    fx.cast!(u.id, u.x, u.z, 1, 0, a, .5, c, TICK_DT);
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children).toHaveLength(1);
+    press(slot);
+    const p = c.state.projectiles[0]!;
+    expect(p.abilityId).toBe(abilityId);
+    expect(fx.head!(p, c.state)).toBe(true);
+    expect(fx.projectile!(p, 2, 3, 1, 0, c, TICK_DT)).toBe(true);
+    fx.frame!(c, TICK_DT);
+    expect(kit.group.children).toHaveLength(1);
+    const m = kit.group.children[0] as Layer;
+    expect(m.position.x + m.scale.x * 1.4).toBeCloseTo(2);
+    expect(m.position.z).toBe(3);
+    expect(m.material.uniforms.uShape!.value).toBe(shape);
+    fx.frame!(c, 0);
+    expect(kit.group.children).toHaveLength(0);
+    fx.event!({ t: "projectileEnd", abilityId, reason: "swallowed", id: p.id, x: 2, z: 3, team: 0, heavy: false }, c);
+    expect(kit.group.children).toHaveLength(0);
+    kit.particles.dispose();
+  });
+
+  it("uses the live block angle, turns with Tenebra and drops the seal in fog", () => {
+    const { c, kit, press, hidden, u } = range("wick");
+    const engine = new Engine(kit);
+    const seal = new Seal(engine);
+    const size = kit.group.children.length;
+    press("q");
+    u.face = 1.6;
+    seal.frame(c);
+    expect(kit.group.children).toHaveLength(size + 1);
+    const m = kit.group.children.at(-1) as Layer;
+    expect(m.rotation.y).toBe(1.6);
+    expect(m.material.uniforms.uHalf!.value).toBeCloseTo(Math.PI / 3);
+    hidden.add(u.id);
+    seal.frame(c);
+    expect(m.parent).toBeNull();
+    engine.clear();
+    kit.particles.dispose();
+  });
+
+  it("does not draw a stave to a hidden target or leave one behind", () => {
+    const { c, kit, hidden, u } = range("trill");
+    const other = championOfTeam(c.state, 1);
+    const event = { t: "shotJump", abilityId: "trill.aria", ally: true, from: other.id, to: u.id } as const;
+    hidden.add(u.id);
+    jump(event, c);
+    expect(kit.group.children).toHaveLength(0);
+    hidden.clear();
+    jump(event, c);
+    expect(kit.group.children).toHaveLength(1);
+    kit.clear();
+    expect(kit.group.children).toHaveLength(0);
+    kit.particles.dispose();
+  });
+});
 
 describe("champion shader lifetimes", () => {
   it.each([
@@ -206,6 +295,21 @@ describe("Zari's moving double stitch", () => {
 describe("Efua's masks, mist and smoke", () => {
   /** How many of her parts are drawn this frame (each is one draw, whatever it holds). */
   const drawn = (kit: Kit) => kit.group.children.filter((m) => m.visible).length;
+
+  it.each(["primary", "secondary"] as const)("leaves Efua's %s to her mask renderer alone", (slot) => {
+    const { c, kit, press } = range("efua");
+    const masks = efuaFx(kit), charms = charmFx(kit);
+    press(slot);
+    const p = c.state.projectiles[0]!;
+    expect(charms.head!(p, c.state)).toBe(false);
+    expect(charms.projectile!(p, p.x, p.z, 1, 0, c, TICK_DT)).toBe(false);
+    expect(masks.projectile!(p, p.x, p.z, 1, 0, c, TICK_DT)).toBe(true);
+    const end = { t: "projectileEnd", abilityId: p.abilityId, id: p.id, team: p.team, x: p.x, z: p.z, heavy: false } as const;
+    expect(masks.claims!({ ...end, reason: "hit" }, c)).toBe(true);
+    expect(masks.claims!({ ...end, reason: "swallowed" }, c)).toBe(false);
+    masks.clear();
+    kit.particles.dispose();
+  });
 
   it("draws the Spirit and the Mask Circle while they are seen, with no more meshes than it started with", () => {
     const { c, kit, u, hidden, press } = range("efua");

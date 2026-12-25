@@ -4,6 +4,7 @@ import * as T from "three";
 import { companionOf, onField, statusOf } from "@smash/sim";
 import type { ChampionFxFactory } from "../kits.ts";
 import { flatMat, shader, tex } from "../kit.ts";
+import { flourish } from "../Flourish.ts";
 import { coreMaterial } from "./field.ts";
 
 const ion = 0x19ffe1, copper = 0xff8835, danger = 0xff4358;
@@ -152,22 +153,39 @@ export const ferroFx: ChampionFxFactory = kit=>{
     return obj as A;
   }
   function burst(x:number,z:number,heavy:boolean,reverse=false){
-    kit.wave(x,z,reverse?1.9:.28,reverse?.1:heavy?2:1,heavy?.38:.22,reverse?ion:copper,.9,false);
-    kit.particles.emit(x,1,z,{n:heavy?22:9,spd:heavy?6:3,col:[.09,1,.85],col2:[1,.44,.12],life:.33,size:.28});
+    flourish(kit, "ferro", x, 1.1, z, heavy ? 1.48 : .98, 0, heavy ? .31 : .22, reverse);
+    kit.particles.emit(x,1,z,{n:heavy?11:5,spd:heavy?5:3,col:[.09,1,.85],col2:[1,.44,.12],life:.27,size:.22});
+  }
+  // A magnetic pulse that acts on bodies still reaches the exact gameplay radius.
+  function pulse(x: number, z: number, radius: number, inward: boolean) {
+    const field = sheet(induction);
+    field.mesh.position.set(x, .09, z);
+    kit.fade(field.mesh, [field.mesh.material], .38, k => {
+      const spread = inward ? (1 - k * k) : (1 - (1 - k) ** 3);
+      field.mesh.scale.setScalar(2 * radius * (.13 + .87 * Math.min(1, spread * 1.06)));
+      field.set((inward ? 1 : -1) * k * 4, inward ? copper : ion, .95 * (1 - k ** 3));
+    });
   }
   function transit(x:number,z:number,tx:number,tz:number,ex:boolean){
     const beam=sheet(streak,true);
     strip(beam,x,z,tx,tz,1.08,1.65);
     kit.fade(beam.mesh,[beam.mesh.material],.34,k=>beam.set(k,ion,1-k));
-    for(let i=0;i<12;i++){
-      const piece=new T.Mesh(shard,flatMat(i%3?ion:copper));
-      kit.fade(piece,[piece.material],.27+i*.009,k=>{
-        const a=i*2.4+k*5, r=.95*Math.sin(k*Math.PI);
-        piece.position.set(x+(tx-x)*k+r*Math.cos(a),1+Math.sin(a)*r,z+(tz-z)*k+r*Math.sin(a));
+    const pieces = new T.InstancedMesh(shard, flatMat(0xffffff), 12);
+    pieces.frustumCulled = false;
+    const piece = new T.Object3D();
+    for (let i = 0; i < pieces.count; i++) pieces.setColorAt(i, new T.Color(i % 3 ? ion : copper));
+    kit.fade(pieces, [pieces.material], .37, age => {
+      for (let i = 0; i < pieces.count; i++) {
+        const k = Math.min(1, age * .37 / (.27 + i * .009));
+        const a = i * 2.4 + k * 5, r = .95 * Math.sin(k * Math.PI);
+        piece.position.set(x + (tx-x)*k + r*Math.cos(a), 1+Math.sin(a)*r, z + (tz-z)*k + r*Math.sin(a));
         piece.rotation.set(k*5,i+k*9,0);
         piece.scale.set(.12,.3,.09).multiplyScalar(1-k*k);
-      });
-    }
+        piece.updateMatrix();
+        pieces.setMatrixAt(i, piece.matrix);
+      }
+      pieces.instanceMatrix.needsUpdate = true;
+    });
     if(ex){
       const mark=sheet(wheel);
       mark.mesh.position.set(x,.09,z);
@@ -176,6 +194,16 @@ export const ferroFx: ChampionFxFactory = kit=>{
     }
   }
   return {
+    claims(e, c) {
+      if (e.t === "companionLeave") {
+        const pet = c.state.units.find(u => u.id === e.unit);
+        return pet?.kind === "companion" && pet.def === "lodestone";
+      }
+      if (!("abilityId" in e) || !e.abilityId?.startsWith("ferro.")) return false;
+      if (e.t === "abilityFire") return e.slot === "primary" || e.slot === "secondary" || e.slot === "ultimate";
+      return e.t === "projectilePierce" || e.t === "projectileEnd" || e.t === "blink" ||
+        e.t === "nova" || e.t === "puff" || e.t === "buff";
+    },
     // Deflection removes the automatic return, but it is still a visible disc.
     head:p=>!!p.disc || !!p.abilityId?.startsWith("ferro."),
     projectile(p,x,z,dx,dz,c){
@@ -263,12 +291,21 @@ export const ferroFx: ChampionFxFactory = kit=>{
         if(from&&to)transit(e.fromX,e.fromZ,e.toX,e.toZ,e.abilityId.endsWith(".ex"));
       }
       if((e.t==="projectilePierce"||e.t==="projectileEnd") && e.abilityId?.startsWith("ferro.")){
-        burst(e.x,e.z,e.abilityId!=="ferro.disc",e.t==="projectileEnd");
+        if (e.t === "projectilePierce" || e.reason === "hit" || e.reason === "expired")
+          burst(e.x,e.z,e.abilityId!=="ferro.disc",e.t==="projectileEnd");
+      }
+      if ((e.t === "nova" || e.t === "puff") && e.abilityId.startsWith("ferro.")) {
+        pulse(e.x, e.z, e.radius, e.t === "puff");
       }
       if(e.t==="buff" && e.abilityId==="ferro.plating" && c.seen(e.unit,e.x,e.z))burst(e.x,e.z,true,true);
-      if(e.t==="abilityFire" && e.abilityId==="ferro.singularity" && c.seen(e.unit,e.x,e.z)){
-        burst(e.x,e.z,true);
-        kit.wave(e.x,e.z,3.4,.1,.48,ion,.87,false);
+      if (e.t === "abilityFire" && e.abilityId.startsWith("ferro.") && c.seen(e.unit,e.x,e.z)) {
+        const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
+        if (e.slot === "ultimate") {
+          flourish(kit, "ferro", e.x, .14, e.z, 3.4, face, .48, true);
+        } else if (e.slot === "primary" || e.slot === "secondary") {
+          const heavy = e.slot === "secondary";
+          flourish(kit, "ferro", e.x + Math.sin(face), 1.03, e.z + Math.cos(face), heavy ? 1 : .68, face, .2, true);
+        }
       }
     },
     clear(){ for(const v of live.values())release(v); live.clear(); seen.clear(); },

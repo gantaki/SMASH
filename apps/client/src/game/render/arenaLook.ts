@@ -9,7 +9,7 @@ import { shareTexture } from "./gfx.ts";
 import { asset } from "../../asset.ts";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
-export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel", "stone-grain", "awning", "floor-press", "floor-thunder", "roses", "glacial-ice", "oak", "bronze", "thunder-sky", "classic-sky", "forge-sky", "frost-sky", "quay-sky", "press-sky"] as const;
+export const ARENA_ART = ["companions", "lab", "dais", "fixtures", "floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree", "hedge", "planks", "timber", "crate", "stone-block", "iron-plate", "snow", "steel", "stone-grain", "awning", "floor-press", "floor-thunder", "roses", "glacial-ice", "oak", "bronze", "thunder-sky", "classic-sky", "forge-sky", "frost-sky", "quay-sky", "press-sky"] as const;
 export type ArenaArtId = (typeof ARENA_ART)[number];
 
 /** The light on the arena and the colours of its braziers. */
@@ -30,6 +30,23 @@ export interface Ambience {
 /** What drifts in the air over the arena: sparks rising from below, or snow coming down. */
 export type Motes = "embers" | "snow";
 
+/** Source pixels, x right and y down. Fit the course just outside the rune band. Without
+ * the dais the lab exposes the innermost joint, which may have a slightly different centre.
+ * A non-square span corrects an oval course when the crop is laid over the square canvas. */
+interface Paving {
+  art: Extract<ArenaArtId, `floor-${string}`>;
+  centre: readonly [number, number];
+  labCentre?: readonly [number, number];
+  span: readonly [number, number];
+}
+
+/** Crop the painting around the world origin without shifting any layout marks or exposing a seam at the wall. */
+export function pavingCrop(paving: Paving, lab: boolean): [number, number, number, number] {
+  const [x, y] = lab && paving.labCentre ? paving.labCentre : paving.centre;
+  const [w, h] = paving.span;
+  return [x - w / 2, y - h / 2, w, h];
+}
+
 export interface ArenaLook {
   /** Which set dresses the ground and frames the fight (render/sets/). */
   scene: ArenaId;
@@ -42,7 +59,7 @@ export interface ArenaLook {
   /** A wooden barrier is a market stall: a counter under a striped awning. */
   stalls?: boolean;
   /** A painting of the whole floor seen from above, laid under the layout's surfaces; without one, the plain slabs. */
-  paving?: ArenaArtId;
+  paving?: Paving;
   /**
    * How a painted paving is laid: how much of its colour is taken out, a wash laid over it (to lift a dark drawing
    * toward the value champions read on), and the tone it darkens to at the wall.
@@ -50,12 +67,8 @@ export interface ArenaLook {
   pavingMute: number;
   pavingWash?: string;
   pavingEdge: string;
-  /**
-   * Where the middle of the paving's rings lies in its drawing, off the drawing's centre, in fractions of its size
-   * (x right, y down, as the image runs). The drawing is shifted by as much, so its rings sit round the arena's middle
-   * and the dais, laid over them, is concentric with them. Measured off the drawing (a circle fitted to its rings).
-   */
-  pavingCentre?: readonly [number, number];
+  /** Inner paving in dais.webp. Cells read across, starting at the top left. */
+  inlay: 0 | 1 | 2 | 3 | 4 | 5;
   /** The dais's dressed stone, from its middle to its edge, where it is not the sandstone. */
   dais?: readonly [string, string, string];
   /**
@@ -99,11 +112,23 @@ const DUSK: Ambience = {
 
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // An overgrown garden court.
-  classic: { scene: "classic", paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#829e92", dais: ["#f5dfad", "#d8b67d", "#b88966"], pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", tone: { saturation: 0.88, value: 0.92 }, ambience: DUSK },
+  classic: {
+    scene: "classic",
+    inlay: 0,
+    paving: { art: "floor-garden", centre: [1005, 1032], labCentre: [1007.25, 1030.5], span: [2000, 1940] },
+    pavingMute: 0.3,
+    pavingEdge: "#829e92",
+    dais: ["#f5dfad", "#d8b67d", "#b88966"],
+    rim: "fence",
+    walls: "ivy",
+    tone: { saturation: 0.88, value: 0.92 },
+    ambience: DUSK,
+  },
   // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
   forge: {
     scene: "forge",
-    paving: "floor-forge",
+    inlay: 1,
+    paving: { art: "floor-forge", centre: [1022, 1019], labCentre: [1022.5, 1020], span: [2032, 2032] },
     pavingMute: 0.15,
     pavingWash: "rgba(214,200,190,.2)",
     pavingEdge: "#987d84",
@@ -127,7 +152,8 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // A frozen court on a mountain (Blackstone by night, under ice): blue-grey stone, snow, cold light from below.
   frost: {
     scene: "frost",
-    paving: "floor-frost",
+    inlay: 2,
+    paving: { art: "floor-frost", centre: [1019, 1016.5], span: [2024, 1992] },
     pavingMute: 0,
     pavingEdge: "#7082d0",
     dais: ["#e6eef4", "#ccd9f5", "#a5b4d7"],
@@ -150,7 +176,9 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // on rails (PressWalls.ts). Its floor: worn flagstones in straight courses, crossed by bands of riveted iron.
   press: {
     scene: "press",
-    paving: "floor-press",
+    inlay: 4,
+    // Halfway between the two inner straps and between the two central rivets.
+    paving: { art: "floor-press", centre: [1032, 1013.5], span: [2020, 2020] },
     pavingMute: 0.15,
     pavingEdge: "#727c92",
     dais: ["#dcd4be", "#bcb2af", "#938588"],
@@ -171,18 +199,18 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   },
   thunder: {
     scene: "thunder",
-    paving: "floor-thunder",
-    pavingCentre: [0, -0.025],
+    inlay: 5,
+    paving: { art: "floor-thunder", centre: [511.5, 486.5], labCentre: [512, 485.5], span: [964, 970] },
     pavingMute: 0.06,
     pavingEdge: "#d0d5e2",
-    dais: ["#ab906d", "#88705b", "#393341"],
+    dais: ["#ab906d", "#ac9070", "#8d7056"],
     rim: "lanterns",
     walls: "temple",
     tone: { saturation: 0.9, value: 0.96 },
     ambience: { ...DUSK, background: 0x675f8a, sky: 0xd2e2ff, ground: 0x7286be, skyIntensity: 1.65, sun: 0xffe4c4, sunIntensity: 2.35 },
   },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
-  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: { saturation: 0.81, value: 0.89 }, ambience: { ...DUSK, background: 0x14100e, sun: 0xffe3c7, sunIntensity: 2.2, sky: 0x92acff, skyIntensity: 1.65 } },
+  quay: { scene: "quay", inlay: 3, stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", tone: { saturation: 0.81, value: 0.89 }, ambience: { ...DUSK, background: 0x14100e, sun: 0xffe3c7, sunIntensity: 2.2, sky: 0x92acff, skyIntensity: 1.65 } },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */
