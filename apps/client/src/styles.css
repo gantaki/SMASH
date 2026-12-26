@@ -2602,6 +2602,17 @@ a,
   flex-direction: column;
   gap: 20px;
 }
+/* The random pick's few lines lie over the last champion's block, which stays there unseen and holds the height. */
+.hero-pick {
+  display: grid;
+}
+.hero-pick > .hero-info {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.hero-pick > [aria-hidden="true"] {
+  visibility: hidden;
+}
 .hero-info > * {
   animation: rise 0.35s ease-out both;
 }
@@ -2620,8 +2631,10 @@ a,
     transform: translateY(10px);
   }
 }
-/* Six faces and five gutters. Narrow viewports wrap inside each group. */
-.menu { --menu-face: 80px; }
+/* Six faces and five gutters. Narrow viewports wrap inside each group. Four rows of faces share the height with
+   everything under them, so a face takes a quarter of what a screen has left (here and in the max-height rules below):
+   the whole column fits without scrolling. */
+.menu { --menu-face: clamp(64px, calc(25vh - 195px), 80px); }
 .hero .champs {
   --face: var(--menu-face);
   display: grid;
@@ -2648,9 +2661,46 @@ a,
   transform: rotate(-2deg);
   transform-origin: left;
 }
-.roster-group.support, .hero .champs > .champ-random { grid-area: 3 / 1; }
-.roster-group.support { justify-self: start; }
-.hero .champs > .champ-random { place-self: end; }
+/* The random pick belongs to no role: a plate across all the groups, under the last one. */
+.hero .champs > .champ-random {
+  --plate-h: 36px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--plate-h);
+  margin-top: -8px;
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  background: var(--plate);
+  box-shadow: 0 3px 0 var(--outline);
+  color: var(--ink);
+  font: 400 14px "Russo One", sans-serif;
+  text-transform: uppercase;
+}
+.hero .champs > .champ-random:hover { filter: brightness(1.2); }
+.hero .champs > .champ-random:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--outline); }
+.hero .champs > .champ-random .champ-face {
+  width: 22px;
+  height: 26px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  overflow: visible;
+}
+.hero .champ-random .qmark {
+  padding: 0;
+  color: var(--gold);
+  font-size: 25px;
+  -webkit-text-stroke-width: 2px;
+  text-shadow: none;
+}
+.hero .champs > .champ-random[aria-pressed="true"] {
+  background: linear-gradient(#ffdf74 48%, var(--gold) 48%);
+  color: var(--plate);
+}
+.hero .champ-random[aria-pressed="true"] .qmark { color: #fff6df; }
 .skill-time {
   display: inline-flex;
   align-items: center;
@@ -2660,9 +2710,6 @@ a,
   color: #a7dcff;
   vertical-align: middle;
   cursor: help;
-}
-@media (max-width: 600px) {
-  .hero .champs > .champ-random { grid-area: auto; place-self: start; }
 }
 
 .champs {
@@ -4067,8 +4114,6 @@ input.tp-value {
 }
 @media (min-width: 981px) and (max-width: 1260px) {
   .menu-main { grid-template-columns: minmax(452px, 1fr) auto; gap: 16px; }
-  /* The long ranged row can extend above the dock. Keep that space when Random hides the kit. */
-  .menu-main .hero-info { min-height: 360px; }
   .menu-main .playbar { width: min(540px, calc(92vw - 468px)); }
 }
 @media (max-width: 980px) {
@@ -4109,7 +4154,7 @@ input.tp-value {
   }
 }
 /* On short screens the logo shares the top of the screen with the selector. */
-@media (min-width: 981px) and (max-height: 1140px) {
+@media (min-width: 981px) and (max-height: 1300px) {
   .menu-top {
     position: absolute;
     top: 14px;
@@ -4122,7 +4167,7 @@ input.tp-value {
 .menu-main .hero { gap: 28px; }
 @media (max-height: 1045px) {
   .menu-main .hero { gap: 20px; }
-  .menu { --menu-face: 72px; }
+  .menu { --menu-face: min(calc(25vh - 186px), 72px); }
   .hero .champ { gap: 5px; }
   .menu { padding-block: 8px; gap: 6px; }
 }
@@ -4130,29 +4175,29 @@ input.tp-value {
   .hero .champs { row-gap: 18px; }
   .roster-group { padding-top: 31px; }
   .roster-group h2 { font-size: 20px; line-height: 19px; }
-  .menu { --menu-face: 68px; }
+  .menu { --menu-face: min(calc(25vh - 173px), 68px); }
   .hero, .hero-info, .hero-skills, .hero-combos, .kit { gap: 8px; }
 }
 @media (max-height: 912px) {
   .menu-main .hero { gap: 16px; }
-  .menu { --menu-face: 62px; }
+  .menu { --menu-face: min(calc(25vh - 155px), 62px); }
   .hero .champ { gap: 3px; }
   .hero-info, .hero, .hero-skills, .hero-combos, .hero .kit { gap: 6px; }
   .hero .hero-name { font-size: 48px; }
-  .champs .qmark { font-size: 36px; }
   .hero .hero-blurb { font-size: 14px; line-height: 1.3; min-height: 2.6em; }
   .kit-info { --lh: 1.35em; }
   .kit-alt { display: flex; flex-wrap: wrap; column-gap: 12px; min-height: 1.5em; }
   .kit-alt span:empty { display: none; }
   .combo-row { padding-block: 5px; }
-  .menu-main .hero-info { min-height: 0; }
 }
 @media (max-height: 814px) {
+  .menu { --menu-face: calc(25vh - 148px); }
   .hero .champs { row-gap: 14px; }
   .roster-group { padding-top: 27px; }
+  .hero .champs > .champ-random { --plate-h: 30px; }
 }
 @media (max-height: 794px) {
-  .menu { --menu-face: clamp(52px, calc(20vh - 92px), 60px); }
+  .menu { --menu-face: clamp(40px, calc(25vh - 140px), 60px); }
   .hero .champ { gap: 2px; font-size: 11px; }
   .hero .hero-blurb { line-height: 1.2; min-height: 2.4em; }
   .menu { padding-block: 5px; }
