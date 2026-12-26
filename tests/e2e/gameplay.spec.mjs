@@ -32,7 +32,7 @@ test("an online tick samples a new pointer position and the pause menu receives 
       hostSession: { stepTick(input) { packet = input; return { events: [], snapshot: null }; } },
     });
     game.bindInput();
-    sim.setStatus(me, "empowered", { time: 3, source: me.id });
+    me.weapon.power = "primary";
     hud.update(state, me, 1 / 60);
     canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 2, buttons: 2, clientX: 90, clientY: 40 }));
     game.pump(performance.now());
@@ -385,7 +385,10 @@ test("reference kits keep their poses, drum order and impact cues on the shipped
 
 test("body contacts distinguish wood, stone, raised walls, spikes and an anchor", async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const [{ GameView }, sim] = await Promise.all([import("/src/game/render/GameView.ts"), import("/@id/@smash/sim")]);
+    const [{ GameView }, { Kit }, { Particles }, sim] = await Promise.all([
+      import("/src/game/render/GameView.ts"), import("/src/game/render/vfx/kit.ts"),
+      import("/src/game/render/Particles.ts"), import("/@id/@smash/sim"),
+    ]);
     const state = sim.createMatch({ mode: "duel", testGround: true, seed: 21,
       players: ["pyra", "haul"].map(champion => ({ champion, controller: "human" })) });
     const victim = sim.championOfSlot(state, 0);
@@ -393,7 +396,8 @@ test("body contacts distinguish wood, stone, raised walls, spikes and an anchor"
     const calls = [], reactions = [];
     const game = Object.assign(Object.create(GameView.prototype), {
       viewerSlot: 0, viewerTeam: 0, champs: new Map([[victim.id, { react(kind) { reactions.push(kind); } }]]),
-      fx: { claims: () => true, kitEvent() {}, wave() {}, colosseum: { slam() {} } },
+      fx: { claims: () => true, kitEvent() {}, wave() {}, colosseum: { slam() {} }, kit: new Kit(new Particles()) },
+      camTarget: { x: 0, z: 0 }, feel: { shake: 0, kickMax: 0 }, kick: { hit() {} }, lastImpactFlash: -Infinity,
       shakeAt() {}, overlay: { floatText() {} }, sound(id) { calls.push(id); },
     });
     const common = { unit: victim.id, x: victim.x - 0.7, z: victim.z, stacks: 0 };
@@ -484,7 +488,7 @@ test("a note resolves on the right side, a blocked note never confirms a cooldow
       const game = Object.assign(Object.create(GameView.prototype), {
         viewerSlot: 0, viewerTeam: 0, champs: new Map([[foe.id, { flash() {}, react(kind) { reactions.push(kind); } }]]),
         flights: new Map(), lastHit: new Map(), feel: {}, hitKick() {}, combatLight: { hit() {} },
-        fx: { claims: () => false, kitEvent() {}, boom() {}, wave() {} }, particles: { emit() {} },
+        fx: { claims: () => false, kitEvent() {}, returnedShot() {}, boom() {}, wave() {} }, particles: { emit() {} },
         unseen: () => false, overlay: { floatDamage() {}, floatText() {} }, spine: { play: () => true },
         sound(key) { if (key) calls.push(key); },
       });
@@ -506,9 +510,9 @@ test("a note resolves on the right side, a blocked note never confirms a cooldow
 
 test("a fan hits once, Moonshard stays extended, steam stays behind and stitches follow actual pins", async ({ page }) => {
   const out = await page.evaluate(async () => {
-    const [{ ChampionView }, { Particles }, ch, sim, { GameView }] = await Promise.all([
+    const [{ ChampionView }, { Particles }, ch, sim, { GameView }, { Kit }] = await Promise.all([
       import("/src/game/render/Units.ts"), import("/src/game/render/Particles.ts"), import("/src/game/render/characters.ts"),
-      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"),
+      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"), import("/src/game/render/vfx/kit.ts"),
     ]);
     await Promise.all(["quill", "lune", "gochu", "nagi"].map(ch.loadCharacter));
     const particles = new Particles();
@@ -527,7 +531,7 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
         viewerSlot: 0, viewerTeam: 0, champs: new Map([[u.id, view]]), quillContacts: new Map(),
         castSounds: new Map(), flights: new Map(), hidden: new Set(), particles,
         unseen: () => !!hidden, shakeAt() {}, combatLight: { power() {} }, spine: { play: () => true },
-        fx: { claims: () => false, kitEvent() {}, wave() {}, disc() {}, boom() {}, cone() {}, kitCode: () => true },
+        fx: { kit: new Kit(particles), claims: () => false, kitEvent() {}, returnedShot() {}, wave() {}, disc() {}, boom() {}, cone() {}, kitCode: () => true },
         sound(key, x, z, volume) { if (key) calls.push({ key, tick, x, z, volume }); },
       });
       const include = new Set(["abilityFire", "burstShot", "barbs", "lighten", "projectileEnd", "groundBurst", "stitch"]);
@@ -596,9 +600,9 @@ test("a fan hits once, Moonshard stays extended, steam stays behind and stitches
 
 test("a miss has no catch, a seal holds on time, and a mirrored shot has one shared origin", async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const [{ ChampionView }, { Particles }, ch, sim, { GameView }] = await Promise.all([
+    const [{ ChampionView }, { Particles }, ch, sim, { GameView }, { Kit }] = await Promise.all([
       import("/src/game/render/Units.ts"), import("/src/game/render/Particles.ts"), import("/src/game/render/characters.ts"),
-      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"),
+      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"), import("/src/game/render/vfx/kit.ts"),
     ]);
     await Promise.all(["haul", "wick", "feint"].map(ch.loadCharacter));
     const particles = new Particles();
@@ -614,7 +618,7 @@ test("a miss has no catch, a seal holds on time, and a mirrored shot has one sha
       const calls = [], frames = [], game = Object.assign(Object.create(GameView.prototype), {
         viewerSlot: 0, viewerTeam: 0, champs: new Map([[u.id, view]]), castSounds: new Map(), doubles: new Map(),
         hidden: new Set(), particles, shakeAt() {}, combatLight: { power() {} }, spine: { play: () => true },
-        fx: { claims: () => false, kitEvent() {}, wave() {}, disc() {}, cone() {}, kitCode: () => true },
+        fx: { kit: new Kit(particles), claims: () => false, kitEvent() {}, wave() {}, disc() {}, cone() {}, kitCode: () => true },
         sound(key, x) { if (key) calls.push([key, x]); },
       });
       if (id === "feint") {
