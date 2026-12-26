@@ -132,7 +132,7 @@ Paths are under `apps/client/src/`.
     `blockBar.ts`, `denial.ts`, `StatusScreen.ts`, `screenLooks.ts`, `statusLooks.ts` + `statusMarks.ts` (a
     champion's statuses round its model, ADR 0057), `statusMotes.ts` (a companion's).
   - Effects: `SpineFx.ts`, `Particles.ts`, `vfx/` (`codeEffects.ts`, `warm.ts`).
-  - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts`
+  - Camera and feel: `feel.ts`, `turnedView.ts`, `zoomCam.ts`. Ragdolls: `Ragdoll.ts`, `BoneRagdoll.ts` (a champion's own skeleton; its bulk is measured off the model by `bodyShape.ts`)
     (client only, the sim knows nothing of them). Post effects: `post/`.
 - **`ui/`**: `Menu.tsx` (over the demo fight; its play area: the quick match plate and the doors), `Practice.tsx`,
   `Rooms.tsx` (the list, and the window that makes a room), `RoomLobby.tsx` (what the room plays, seats, spectators, chat), `RichText.tsx` (a description's markup; in the menu a status's popup), `MatchFound.tsx`,

@@ -428,6 +428,8 @@ An entry under the champion's id with `anim`:
 - `stride`: how the turn of a sideways run is shared between the hips and the legs (below), for a body the usual shares
   do not suit: `LEGLESS` for one whose "leg" bones are flippers or wax (turned, they tear it open), `SKIRTED` for one
   whose cloth rides the hips over the thighs (Krom's apron, Efua's wrap), which the thighs come out through.
+- `slumps`: how far a dead body's trunk leans from upright at most, for one that does not go over (Tenebra, whose puddle
+  has a flat underside). `stride: LEGLESS` also keeps the leg bones with the trunk in death.
 - `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`). The thing
   on the field is the same model, cut from the build by `tools/characters/extract_prop.py <id> <bone> <out> --whole`
   into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:
@@ -444,6 +446,11 @@ An entry under the champion's id with `anim`:
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.
 Then update the "Look" section of the champion's page in `docs/champions/` (what each clip does) and the triangle count in
 `docs/PERFORMANCE.md` §4 if it is off the budget.
+
+The death ragdoll (`render/BoneRagdoll.ts`) needs no entry: how thick the limbs are and what the trunk and the head fill
+are measured off the skin as the model loads (`render/bodyShape.ts`), and the pose the body is drawn back to is the one
+the rig was bound in. So the bind pose must be a natural A-pose, arms and legs clear of the body, and each part's skin
+mostly on its own bone (§4). Look at a few deaths of a new champion: standing, at a run and in the middle of a swing.
 
 The stride turns to the way the champion goes (`render/animator.ts`): a champion faces its aim, so at a sideways run its
 stride is turned up to a quarter turn, shared out so that no joint is wrung: the hips take 42% of it and each leg the

@@ -18,6 +18,7 @@ import { keep, share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
 import { rigMoth } from "./mothRig.ts";
 import { actionClips } from "./actionClips.ts";
+import { bodyShape } from "./bodyShape.ts";
 import type { Gait, StrideTurn } from "./animator.ts";
 import { asset } from "../../asset.ts";
 
@@ -64,6 +65,8 @@ export interface ModelAnim {
    * (animator.ts STRIDE_TURN) do not suit the body: one without legs, or one whose cloth rides the hips over the thighs.
    */
   stride?: StrideTurn;
+  /** How far the dead body's trunk leans from upright at most, in degrees, for one that slumps and does not go over. */
+  slumps?: number;
   /**
    * The bone that carries the R's thing in hand, hidden (scaled to nothing) while that thing stands on the field: it is
    * the same thing, thrown. Trill's Fork.
@@ -493,6 +496,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.2, run: 6.6 },
       stride: LEGLESS,
+      // On her side she showed the flat underside of her puddle.
+      slumps: 35,
       // The candles on her hat and shoulders burn in her Hex Candle's flame (wick_rig.py's helper bones on the wicks).
       flames: { bones: ["CandleHatL", "CandleHatR", "CandleShoulderL", "CandleShoulderR"], slot: "secondary" },
       abilities: {
@@ -696,6 +701,8 @@ export function loadCharacter(id: string): Promise<void> {
     }
     if (id === "hush") rigMoth(gltf.scene);
     cache.set(id, { scene: gltf.scene, clips: actionClips(id, gltf.scene, gltf.animations) });
+    // Measured now for its ragdoll, not in the frame it dies in.
+    bodyShape(gltf.scene);
   }).catch((err: unknown) => {
     cache.set(id, null);
     console.warn(`[characters] ${id}.glb not loaded, using the placeholder`, err);

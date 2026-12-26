@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bodyShape } from "./bodyShape.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { RAGDOLL, collapse, launchFor, type RagdollWorld } from "./Ragdoll.ts";
 import { seedRandom } from "./testRandom.ts";
@@ -220,5 +221,149 @@ describe("bone ragdoll", () => {
     expect(m.arrow.visible).toBe(true);
     expect(m.quill.parent).toBe(m.body);
     expect(m.quill.position.toArray()).toEqual([0, 1.2, 0.2]);
+  });
+
+  /** The humanoid above with a skin: rings of vertices round its trunk (`bulk` times as thick), head and limbs. */
+  function skinned(face = 0, bulk = 1) {
+    const m = humanoid(face);
+    const bones = [...m.bones.values()];
+    const spots: [string, string | null, number, number][] = [
+      ["Hips", "Spine", 0.24 * bulk, 60],
+      ["Spine", "neck", 0.2 * bulk, 60],
+      ["Head", "head_end", 0.13, 60],
+      ...["Left", "Right"].flatMap((s): [string, string, number, number][] => [
+        [`${s}Arm`, `${s}ForeArm`, 0.06, 30],
+        [`${s}ForeArm`, `${s}Hand`, 0.05, 30],
+        [`${s}UpLeg`, `${s}Leg`, 0.09, 30],
+        [`${s}Leg`, `${s}Foot`, 0.06, 30],
+      ]),
+    ];
+    const pos: number[] = [];
+    const skin: number[] = [];
+    m.model.updateWorldMatrix(true, true);
+    for (const [from, to, r, n] of spots) {
+      const a = at(m.bones.get(from)!);
+      const b = at(m.bones.get(to!)!);
+      for (let i = 0; i < n; i++) {
+        const p = a.clone().lerp(b, i / (n - 1));
+        const turn = i * 2.4;
+        pos.push(p.x + Math.cos(turn) * r, p.y, p.z + Math.sin(turn) * r);
+        skin.push(bones.indexOf(m.bones.get(from)!), 0, 0, 0);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skin, 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skin.map((_, i) => (i % 4 ? 0 : 1)), 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+    m.model.add(mesh);
+    mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+    return m;
+  }
+
+  it("measures the body: a trunk wider than its limbs, each limb by its own skin", () => {
+    const shape = bodyShape(skinned().model)!;
+    expect(shape.trunk.length).toBeGreaterThan(2);
+    for (const ball of shape.trunk) expect(ball.radius).toBeGreaterThan(shape.thick.lThigh);
+    expect(shape.thick.lThigh).toBeGreaterThan(shape.thick.lFore);
+    expect(shape.head!.radius).toBeGreaterThan(0.07);
+  });
+
+  it("keeps its forearms out of its trunk and its thighs from turning up behind it, however it lands", () => {
+    for (let n = 0; n < 16; n++) {
+      seedRandom(300 + n);
+      const m = skinned(n);
+      const r = new BoneRagdoll(m.model, m.bones, n % 3 ? launchFor(10 + n * 3, Math.cos(n), Math.sin(n)) : collapse(), world());
+      settle(r);
+      const hips = r.joint("hips");
+      const chest = r.joint("chest");
+      const spine = new THREE.Line3(hips, chest);
+      for (const wrist of ["lWrist", "rWrist"] as const) {
+        const p = r.joint(wrist);
+        expect(spine.closestPointToPoint(p, true, new THREE.Vector3()).distanceTo(p), `${wrist} of ${n}`).toBeGreaterThan(0.12);
+      }
+      const side = r.joint("lHip").clone().sub(r.joint("rHip")).normalize();
+      const up = chest.clone().sub(hips).normalize();
+      const forward = new THREE.Vector3().crossVectors(side, up).normalize();
+      for (const [hip, knee] of [["lHip", "lKnee"], ["rHip", "rKnee"]] as const) {
+        const thigh = r.joint(knee).clone().sub(r.joint(hip)).normalize();
+        expect(thigh.dot(forward), `${knee} of ${n}`).toBeGreaterThan(-0.75);
+      }
+    }
+  });
+
+  it("lets go of a wrung spine: cut down in a twist, it does not lie in it", () => {
+    const m = skinned();
+    m.bones.get("Spine01")!.rotateY(1.2);
+    m.bones.get("Spine")!.rotateX(0.8);
+    m.scene.updateMatrixWorld(true);
+    const r = new BoneRagdoll(m.model, m.bones, launchFor(20, 1, 0), world());
+    settle(r);
+    const across = r.joint("lShoulder").clone().sub(r.joint("rShoulder")).normalize();
+    const below = r.joint("lHip").clone().sub(r.joint("rHip")).normalize();
+    expect(across.dot(below)).toBeGreaterThan(0.95);
+  });
+
+  it("does not crawl: once down, a body stays where it lies", () => {
+    for (let n = 0; n < 12; n++) {
+      seedRandom(500 + n);
+      const m = skinned(n);
+      const r = new BoneRagdoll(m.model, m.bones, collapse(), world());
+      settle(r, 2);
+      const lying = r.center;
+      settle(r, 4);
+      expect(r.asleep).toBe(true);
+      expect(Math.hypot(r.center.x - lying.x, r.center.z - lying.z), `body ${n}`).toBeLessThan(0.25);
+    }
+  });
+
+  it("slumps where it stands when its build says so, its puddle on the floor and its leg bones with it", () => {
+    const m = skinned();
+    const lean = 35;
+    const r = new BoneRagdoll(m.model, m.bones, launchFor(40, 1, 0), world(), [], [], { legless: true, slumps: lean });
+    const knee = r.joint("lKnee").distanceTo(r.joint("hips"));
+    settle(r);
+    const up = r.joint("chest").clone().sub(r.joint("hips")).normalize();
+    expect(up.y).toBeGreaterThan(Math.cos(THREE.MathUtils.degToRad(lean + 8)));
+    expect(r.joint("lKnee").distanceTo(r.joint("hips"))).toBeCloseTo(knee, 1);
+  });
+
+  it("keeps its speed in the air however its parts push one another: only the air slows it", () => {
+    const joints = ["hips", "chest", "head", "crown", "face", "lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle", "lToe", "rToe", "lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist"] as const;
+    for (let n = 0; n < 8; n++) {
+      seedRandom(700 + n);
+      const m = skinned(n);
+      // Cut down with its legs crossed and an arm across its belly.
+      m.bones.get("LeftUpLeg")!.rotateZ(-0.5);
+      m.bones.get("RightUpLeg")!.rotateZ(0.5);
+      m.bones.get("LeftForeArm")!.rotateZ(-1.5);
+      m.scene.updateMatrixWorld(true);
+      const r = new BoneRagdoll(m.model, m.bones, launchFor(30, Math.cos(n), Math.sin(n)), { ...world(), collide: () => null, ground: () => false });
+      const middle = () => joints.reduce((sum, j) => sum.add(r.joint(j)), new THREE.Vector3()).divideScalar(joints.length).setY(0);
+      const a = middle();
+      settle(r, 0.25);
+      const b = middle();
+      settle(r, 0.25);
+      const kept = middle().distanceTo(b) / b.distanceTo(a);
+      expect(kept, `body ${n}`).toBeCloseTo(Math.exp(-RAGDOLL.airDrag * 0.25), 1);
+    }
+  });
+
+  it("drags its belly on the floor: a stout body does not slide on like a puck", () => {
+    const far = (make: (face: number) => ReturnType<typeof humanoid>) => {
+      let sum = 0;
+      for (let n = 0; n < 8; n++) {
+        seedRandom(900 + n);
+        const m = make(n);
+        const r = new BoneRagdoll(m.model, m.bones, launchFor(30, -1, 0), { ...world(), collide: () => null });
+        const from = r.center;
+        settle(r);
+        sum += Math.hypot(r.center.x - from.x, r.center.z - from.z) / 8;
+      }
+      return sum;
+    };
+    const share = far((n) => skinned(n, 2.2)) / far((n) => humanoid(n));
+    expect(share).toBeGreaterThan(0.6);
+    expect(share).toBeLessThan(1.15);
   });
 });

@@ -1822,7 +1822,7 @@ export class ChampionView {
       // An animated model goes limp on its own skeleton, from the pose it was in (applied now, in case the model was
       // not drawn since it came in). Quills stuck in it go with the chest; the facing arrow and the quill crown go.
       this.animator?.update(0);
-      this.ragdoll = new BoneRagdoll(anim.root, bones, impulse, world, this.stuck, [this.arrow, ...(this.crown ? [this.crown] : [])]);
+      this.ragdoll = new BoneRagdoll(anim.root, bones, impulse, world, this.stuck, [this.arrow, ...(this.crown ? [this.crown] : [])], { legless: anim.setup.stride?.legs === 0, slumps: anim.setup.slumps });
       return;
     }
     // A placeholder (or a model without a humanoid skeleton) is taken apart over a chain. An animated model's glow
