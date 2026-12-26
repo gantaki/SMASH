@@ -23,6 +23,12 @@ Nobody else in the roster possesses; Battlerite's Poloma is the nearest referenc
 
 Her effects: "Effects" below.
 
+Her [sound effects](../../assets/sfx/README.md) give the Spirit a breath of its own. Cowrie fires with a
+hollow pop. A second breath answers a confirmed hit on the host. Listen for an upward shimmer when
+the Spirit settles on an ally and a low exhale when it settles on an enemy. Air gathers throughout
+Mask Circle's 0.65 s delay and the 0.5 s pull. A bright aftersound on the closing circle confirms
+the energy and cooldown bonus. Terror and Masquerade bring in several masks breathing together.
+
 No new status: `fear`, `root`, `weaken`, `silence`, `unstoppable` and `haste` are all in the table.
 
 ## How it plays

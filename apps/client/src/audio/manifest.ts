@@ -47,7 +47,7 @@ const big = (id: string, volume: number, room: number, variance?: number, thrott
 const cue = (id: string, volume: number, duck: number): SoundDef => ({ files: files(id, 1), volume, bus: "cue", duck });
 
 export const SOUNDS: Record<string, SoundDef> = {
-  // tools/sfx/signature.py: an ultimate's own voice, and the weight laid under heavy blows.
+  // Signature ultimates and combat feedback.
   needlefall: big("needlefall", 0.85, 0.3, 0.02),
   masquerade: big("masquerade", 0.8, 0.35, 0.02),
   drumfire: big("drumfire", 0.72, 0.25, 0.04, 40),
@@ -63,7 +63,29 @@ export const SOUNDS: Record<string, SoundDef> = {
   killing_blow: { ...cue("killing_blow", 0.75, 0.55), room: 0.3 },
   /** The viewer's own heart at a quarter of health and under (GameView `beatHeart`). */
   heartbeat: s("heartbeat", 0.55),
-  // Impact, cast and material layers from tools/sfx/reference.py.
+
+  // Efua. Spirit Rush and the completed yank share a contact sound.
+  mask_draw: s("mask_draw", 0.25, 0.045, 70),
+  mask_shell: s("mask_shell", 0.41, 0.035, 60, 3),
+  mask_hit: s("mask_hit", 0.42, 0.045, 65),
+  mask_feed: s("mask_feed", 0.36, 0, 85),
+  mask_wind: s("mask_wind", 0.33, 0.02, 85),
+  mask_rush: s("mask_rush", 0.53, 0.03, 85),
+  mask_strike: s("mask_strike", 0.64, 0.03, 90),
+  mask_shroud: s("mask_shroud", 0.48, 0.04, 85),
+  mask_swap: s("mask_swap", 0.44, 0.025, 90),
+  mask_dread: s("mask_dread", 0.56, 0.025, 100),
+  mask_terror: s("mask_terror", 0.65, 0.015, 100),
+  mask_lift: s("mask_lift", 0.32, 0.02, 80),
+  mask_circle: s("mask_circle", 0.47, 0, 100),
+  mask_crush: s("mask_crush", 0.62, 0.02, 100),
+  mask_resonate: s("mask_resonate", 0.42, 0, 100),
+  mask_send: s("mask_send", 0.48, 0.03, 100),
+  mask_ally: s("mask_ally", 0.49, 0, 100),
+  mask_foe: s("mask_foe", 0.51, 0, 100),
+  mask_pull: s("mask_pull", 0.47, 0, 100),
+
+  // Krom, Pyra, Tala and surface contacts.
   maul: s("maul", 0.67, 0.035, 75, 3),
   maul_charged: { ...s("maul_charged", 0.83, 0.02, 85), room: 0.25 },
   maul_lift: s("maul_lift", 0.46, 0.02),
@@ -98,8 +120,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   wood_contact: s("wood_contact", 0.57, 0.04, 85),
   iron_contact: { ...s("iron_contact", 0.78, 0.03, 80), room: 0.3 },
 
-  // Short procedural one-shots. Keep the pitched notes in tune.
-  // tools/sfx/hunt.py
+  // Chanchu, Atrax and Borza.
   pond_pop: s("pond_pop", 0.38, 0.024, 47, 3),
   fang_cut: s("fang_cut", 0.38, 0.024, 47, 3),
   hunt_bolt: s("hunt_bolt", 0.38, 0.024, 47, 3),
@@ -147,7 +168,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   hunt_mark: s("hunt_mark", 0.36, 0, 80),
   hunt_bleed: s("hunt_bleed", 0.24, 0.024, 112),
 
-  // tools/sfx/illusions.py
+  // Rosmar, Senba, Tenebra and Jana.
   gaff_sweep: s("gaff_sweep", 0.39, 0.032, 50, 3),
   feather_flick: s("feather_flick", 0.39, 0.032, 50, 3),
   wax_drop: s("wax_drop", 0.39, 0.032, 50, 3),
@@ -199,7 +220,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   mirror_fade: s("mirror_fade", 0.26, 0.035, 155),
   mirror_hall: { ...s("mirror_hall", 0.56, 0.013, 130), room: 0.35 },
 
-  // tools/sfx/needles.py
+  // Hystrix, Lune, Gochu and Zari.
   spine_fan: s("spine_fan", 0.4, 0.035, 55, 3),
   claw: s("claw", 0.4, 0.035, 55, 3),
   porcelain: s("porcelain", 0.4, 0.035, 55, 3),
@@ -243,7 +264,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   silk_pin: s("silk_pin", 0.4, 0.013, 75),
   silk_pull: s("silk_pull", 0.61, 0, 140),
 
-  // tools/sfx/quartet.py
+  // Phalena, Solara, Grakk, Trill and movement cues.
   moth_draw: s("moth_draw", 0.31, 0.04, 85),
   bow: s("bow", 0.31, 0.04, 85),
   strap: s("strap", 0.31, 0.04, 85),
@@ -367,7 +388,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   death: { ...s("death", 0.7, 0.03), bus: "cue", duck: 0.6 },
   slam: { ...s("slam", 0.85, 0.05), room: 0.3 },
   stun: s("stun", 0.55, 0.05, 120),
-  /** The stun a slam puts on: replaces `stun` when the unit hit a wall in the same batch; `slam` still plays with it. */
+  /** Replaces stun when a wall contact lands in the same event batch. */
   stun_wall: s("stun_wall", 0.7, 0.04, 120),
   shield_block: s("shield_block", 0.5, 0.05, 60, 5),
   wood_hit: s("wood_hit", 0.45, 0.1, 60),
@@ -385,13 +406,13 @@ export const SOUNDS: Record<string, SoundDef> = {
   sudden_death: cue("sudden_death", 0.85, 0.5),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
   rift_erupt: { ...s("rift_erupt", 0.8, 0.06, 100), room: 0.25 },
-  /** The level-up chime of a full energy bar (tools/sfx/synth.mjs): a tone, so no pitch variance. */
+  /** Keep the readiness signal distinct from the full energy cue. */
   power_ready: s("power_ready", 0.52, 0, 180),
   energy_full: s("energy_full", 0.6),
-  /** A shard picked up (tools/sfx/synth.mjs). */
+  /** A shard picked up. */
   shard_take: s("shard_take", 0.5),
   ui_click: s("ui_click", 0.4, 0.03, 30, 5),
-  /** A press refused: a button on cooldown, a short bar, a stun (tools/sfx/synth.mjs). Throttled, so mashing does not stack. */
+  /** A press refused: a button on cooldown, a short bar, a stun. Throttled, so mashing does not stack. */
   denied: s("denied", 0.4, 0, 110),
 };
 

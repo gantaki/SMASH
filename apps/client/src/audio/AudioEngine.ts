@@ -37,9 +37,9 @@ interface ActiveVoice {
 }
 
 const CONTROL = new Set(["wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full", "heartbeat",
-  "hex_warn", "ferro_lock", "ferro_collapse", "hunt_mark", "hunt_snap", "pleat_out", "pleat_return"]);
+  "hex_warn", "ferro_lock", "ferro_collapse", "hunt_mark", "hunt_snap", "mask_circle", "mask_pull", "pleat_out", "pleat_return"]);
 // Confirmed changes of state beat ordinary releases when every source is occupied.
-const STATE_CUES = new Set(["web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "seal_stop"]);
+const STATE_CUES = new Set(["web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "mask_ally", "mask_foe", "mask_resonate", "seal_stop"]);
 const AMBIENT = new Set(["stone_hit", "wood_hit", "wood_break", "stone_break", "crate_bump"]);
 
 function voiceRank(id: string, def: SoundDef, opts: PlayOptions): number {

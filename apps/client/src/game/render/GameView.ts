@@ -1875,7 +1875,7 @@ export class GameView {
           // A falling ultimate shakes the ground; an ordinary blast only shakes the view through its damage (bigHitShake).
           if (e.falling && !quills) this.shakeAt(e.x, e.z, 0.85);
           this.sound(a?.sfx?.hit, e.x, e.z, 1, e.owner, focus(e.owner));
-          if (e.resonant) this.sound("jinx_chime", e.x, e.z, 0.85, e.owner, focus(e.owner));
+          if (e.resonant) this.sound("mask_resonate", e.x, e.z, 0.85, e.owner, focus(e.owner));
           if (quills && !fx0.kitCode(a.id)) {
             // Quill Rain lands: a spray of bone splinters and a ring, no rock.
             fx.wave(e.x, e.z, e.radius, a.color, 0.3, true);
@@ -2007,7 +2007,7 @@ export class GameView {
             const cur = this.cowrieFeed.get(hurtUnit.id);
             const count = cur && state.roundTime <= cur.until ? Math.min(4, cur.count + 1) : 1;
             this.cowrieFeed.set(hurtUnit.id, { count, until: state.roundTime + 2.2 });
-            this.sound("hex_feed", e.x, e.z, 0.85, e.source, focus(e.source), 1 + (count - 1) * 0.12);
+            this.sound("mask_feed", e.x, e.z, 0.85, e.source, focus(e.source), 1 + (count - 1) * 0.12);
           }
           const damaged = this.champs.get(e.target);
           damaged?.flash();
@@ -2239,7 +2239,7 @@ export class GameView {
           if (seenFrom && seenTo && codeOn(a?.vfx?.code, "blink")) {
             fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
           }
-          if (e.swapped && (seenFrom || seenTo)) this.sound("pleat_return", e.toX, e.toZ, 0.75, e.unit, focus(e.unit));
+          if (e.swapped && (seenFrom || seenTo)) this.sound("mask_swap", e.toX, e.toZ, 0.75, e.unit, focus(e.unit));
           break;
         }
         case "leapLand": {
@@ -2425,7 +2425,7 @@ export class GameView {
           // Locate the whistle at the caller. The new destination is private.
           const c = unit(e.unit);
           const u = c?.kind === "companion" ? unit(c.owner) : undefined;
-          const soundId = c?.kind === "companion" && c.def === "spirit" ? "thread_pull" : "hunt_redirect";
+          const soundId = c?.kind === "companion" && c.def === "spirit" ? "mask_pull" : "hunt_redirect";
           if (u && !this.unseen(state, u)) this.sound(soundId, u.x, u.z, 1, u.id, focus(u.id));
           break;
         }
@@ -2622,7 +2622,7 @@ export class GameView {
           const host = unit(e.host);
           const c = unit(e.unit);
           if (!host || c?.kind !== "companion" || this.unseen(state, host)) break;
-          this.sound(host.team === c.team ? "sun_guard" : "hex_lit", host.x, host.z, host.team === c.team ? 0.65 : 0.75, c.owner, focus(c.owner));
+          this.sound(host.team === c.team ? "mask_ally" : "mask_foe", host.x, host.z, host.team === c.team ? 0.65 : 0.75, c.owner, focus(c.owner));
           break;
         }
         case "companionAttack": {
@@ -2630,8 +2630,7 @@ export class GameView {
           if (c?.kind === "companion" && c.def === "spirit") {
             this.pets.get(e.unit)?.attack(e.heavy);
             if (!this.fogOn(state) || c.team === this.viewerTeam || pointVisibleTo(state, this.viewerTeam, e)) {
-              this.sound("thread_snap", e.x, e.z, 0.9, c.owner, focus(c.owner));
-              this.sound("heavy_hit", e.x, e.z, 0.7, c.owner, focus(c.owner));
+              this.sound("mask_strike", e.x, e.z, 1, c.owner, focus(c.owner));
             }
             break;
           }

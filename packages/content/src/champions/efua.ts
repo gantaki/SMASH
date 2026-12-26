@@ -44,7 +44,7 @@ export const efua: Champion = {
       cratePush: 3,
       color: TURQUOISE,
       vfx: { code: "efua_cowrie" },
-      sfx: { fire: "porcelain", hit: "pluck" },
+      sfx: { cast: "mask_draw", fire: "mask_shell", hit: "mask_hit" },
     },
     secondary: {
       kind: "projectile",
@@ -66,7 +66,7 @@ export const efua: Champion = {
       cratePush: 8,
       color: TURQUOISE,
       vfx: { code: "efua_rush" },
-      sfx: { cast: "silk_wind", fire: "silk_out", hit: "fold_crush" },
+      sfx: { cast: "mask_wind", fire: "mask_rush", hit: "mask_strike" },
     },
     mobility: {
       kind: "blink",
@@ -87,7 +87,7 @@ export const efua: Champion = {
       departure: { radius: 2.8, status: [{ id: "slow", amount: 0.4, duration: 1.2 }] },
       color: SUNFLOWER,
       vfx: { code: "efua_shroud" },
-      sfx: { fire: "paper_slip" },
+      sfx: { fire: "mask_shroud" },
     },
     q: withEx<NovaAbility>(
       {
@@ -108,7 +108,7 @@ export const efua: Champion = {
         companionBurst: { radius: 3.5 },
         color: COWRIE,
         vfx: { code: "efua_dread" },
-        sfx: { fire: "hex_burst" },
+        sfx: { fire: "mask_dread" },
       },
       {
         id: "efua.dread.ex",
@@ -117,6 +117,7 @@ export const efua: Champion = {
         radius: 4.5,
         onHit: { damage: 6, status: [{ id: "fear", duration: 1 }] },
         companionBurst: { radius: 5 },
+        sfx: { fire: "mask_terror" },
       },
     ),
     e: {
@@ -136,7 +137,7 @@ export const efua: Champion = {
       onHit: { damage: 16, status: [{ id: "slow", amount: 0.4, duration: 1.5 }, { id: "lento", amount: 0.4, duration: 2.5 }] },
       color: SUNFLOWER,
       vfx: { code: "efua_circle" },
-      sfx: { cast: "hex_cast", fire: "hex_lit", hit: "hex_snuff" },
+      sfx: { cast: "mask_lift", fire: "mask_circle", hit: "mask_crush" },
     },
     companion: {
       kind: "companionCommand",
@@ -148,7 +149,7 @@ export const efua: Champion = {
       energyCost: 25,
       color: TURQUOISE,
       vfx: { code: "efua_spirit" },
-      sfx: { fire: "votives" },
+      sfx: { fire: "mask_send" },
     },
     ultimate: {
       kind: "buff",
