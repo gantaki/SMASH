@@ -171,17 +171,19 @@ export function Menu(p: Props) {
             <RandomChampTile pressed={p.random} onPick={() => p.onChampion(RANDOM_PICK)} />
           </div>
 
-          {/* Keyed by the pick: the block replays its entrance when the pick changes. */}
-          {p.random ? (
-            <div className="hero-info" key={RANDOM_PICK}>
-              <div>
-                <div className="eyebrow">{t("Random pick")}</div>
-                <h1 className="hero-name">{t("Random")}</h1>
+          {/* Keyed by the pick: the block replays its entrance when the pick changes. With the random pick on, the last
+              champion's block stays underneath, unseen: it holds the height, so the tiles above do not move. */}
+          <div className="hero-pick" key={showing}>
+            {p.random && (
+              <div className="hero-info">
+                <div>
+                  <div className="eyebrow">{t("Random pick")}</div>
+                  <h1 className="hero-name">{t("Random")}</h1>
+                </div>
+                <p className="hero-blurb">{t("Drawn at match start.")}</p>
               </div>
-              <p className="hero-blurb">{t("Drawn at match start.")}</p>
-            </div>
-          ) : (
-            <div className="hero-info" key={c.id}>
+            )}
+            <div className="hero-info" inert={p.random} aria-hidden={p.random}>
               <div className="hero-head">
                 <div className="eyebrow">{book ? t(book.epithet) : championRole(c)}</div>
                 <h1 className="hero-name">{c.name}</h1>
@@ -270,7 +272,7 @@ export function Menu(p: Props) {
                 )}
               </div>
             </div>
-          )}
+          </div>
         </section>
 
         <PlayArea {...p} />

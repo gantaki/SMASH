@@ -922,10 +922,19 @@ test("selection keeps the roster still and opens the actual skill from a combo",
   await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "E", "ЛКМ"]);
   await roster.getByRole("button", { name: "Efua", exact: true }).click();
   await expect(page.locator(".combo-move kbd")).toHaveText(["E", "ПКМ", "R", "ЛКМ", "Q"]);
-  await page.locator(".champ-random").click();
-  await expect(toggle).toHaveCount(0);
-  await expect(page.locator(".hero-combos")).toHaveCount(0);
-  await expect(page.locator(".try-hero")).toHaveCount(0);
+  // Random stands under every group, and picking it moves nothing.
+  const random = page.locator(".champ-random");
+  const support = await roster.locator(".support").boundingBox();
+  const plate = await random.boundingBox();
+  expect(plate.y).toBeGreaterThanOrEqual(support.y + support.height);
+  expect(plate.width).toBeCloseTo(before.width, 0);
+  await random.click();
+  await expect(page.locator(".hero-name").first()).toHaveText("Случайный");
+  await expect(toggle).toBeHidden();
+  await expect(page.locator(".hero-combos")).toBeHidden();
+  await expect(page.locator(".try-hero")).toBeHidden();
+  expect(await roster.boundingBox()).toEqual(before);
+  expect(await positions()).toEqual(original);
   await roster.getByText("Grakk").click();
   await page.locator(".try-hero").click();
   await page.waitForFunction(() => window.__smash?.opts.mode === "training");

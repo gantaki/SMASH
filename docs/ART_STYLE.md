@@ -170,7 +170,9 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 - **Main menu**: logo, the champion tiles, the champion's localized epithet, name (title face), blurb, the kit row (no stats for
   now). Melee, Ranged and Support have small headings without dividers. Use at most six portraits per row,
-  wrapping within each group. Match the colours of mechanics in ability text, tooltips and the kit sheet.
+  wrapping within each group. **Random** belongs to no role: a plate across the whole width under the last group,
+  gold when picked; picking it moves none of the tiles. The faces shrink with the window's height so that the column
+  fits without scrolling. Match the colours of mechanics in ability text, tooltips and the kit sheet.
   All tiles stay selectable. Show cooldown with a clock beside the skill name. Use the arena's gold
   energy plates above the buttons, including the EX price while Shift is held.
   **Try** and **Combos** stack beside the name and share its height. Try opens the training range.
