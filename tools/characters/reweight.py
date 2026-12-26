@@ -2,15 +2,19 @@
 #
 #   python3 tools/characters/reweight.py <id> <unpacked build.glb> <out.glb> [--texture <packed.glb>]
 #
-# For the models rigged by Meshy, whose auto-rig weights cannot be rebuilt (the raw rigs are not in git). It takes the
+# For builds whose rig cannot be weighted again (Meshy's raw rigs are not in git) or was weighted wrong. It takes the
 # unpacked build (art-source/README.md) and writes an unpacked one, to be packed as any (`pnpm models:pack`). Needs numpy.
 #
 # What an auto-rig gets wrong on a body in an A-pose, and what is done about it, in this order:
 #   bind    a held or worn thing is not a limb: whole pieces of surface inside a box ride one bone outright (Gochu's
 #           tongs, whose tips had gone to the shin they hang beside).
+#   sleeve  a wide sleeve or fur on an arm that hangs against the flank (Phalena) cannot be told from the flank by how near
+#           it is, but by which way it faces: the arm's surface looks away from the arm's axis, the flank's looks at it.
+#           What looks away within `sleeve` metres is the arm's, what looks at it is the trunk's.
 #   limbs   an arm keeps a vertex only near its own segments: fully within the inner radius, not at all past the outer
 #           one. A leg keeps what hangs below its hip joint (a skirt goes with the thighs) and lets go of what is above
-#           it over RISE. An arm and a leg never share a vertex: the nearer one, measured in its own radii, keeps it.
+#           it over RISE. An arm and a leg never share a vertex: the nearer one, measured in its own radii, keeps it;
+#           and what is mostly a forearm's or a hand's is wholly the arm's (Efua's thumbs hung half on her hips).
 #           What they let go of goes to the trunk, to the two joints of it the vertex lies between by height.
 #   cut     a face from a forearm or a hand to the trunk or a leg is two surfaces that touched in the reference and were
 #           fused; it can only stretch into a strip, so it goes (Grakk's shield strap to his skirt).
@@ -23,6 +27,7 @@
 # --texture takes the pictures out of the packed game file when that one was scaled down after the build (Tala's atlas).
 
 import json
+import re
 import struct
 import sys
 
@@ -31,7 +36,10 @@ import numpy as np
 # Radii in metres of the model as built (before the view's ×1.22): (inner, outer) for each segment.
 # helpers: bones that carry a prop and fold it to a point when it is put away: what rides them is cut hard from the
 # hand on purpose (anim_import.py `helpers`) and is not touched.
-# bind: (bone, box min, box max) on the rest pose; every vertex inside. smooth: rings of spreading.
+# arms: False leaves the limbs alone, for a body
+# weighted by hand (Rosmar, haul_rig.py), and only smooths.
+# bind: (bone, box min, box max) on the rest pose; every vertex inside. loose: the same, but only pieces of surface joined
+# to nothing that lie wholly inside. smooth: rings of spreading.
 CONFIG = {
     "grakk": {
         "arm": (0.13, 0.21), "forearm": (0.13, 0.2), "hand": (0.28, 0.42), "thigh": (0.17, 0.26),
@@ -46,6 +54,17 @@ CONFIG = {
     "tally": {
         "arm": (0.09, 0.15), "forearm": (0.1, 0.16), "hand": (0.28, 0.42), "thigh": (0.16, 0.28),
         "smooth": 14, "layers": (0.09, 1.2, 1.8), "helpers": ["Revolver"],
+    },
+    "hush": {
+        "arm": (0.14, 0.24), "forearm": (0.12, 0.18), "hand": (0.28, 0.5), "thigh": (0.2, 0.3), "sleeve": 0.18,
+        "smooth": 14,
+        # The lantern, whole: the client gives it and the wings pivots of their own by their vertex counts (mothRig.ts).
+        "loose": [("RightHand", (-0.67, 0.62, 0.28), (-0.42, 0.98, 0.5))],
+    },
+    "haul": {"arms": False, "smooth": 14, "helpers": ["Harpoon"]},
+    "efua": {
+        "arm": (0.09, 0.15), "forearm": (0.08, 0.14), "hand": (0.28, 0.42), "thigh": (0.2, 0.3),
+        "smooth": 20, "helpers": ["SpiritMask", "Braid.*"],
     },
     "cairn": {
         "arm": (0.17, 0.27), "forearm": (0.18, 0.28), "hand": (0.28, 0.42), "thigh": (0.24, 0.36),
@@ -127,14 +146,83 @@ def islands(count, tris):
     return np.split(order, np.flatnonzero(np.diff(of[order])) + 1)
 
 
-def mend(p, w, tris, joint, index, cfg, fixed):
-    """`p` welded positions, `w` weights by bone, `tris` faces over them, `fixed` the
-    vertices of a prop on a helper bone, left as they are. Returns the new weights and the faces kept."""
+def free_limbs(p, w, tris, joint, index, cfg, bound, pieces, hand_of, old):
+    """The limbs and cut steps, on `w` in place. Returns which faces are fused."""
+    # Each limb's hold on every vertex by segment, and its distance in its own radii.
+    limbs = {}
+    for side in ("Left", "Right"):
+        j = lambda n: joint[side + n]  # noqa: E731
+        reach = j("Hand") + (j("Hand") - j("ForeArm")) * 0.35
+        limbs[side + "Arm"] = [("Arm", j("Arm"), j("ForeArm"), cfg["arm"]), ("ForeArm", j("ForeArm"), j("Hand"), cfg["forearm"]), ("Hand", j("Hand"), reach, cfg["hand"])]
+        limbs[side + "Leg"] = [("UpLeg", j("UpLeg"), j("Leg"), cfg["thigh"]), ("Leg", j("Leg"), j("Foot"), cfg["thigh"])]
+    near = {k: np.min([segment_distance(p, a, b) / r[1] for _, a, b, r in segs], axis=0) for k, segs in limbs.items()}
+    before = w.copy()
+    for limb, segs in limbs.items():
+        side = "Left" if limb.startswith("Left") else "Right"
+        if limb.endswith("Leg"):
+            w[:, index[side + "UpLeg"]] *= np.where(bound, 1, ease(p[:, 1] - joint[side + "UpLeg"][1], *RISE))
+            continue
+        for name, a, b, (inner, outer) in segs:
+            keep = np.where(bound, 1, ease(segment_distance(p, a, b), inner, outer))
+            w[:, hand_of[side] if name == "Hand" else [index[side + name]]] *= keep[:, None]
+    of = lambda limb: (  # noqa: E731
+        [index[limb], index[limb[:-3] + "ForeArm"], *hand_of[limb[:-3]]]
+        if limb.endswith("Arm")
+        else [index[limb[:-3] + n] for n in ("UpLeg", "Leg", "Foot", "ToeBase")]
+    )
+    for arm in ("LeftArm", "RightArm"):
+        for leg in ("LeftLeg", "RightLeg"):
+            both = ~bound & (w[:, of(arm)].sum(1) > 0) & (w[:, of(leg)].sum(1) > 0)
+            # Judged by what it was as well as where it is: a skirt beside a fist was mostly the leg's.
+            arms = near[arm] - before[:, of(arm)].sum(1) < near[leg] - before[:, of(leg)].sum(1)
+            w[np.ix_(both & arms, of(leg))] = 0
+            w[np.ix_(both & ~arms, of(arm))] = 0
+
+    low = np.array([i for s in ("Left", "Right") for i in (index[s + "ForeArm"], *hand_of[s])])
+    body = np.array([index[n] for n in TRUNK] + [index[s + n] for s in ("Left", "Right") for n in ("UpLeg", "Leg", "Foot", "ToeBase")])
+    w[np.ix_(~pieces & (w[:, low].sum(1) > 0.5), body)] = 0
+
+    # What was let go of: to the trunk by height, unless a limb still holds most of the vertex.
+    heights = np.array([joint[n][1] for n in TRUNK])
+    trunk = np.zeros_like(w)
+    k = np.clip(np.searchsorted(heights, p[:, 1]) - 1, 0, len(TRUNK) - 2)
+    t = np.clip((p[:, 1] - heights[k]) / (heights[k + 1] - heights[k]), 0, 1)
+    rows = np.arange(len(p))
+    ids = np.array([index[n] for n in TRUNK])
+    trunk[rows, ids[k]] += 1 - t
+    trunk[rows, ids[k + 1]] += t
+    lost = np.clip(1 - w.sum(1), 0, 1)
+    limb_only = w[:, [i for limb in limbs for i in of(limb)]].sum(1) > 0.5
+    w[~limb_only] += lost[~limb_only, None] * trunk[~limb_only]
+    w /= w.sum(1, keepdims=True)
+
+    # Faces fused across surfaces that only touched.
+    fore = w[:, low].sum(1)
+    trunky = w[:, body].sum(1)
+    fused = (fore[tris] > 0.5).any(1) & (trunky[tris] > 0.5).any(1)
+    # And the scraps that leaves hanging in the air.
+    was = np.zeros(len(p), int)
+    for x in old:
+        was[x] = len(x)
+    if fused.any():
+        for piece in islands(len(p), tris[~fused]):
+            if len(piece) < was[piece[0]] and np.linalg.norm(np.ptp(p[piece], axis=0)) < SMALL:
+                fused |= np.isin(tris[:, 0], piece)
+    if fused.any():
+        c = p[tris[fused]].mean(1)
+        print("  cut", int(fused.sum()), "faces between", c.min(0).round(2), "and", c.max(0).round(2))
+    return fused
+
+
+def mend(p, facing, w, tris, joint, index, cfg, fixed):
+    """`p` welded positions, `facing` their normals, `w` weights by bone, `tris` faces over them, `fixed` the vertices of a prop on a helper
+    bone, left as they are. Returns the new weights and which faces are kept."""
     # What the build already gave to an arm outright (a shield, an axe, a claw, a finger) stays so. A small piece of
     # surface on its own (a rivet, a tool in a belt) is rigid: on the bone it already rides outright, or else with the
     # skin it sits on (`riders`, once that is settled).
     pieces = fixed.copy()
-    arms_of = [index[s + n] for s in ("Left", "Right") for n in ("Arm", "ForeArm", "Hand")]
+    hand_of = {s: [i for n, i in index.items() if n.startswith(s + "Hand")] for s in ("Left", "Right")}
+    arms_of = [i for s in ("Left", "Right") for i in (index[s + "Arm"], index[s + "ForeArm"], *hand_of[s])]
     bound = fixed | (w[:, arms_of].sum(1) > 0.95)
     old, riders = islands(len(p), tris), []
     for piece in old:
@@ -153,64 +241,40 @@ def mend(p, w, tris, joint, index, cfg, fixed):
         bound |= inside
         pieces |= inside
 
-    # Each limb's hold on every vertex by segment, and its distance in its own radii.
-    limbs = {}
-    for side in ("Left", "Right"):
-        j = lambda n: joint[side + n]  # noqa: E731
-        reach = j("Hand") + (j("Hand") - j("ForeArm")) * 0.35
-        limbs[side + "Arm"] = [("Arm", j("Arm"), j("ForeArm"), cfg["arm"]), ("ForeArm", j("ForeArm"), j("Hand"), cfg["forearm"]), ("Hand", j("Hand"), reach, cfg["hand"])]
-        limbs[side + "Leg"] = [("UpLeg", j("UpLeg"), j("Leg"), cfg["thigh"]), ("Leg", j("Leg"), j("Foot"), cfg["thigh"])]
-    near = {k: np.min([segment_distance(p, a, b) / r[1] for _, a, b, r in segs], axis=0) for k, segs in limbs.items()}
-    before = w.copy()
-    for limb, segs in limbs.items():
-        side = "Left" if limb.startswith("Left") else "Right"
-        if limb.endswith("Leg"):
-            w[:, index[side + "UpLeg"]] *= np.where(bound, 1, ease(p[:, 1] - joint[side + "UpLeg"][1], *RISE))
-            continue
-        for name, a, b, (inner, outer) in segs:
-            w[:, index[side + name]] *= np.where(bound, 1, ease(segment_distance(p, a, b), inner, outer))
-    of = lambda limb: [index[limb[: -3] + n] for n in (("Arm", "ForeArm", "Hand") if limb.endswith("Arm") else ("UpLeg", "Leg", "Foot", "ToeBase"))]  # noqa: E731
-    for arm in ("LeftArm", "RightArm"):
-        for leg in ("LeftLeg", "RightLeg"):
-            both = ~bound & (w[:, of(arm)].sum(1) > 0) & (w[:, of(leg)].sum(1) > 0)
-            # Judged by what it was as well as where it is: a skirt beside a fist was mostly the leg's.
-            arms = near[arm] - before[:, of(arm)].sum(1) < near[leg] - before[:, of(leg)].sum(1)
-            w[np.ix_(both & arms, of(leg))] = 0
-            w[np.ix_(both & ~arms, of(arm))] = 0
-
-    # What was let go of: to the trunk by height, unless a limb still holds most of the vertex.
-    heights = np.array([joint[n][1] for n in TRUNK])
-    trunk = np.zeros_like(w)
-    k = np.clip(np.searchsorted(heights, p[:, 1]) - 1, 0, len(TRUNK) - 2)
-    t = np.clip((p[:, 1] - heights[k]) / (heights[k + 1] - heights[k]), 0, 1)
-    rows = np.arange(len(p))
-    ids = np.array([index[n] for n in TRUNK])
-    trunk[rows, ids[k]] += 1 - t
-    trunk[rows, ids[k + 1]] += t
-    lost = np.clip(1 - w.sum(1), 0, 1)
-    ends = np.concatenate([w[:, [i for limb in limbs for i in of(limb)]].sum(1, keepdims=True)], axis=1)[:, 0]
-    limb_only = (ends > 0.5) & (w.sum(1) > 0)
-    w[~limb_only] += lost[~limb_only, None] * trunk[~limb_only]
-    w /= w.sum(1, keepdims=True)
-
-    # Faces fused across surfaces that only touched.
-    low = np.array([index[s + n] for s in ("Left", "Right") for n in ("ForeArm", "Hand")])
-    body = np.array([index[n] for n in TRUNK] + [index[s + n] for s in ("Left", "Right") for n in ("UpLeg", "Leg", "Foot", "ToeBase")])
-    fore = w[:, low].sum(1)
-    trunky = w[:, body].sum(1)
-    fused = (fore[tris] > 0.5).any(1) & (trunky[tris] > 0.5).any(1)
-    # And the scraps that leaves hanging in the air.
-    was = np.zeros(len(p), int)
-    for x in old:
-        was[x] = len(x)
-    if fused.any():
-        for piece in islands(len(p), tris[~fused]):
-            if len(piece) < was[piece[0]] and np.linalg.norm(np.ptp(p[piece], axis=0)) < SMALL:
-                fused |= np.isin(tris[:, 0], piece)
+    for bone, lo, hi in cfg.get("loose", []):
+        for piece in old:
+            if ((p[piece] >= lo) & (p[piece] <= hi)).all():
+                w[piece] = 0
+                w[piece, index[bone]] = 1
+                bound[piece] = pieces[piece] = True
+    if "sleeve" in cfg:
+        for side in ("Left", "Right"):
+            chain = [joint[side + n] for n in ("Arm", "ForeArm", "Hand")]
+            d, out, along = [], [], []
+            for a, b in zip(chain, chain[1:]):
+                t = ((p - a) @ (b - a)) / ((b - a) @ (b - a))
+                v = p - (a + np.clip(t, 0, 1)[:, None] * (b - a))
+                d.append(np.linalg.norm(v, axis=1))
+                out.append((v * facing).sum(1) / np.maximum(d[-1], 1e-6))
+                along.append(t)
+            low = d[1] < d[0]
+            near, away = np.where(low, d[1], d[0]), np.where(low, out[1], out[0])
+            own = ~bound & (near < cfg["sleeve"]) & (away > 0.1) & np.where(low, along[1] < 1.1, along[0] > 0)
+            # From the shoulder down it is ever more the arm's; at the elbow one bone gives over to the other.
+            hold = np.where(low, 1, 1 - ease(along[0], 0.05, 0.45))
+            bend = np.where(low, 0.5 + np.clip(along[1] / 0.3, 0, 1) / 2, np.clip((along[0] - 0.7) / 0.6, 0, 0.5))
+            arm = np.zeros_like(w)
+            arm[:, index[side + "Arm"]], arm[:, index[side + "ForeArm"]] = 1 - bend, bend
+            w[own] = (1 - hold[own, None]) * w[own] + hold[own, None] * arm[own]
+            flank = ~bound & ~own & (away < 0) & (near < 2 * cfg["sleeve"])
+            w[np.ix_(flank, [index[side + "ForeArm"], *hand_of[side]])] = 0
+            w[flank] += 1e-9
+            bound |= own & (hold > 0.5)
+        w /= w.sum(1, keepdims=True)
+    fused = np.zeros(len(tris), bool)
+    if cfg.get("arms", True):
+        fused = free_limbs(p, w, tris, joint, index, cfg, bound, pieces, hand_of, old)
     kept = tris[~fused]
-    if fused.any():
-        c = p[tris[fused]].mean(1)
-        print("  cut", int(fused.sum()), "faces between", c.min(0).round(2), "and", c.max(0).round(2))
 
     # Spread the steps that are left.
     e = np.unique(np.sort(np.vstack([kept[:, [0, 1]], kept[:, [1, 2]], kept[:, [2, 0]]]), axis=1), axis=0)
@@ -274,12 +338,15 @@ def main():
     dense = np.zeros((len(pos), len(names)))
     for k in range(4):
         np.add.at(dense, (np.arange(len(pos)), jnt[:, k]), wgt[:, k])
-    helpers = [i for i, n in enumerate(names) if n in cfg.get("helpers", ())]
+    helpers = [i for i, n in enumerate(names) if re.fullmatch("|".join(cfg.get("helpers", ["-"])), n)]
     mark = dense[:, helpers].sum(1).round() if helpers else np.zeros(len(pos))
     _, first, weld = np.unique(np.column_stack([pos.round(4), mark]), axis=0, return_index=True, return_inverse=True)
     weld = weld.ravel()
     p, w = pos[first], dense[first]
-    w, kept = mend(p, w, weld[tris], joint, index, cfg, mark[first] > 0)
+    normal = np.zeros_like(p)
+    np.add.at(normal, weld, g.read(at["NORMAL"]).astype(float) if "sleeve" in cfg else 0)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    w, kept = mend(p, normal, w, weld[tris], joint, index, cfg, mark[first] > 0)
     top = np.argsort(-w, axis=1)[:, :4]
     val = np.take_along_axis(w, top, axis=1)
     val[val < 0.01] = 0

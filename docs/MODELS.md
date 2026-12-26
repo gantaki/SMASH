@@ -247,14 +247,23 @@ as long as the mirror (which only keeps weight the hand already had: the hips ar
 
 Below the knee nothing is freed: a shin's surface stays on the shin even outside its capsule (boots are wide).
 
-**A Meshy build's weights** are mended on the build itself: its raw rig is not in git and cannot be weighted again.
-`python3 tools/characters/reweight.py <id> <unpacked build.glb> <out.glb>` (numpy) changes the weights and cuts faces
-fused between a hand and the body, and leaves bones, clips and shape byte for byte as they were; its header says what
-an auto-rig gets wrong and the config what each body needs. Done for Grakk, Gochu, Tala (`tally`) and Krom (`cairn`);
-their mended builds are in `art-source/characters/<id>/build/`. Run it on the build as it was before, not on its own
-output (it smooths again): `git show be7d6fbb^:assets/characters/<id>.glb` for the first three (Tala's with
-`--texture assets/characters/tally.glb`, her atlas was scaled down after), `git show 6772af57:art-source/characters/cairn/build/cairn.glb`
-for Krom.
+**The weights of a build whose rig cannot be weighted again** (Meshy's raw rigs are not in git) are mended on the build
+itself: `python3 tools/characters/reweight.py <id> <unpacked build.glb> <out.glb>` (numpy) changes the weights and cuts
+faces fused between a hand and the body, and leaves bones, clips and shape byte for byte as they were; its header says
+what an auto-rig gets wrong and the config what each body needs. The mended builds are in
+`art-source/characters/<id>/build/`. Run it on the build as it was before, not on its own output (it smooths again):
+
+| Champion | The build before |
+|---|---|
+| Grakk, Gochu, Tala (`tally`) | `git show be7d6fbb^:assets/characters/<id>.glb`; Tala's with `--texture` and her packed model, her atlas was scaled down after |
+| Phalena (`hush`) | the same, with `--texture` too |
+| Krom (`cairn`) | `git show 6772af57:art-source/characters/cairn/build/cairn.glb` |
+| Efua | `git show 6bb9a65:art-source/characters/efua/build/efua.glb` |
+| Rosmar (`haul`) | only a packed one was kept: `git show 6bb9a65:assets/characters/haul.glb`, unpacked by `node tools/characters/unpack.ts <packed.glb> <out.glb>` |
+
+Stretch is a hint, not a verdict: Hystrix's quills stretch by up to 40 cm as he curls up, and that is what keeps his back
+covered; kept rigid, they left it bare. Look before mending. Phalena's wings and lantern are found by their vertex
+counts (`mothRig.ts`, held by `mothRig.test.ts`).
 
 **Check the weights by posing**, not by looking at the rest pose: raise both arms to the sides and overhead, take a
 long stride, throw a punch across the body. In each pose look for the face or the crown moving with a shoulder, a hip
