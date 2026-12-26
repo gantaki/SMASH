@@ -368,4 +368,5 @@ def main():
     print(f"{champion}: {len(p)} vertices, {int((~kept).sum())} fused faces cut of {len(tris)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -364,6 +364,21 @@ How to key an ability's clip:
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 
+### 5.3 A hand inside the body: `tools/characters/clear_clips.py`
+
+A clip whose motion is right, but whose hand or weapon passes through the belly or a thigh, is not keyed again:
+`python3 tools/characters/clear_clips.py <id> <unpacked build.glb> <out.glb>` (numpy, scipy) turns the upper arm (and a
+prop on a bone of its own, in the fist) by as little as brings them out, frame by frame, and spreads the turns over
+time. It writes only those bones' tracks, and tries a stride turned to either side as the client turns it. Its config
+names the clips and the part of each; `level` is for a prop that is aimed, whose direction it keeps (Rosmar's Gaff). It
+prints how deep the hand was and is, and how far the arm was turned.
+
+- Name only clips where the fault is seen. Let loose on every clip it wrings an arm by 30 degrees for two centimetres: a
+  pose that is wrong is keyed again instead. Hands on one haft read as inside each other and are not a fault.
+- Run it after `reweight.py` (§4), on that build and not on its own output. Rosmar's and Krom's builds in `art-source/`
+  have been through both: `git show f2a35356:art-source/characters/haul/build/haul.glb` and
+  `git show 5cf2ecb3:art-source/characters/cairn/build/cairn.glb` are the ones before this step.
+
 ## 6. Check
 
 1. **Contact sheets** of the unpacked build: `blender -b --factory-startup --python tools/blender/clip_review.py --
@@ -430,7 +445,8 @@ The stride turns to the way the champion goes (`render/animator.ts`): a champion
 stride is turned up to a quarter turn, shared out so that no joint is wrung: the hips take 42% of it and each leg the
 rest at its own hip joint (`STRIDE_TURN`), and the spine turns back what the hips took in three parts, but for a little
 the chest keeps toward the way (`LEAN`; none while a one-shot plays, which is aimed), with the head on the aim. The two
-shares make 1, so the feet slide no more sideways than ahead (`foot_slip.cjs`). Past a quarter turn it runs backwards.
+shares make 1, so the feet slide no more sideways than ahead (`foot_slip.cjs`). Turned each at its own joint, the legs draw
+together; each is leaned out by what its track lost, so a foot does not go through the leg beside it. Past a quarter turn it runs backwards.
 It needs the hips and the three spine bones in a chain, as Meshy's humanoid skeleton has them; a model without them runs
 as it faces. A twist between the hips and the chest of more than about 45 degrees on top of the clip's own reads as broken.
 

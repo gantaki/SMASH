@@ -203,6 +203,44 @@ describe("animator", () => {
       expect(yaw("LeftUpLeg")).toBeCloseTo(QUARTER * 0.4, 2);
     });
 
+    it("keeps the feet as far apart across the way as they are running straight", () => {
+      const hips = new THREE.Object3D();
+      const root = new THREE.Object3D().add(hips);
+      hips.name = "Hips";
+      let spine: THREE.Object3D = hips;
+      for (const name of ["Spine02", "Spine01", "Spine"]) {
+        const bone = new THREE.Object3D();
+        bone.name = name;
+        spine.add(bone);
+        spine = bone;
+      }
+      const feet = [1, -1].map((side) => {
+        const [thigh, shin, foot] = ["UpLeg", "Leg", "Foot"].map((n) => {
+          const bone = new THREE.Object3D();
+          bone.name = (side > 0 ? "Left" : "Right") + n;
+          return bone;
+        }) as [THREE.Object3D, THREE.Object3D, THREE.Object3D];
+        thigh.position.set(side * 0.15, 0, 0);
+        shin.position.set(0, -0.5, 0);
+        foot.position.set(0, -0.5, 0);
+        hips.add(thigh);
+        thigh.add(shin);
+        shin.add(foot);
+        return foot;
+      });
+      const still = (name: string) => new THREE.AnimationClip(name, 1, [new THREE.QuaternionKeyframeTrack("Hips.quaternion", [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])]);
+      const animator = new Animator(root, ["idle", "walk", "run"].map(still), { walk: 2, run: 8 });
+      for (let i = 0; i < 40; i++) {
+        animator.locomote(6.6, "idle", QUARTER);
+        animator.update(0.05);
+      }
+      const [left, right] = feet.map((f) => f.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3, THREE.Vector3];
+      // Going to +x, its left is -z. The hips' own turn keeps the tracks apart by its cosine only.
+      const joints = 0.3 * Math.cos(QUARTER * STRIDE_TURN.legs);
+      expect(joints).toBeLessThan(0.2);
+      expect(right.z - left.z).toBeCloseTo(0.3, 1);
+    });
+
     it("turns from a sideways run to a backward one through straight ahead, never round the back", () => {
       const { yaw, run } = chain();
       run(6.6, QUARTER);

@@ -50,6 +50,8 @@ export const LEAN = 0.12;
 const SPINE_SHARES = [0.4, 0.3, 0.3] as const;
 const SPINE = ["Spine02", "Spine01", "Spine"] as const;
 const LEGS = ["LeftUpLeg", "RightUpLeg"] as const;
+/** The most a leg is leaned out as the stride turns (rad): past it a short, wide-set leg stands on its foot's edge. */
+const LEAN_OUT = 0.09;
 /** How fast the chest comes back to the aim as a one-shot starts, and leaves it after (1/s, smoothing). */
 const LEAN_RATE = 14;
 /** The backward version of each locomotion clip. */
@@ -132,7 +134,27 @@ interface TurnedBone {
   part: "hips" | "leg" | "spine" | "head";
   /** A spine joint's share of the spine's turn. */
   share: number;
+  /**
+   * A leg's: how far its hip joint stands to the left of the middle, over the leg's length. Turned each about its own
+   * joint, the two legs' tracks draw together; each is leaned out by what it lost, so a foot does not cross the shin
+   * beside it.
+   */
+  aside: number;
   posed: THREE.Quaternion;
+}
+
+/**
+ * See `TurnedBone.aside`: read off the joints, whose offsets no clip changes. Half the way between the two hip joints,
+ * whatever axes the rig gives its bones. The left leg stands at +x.
+ */
+function asideOf(thigh: THREE.Object3D): number {
+  const left = /^Left/.test(thigh.name);
+  const other = thigh.parent?.getObjectByName(left ? "RightUpLeg" : "LeftUpLeg");
+  const shin = thigh.children.find((c) => /Leg$/.test(c.name));
+  const foot = shin?.children.find((c) => /Foot$/.test(c.name));
+  if (!other || !shin || !foot) return 0;
+  const length = shin.position.length() + foot.position.length();
+  return length > 0 ? ((left ? 1 : -1) * thigh.position.distanceTo(other.position)) / 2 / length : 0;
 }
 
 /** The bones the turn of the stride is put on, parents before children, or null without a humanoid's hips and spine. */
@@ -143,7 +165,7 @@ function turnedBones(root: THREE.Object3D): TurnedBone[] | null {
   if (spine[2]?.parent === hips) spine.reverse();
   if (!hips || !spine.every((b, i) => b && b.parent === (i === 0 ? hips : spine[i - 1]))) return null;
   const of = (bone: THREE.Object3D | undefined, part: TurnedBone["part"], share = 1): TurnedBone[] =>
-    bone ? [{ bone, root, part, share, posed: new THREE.Quaternion() }] : [];
+    bone ? [{ bone, root, part, share, aside: part === "leg" ? asideOf(bone) : 0, posed: new THREE.Quaternion() }] : [];
   return [
     ...of(hips, "hips"),
     ...LEGS.flatMap((name) => of(root.getObjectByName(name), "leg")),
@@ -369,6 +391,12 @@ export class Animator {
       inv.invert();
       const share = part === "hips" ? hips : part === "leg" ? legs : part === "head" ? -lean : (lean - hips) * t.share;
       bone.quaternion.premultiply(q2.setFromAxisAngle(axis.copy(UP).applyQuaternion(inv), this.twist * share));
+      if (t.aside !== 0 && legs > 0) {
+        // Down is leaned toward the left of the way it goes by a turn about that way.
+        const out = THREE.MathUtils.clamp(t.aside * (1 - Math.cos(this.twist * legs)), -LEAN_OUT, LEAN_OUT);
+        axis.set(Math.sin(this.twist), 0, Math.cos(this.twist)).applyQuaternion(inv);
+        bone.quaternion.premultiply(q2.setFromAxisAngle(axis, out));
+      }
       // Add the hit across the spine after the clip. Never rotate the hips or move the planted feet.
       if (part === "spine" && bend > 1e-4) {
         axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(inv);
