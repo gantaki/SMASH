@@ -522,7 +522,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.87, run: 6.95, walkBack: 2.23, runBack: 5.83 },
+      // Fitted in the game (foot_slip.cjs --fit); the clips are made for 2.34, 6.94, 1.82 and 4.85 (solara_motion.py) × 1.22.
+      gait: { walk: 2.87, run: 8.62, walkBack: 2.23, runBack: 5.83 },
       abilities: {
         "solara.spark": { clip: "spark", strike: 0.5 },
         "solara.gift": { clip: "gift", charge: "gather" },

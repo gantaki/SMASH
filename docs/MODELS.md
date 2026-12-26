@@ -375,9 +375,13 @@ prints how deep the hand was and is, and how far the arm was turned.
 
 - Name only clips where the fault is seen. Let loose on every clip it wrings an arm by 30 degrees for two centimetres: a
   pose that is wrong is keyed again instead. Hands on one haft read as inside each other and are not a fault.
-- Run it after `reweight.py` (§4), on that build and not on its own output. Rosmar's and Krom's builds in `art-source/`
-  have been through both: `git show f2a35356:art-source/characters/haul/build/haul.glb` and
-  `git show 5cf2ecb3:art-source/characters/cairn/build/cairn.glb` are the ones before this step.
+- A gesture means something: look at what the hand does before clearing it. Tenebra's Hex Candle is left alone (the hand
+  is at the candle on her brim), her Wax Seal moves both arms only ahead and up (`pitch`: the hands stay together), her
+  Drip and Jinx only in the gather. A clip held into another (Borza's `draw` into `loose`) is not cleared on one side.
+- Look at the hand's speed as well: a turn that comes and goes within a step reads as a twitch.
+- Run it after `reweight.py` (§4), on that build and not on its own output. The builds in `art-source/` have been
+  through it; the ones before this step are `art-source/characters/<id>/build/<id>.glb` at `f2a35356` (`haul`),
+  `5cf2ecb3` (`cairn`) and `08f770fd` (`borza`, `feint`, `wick`).
 
 ## 6. Check
 

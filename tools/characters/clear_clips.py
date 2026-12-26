@@ -28,6 +28,8 @@ ROUNDS = 5
 MOST = {"arm": 20, "prop": 16}
 # clips: name -> the part of it (from, to as shares of its length) an arm is cleared in; the turn is eased in and out.
 # level: clips where the prop is aimed (a thrust): it keeps its direction, and only the arm carries it aside.
+# most: a clip whose hand is wholly under a cloth, let turn further than MOST.
+# pitch: clips of two hands held together: the arms go only ahead and up, so the hands stay where they meet.
 # turned: the hips' yaw each side in a sideways run, in degrees: the model's STRIDE_TURN share of a quarter turn.
 ALL = (0, 1)
 CONFIG = {
@@ -38,6 +40,21 @@ CONFIG = {
             "Left": {"clips": {"walk": ALL, "run": ALL, "blubber": ALL, "harpoon": (0.6, 1)}},
         },
     },
+    "borza": {
+        "turned": 38,
+        "arms": {
+            # Not her aiming clips: the Windlass is held on the last pose of `draw` and let go from the same in `loose`.
+            "Left": {"clips": {"walk": ALL, "snare": ALL, "sic": ALL}},
+        },
+    },
+    "feint": {"turned": 38, "arms": {"Left": {"clips": {"walk": ALL, "run": ALL}}, "Right": {"clips": {"walk": ALL, "run": ALL}}}},
+    "wick": {
+        "turned": 0,
+        "most": {"drip": 40, "jinx": 40, "seal": 34},
+        "pitch": ["seal"],
+        # The gather of the throw and of the jab, not the blow; and not `hex`, whose hand is at the candle on the brim.
+        "arms": {"Right": {"clips": {"drip": (0, 0.36), "seal": ALL}}, "Left": {"clips": {"jinx": (0, 0.33), "seal": ALL}}},
+    },
     "cairn": {
         "turned": 58,
         # Not the two-handed swing: the left hand is on the haft there.
@@ -47,6 +64,8 @@ CONFIG = {
         },
     },
 }
+# What a champion holds: never part of the body another hand is cleared from.
+PROPS = ["Harpoon", "Crossbow"]
 LOOPS = {"idle", "walk", "run"}
 STRIDES = {"walk", "run"}
 CTYPE_MAX = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}
@@ -194,7 +213,7 @@ def turn_about(m, i, r):
     m[i][:3, :3] = r @ m[i][:3, :3]
 
 
-def clear(model, name, anim, side, spec, span, turned, level):
+def clear(model, name, anim, side, spec, span, turned, level, most_arm, pitch):
     """The arm's (and the prop's) turns for each frame, in the world, and how deep it was and is."""
     t, clip = model.clip(anim)
     frames = len(t)
@@ -209,7 +228,7 @@ def clear(model, name, anim, side, spec, span, turned, level):
     moving = moving[(model.bone[moving] != side + "ForeArm") | (along > 0.45)]
     moving = moving[:: max(1, len(moving) // 260)]
     held = model.bone[moving] == spec.get("prop", "")
-    body = np.flatnonzero(~np.char.startswith(model.bone, "LeftArm") & ~np.char.startswith(model.bone, "RightArm") & ~np.isin(model.bone, [s + n for s in ("Left", "Right") for n in ("ForeArm", "Hand", "Shoulder")] + ["Harpoon"]) & ~np.char.startswith(model.bone, side + "Hand"))
+    body = np.flatnonzero(~np.char.startswith(model.bone, "LeftArm") & ~np.char.startswith(model.bone, "RightArm") & ~np.isin(model.bone, [s + n for s in ("Left", "Right") for n in ("ForeArm", "Hand", "Shoulder")] + PROPS) & ~np.char.startswith(model.bone, side + "Hand"))
     body = body[~np.isin(model.bone[body], [n for n in model.names if "Hand" in n])]
     shoulder, fist = node[side + "Arm"], prop
     yaws = [0.0] + ([np.radians(turned), -np.radians(turned)] if turned else [])
@@ -239,22 +258,30 @@ def clear(model, name, anim, side, spec, span, turned, level):
         return np.concatenate(out)
 
     size = 6 if prop is not None and not level else 3
-    most = np.radians(np.array([MOST["arm"]] * 3 + ([MOST["prop"]] * 3 if size == 6 else [])))
+    free = np.array([1.0, 0, 0] + [1.0] * (size - 3)) if pitch else np.ones(size)
+    most = free * np.radians(np.array([most_arm] * 3 + ([MOST["prop"]] * 3 if size == 6 else [])))
     at = np.arange(frames) / (frames - 1)
     on = (at >= span[0] - 1e-9) & (at <= span[1] + 1e-9)
     # What is deep at the shoulder end of the forearm is the joint itself, not a fault.
     start = [np.maximum(depth(v, np.zeros(size)), 0).max() for v in scenes]
     turns = np.zeros((frames, size))
-    wide = 2.0 if name in LOOPS else 2.4
+    # Over a good part of a stride: an arm held a little out all the way reads better than one flicked round a hip.
+    wide = max(2.0, frames / 6) if name in LOOPS else 2.4
     mode = "wrap" if name in LOOPS else "nearest"
+    out = 1 if side == "Left" else -1
+    swings = np.radians([[-14, 0, 0], [-28, 0, 0]] if pitch else [[0, 0, 18 * out], [-14, 0, 12 * out], [14, 0, 12 * out]])
     # What each frame still lacks is added spread over its neighbours, so no single frame's need shows as a jerk.
     for _ in range(ROUNDS):
         lack = np.zeros_like(turns)
         for f in np.flatnonzero(on):
             if depth(scenes[f], turns[f]).max() < 0.005:
                 continue
-            fit = lambda v: np.r_[8 * np.maximum(depth(scenes[f], v) + MARGIN, 0), 0.35 * v[:3], 0.25 * v[3:]]  # noqa: E731, B023
-            lack[f] = np.clip(least_squares(fit, turns[f], diff_step=1e-3, max_nfev=10).x, -most, most) - turns[f]
+            fit = lambda v: np.r_[8 * np.maximum(depth(scenes[f], v * free) + MARGIN, 0), 0.35 * v[:3], 0.25 * v[3:]]  # noqa: E731, B023
+            # From where it is, and from the arm swung out, ahead and back: deep between two layers of cloth the nearest
+            # skin points the wrong way.
+            tries = [turns[f]] + ([np.r_[v, np.zeros(size - 3)] for v in swings] if (name in LOOPS or most_arm > MOST["arm"]) and depth(scenes[f], turns[f]).max() > 0.03 else [])
+            fits = [least_squares(fit, v, diff_step=1e-3, max_nfev=8) for v in tries]
+            lack[f] = np.clip(min(fits, key=lambda v: v.cost).x, -most, most) - turns[f]
         if not lack.any():
             break
         turns = np.clip(turns + gaussian_filter1d(lack, wide, axis=0, mode=mode), -most, most)
@@ -263,15 +290,15 @@ def clear(model, name, anim, side, spec, span, turned, level):
     if span[0] > 0:
         turns *= np.clip((at - span[0] + 0.12) / 0.12, 0, 1)[:, None]
     if span[1] < 1:
-        turns *= np.clip((span[1] + 0.08 - at) / 0.08, 0, 1)[:, None]
+        turns *= np.clip((span[1] + 0.16 - at) / 0.16, 0, 1)[:, None]
     end = [np.maximum(depth(v, w), 0).max() for v, w in zip(scenes, turns)]
     return t, clip, turns, np.array(start), np.array(end)
 
 
 def solve(job):
-    src, k, side, spec, span, turned, level = job
+    src, k, side, spec, span, turned, level, most_arm, pitch = job
     model = Model(Glb(src))
-    return clear(model, model.g.json["animations"][k]["name"], model.g.json["animations"][k], side, spec, span, turned, level)
+    return clear(model, model.g.json["animations"][k]["name"], model.g.json["animations"][k], side, spec, span, turned, level, most_arm, pitch)
 
 
 def main():
@@ -281,14 +308,14 @@ def main():
     model = Model(g)
     node = {n: i for i, n in enumerate(model.names)}
     jobs = [
-        (src, k, side, spec, spec["clips"][anim["name"]], cfg["turned"] if anim["name"] in STRIDES else 0, anim["name"] in spec.get("level", []))
+        (src, k, side, spec, spec["clips"][anim["name"]], cfg["turned"] if anim["name"] in STRIDES else 0, anim["name"] in spec.get("level", []), cfg.get("most", {}).get(anim["name"], MOST["arm"]), anim["name"] in cfg.get("pitch", []))
         for k, anim in enumerate(g.json["animations"])
         for side, spec in cfg["arms"].items()
         if anim["name"] in spec["clips"]
     ]
     with ProcessPoolExecutor() as pool:
         solved = list(pool.map(solve, jobs))
-    for (_, k, side, spec, _, _, level), (t, clip, turns, start, end) in zip(jobs, solved):
+    for (_, k, side, spec, _, _, level, _, _), (t, clip, turns, start, end) in zip(jobs, solved):
         anim = g.json["animations"][k]
         most = np.degrees(np.linalg.norm(turns[:, :3], axis=1)).max()
         jerk = np.degrees(np.linalg.norm(np.diff(turns[:, :3], axis=0), axis=1)).max()
