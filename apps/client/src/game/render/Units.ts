@@ -1559,7 +1559,7 @@ export class ChampionView {
     if (u.champion === "ferro" && this.rig.anim) this.field = attachField(this.rig.anim.root, true);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
-    this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
+    this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait, this.rig.anim.setup.stride) : null;
 
     const ring = new THREE.Mesh(G.ring, basic(team, HERO_MARK.ring));
     ring.position.y = 0.03;

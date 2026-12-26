@@ -18,7 +18,7 @@ import { keep, share, shareTexture, texturesOf } from "./gfx.ts";
 import { toonCopy, toonFrom } from "./toon.ts";
 import { rigMoth } from "./mothRig.ts";
 import { actionClips } from "./actionClips.ts";
-import type { Gait } from "./animator.ts";
+import type { Gait, StrideTurn } from "./animator.ts";
 import { asset } from "../../asset.ts";
 
 /**
@@ -60,6 +60,11 @@ export interface ModelAnim {
    */
   flames?: { bones: readonly string[]; slot: AbilitySlot };
   /**
+   * How the turn of the stride to a sideways run is shared between the hips and the legs, where the usual shares
+   * (animator.ts STRIDE_TURN) do not suit the body: one without legs, or one whose cloth rides the hips over the thighs.
+   */
+  stride?: StrideTurn;
+  /**
    * The bone that carries the R's thing in hand, hidden (scaled to nothing) while that thing stands on the field: it is
    * the same thing, thrown. Trill's Fork.
    */
@@ -98,6 +103,11 @@ export interface AbilityClip {
    */
   max?: number;
 }
+
+/** No legs to turn at the hip: the "leg" bones are flippers or lobes of wax, and turned they tear the body open. */
+const LEGLESS: StrideTurn = { hips: 0.42, legs: 0 };
+/** Cloth on the hips hangs over the thighs: the legs turned as far as usual come out through it. */
+const SKIRTED: StrideTurn = { hips: 0.65, legs: 0.35 };
 
 /** The clip an ability plays on a model, if any. */
 export function abilityClip(setup: ModelAnim | undefined, abilityId: string): AbilityClip | undefined {
@@ -195,6 +205,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       gait: { walk: 2.34, run: 8.9 },
+      // The apron.
+      stride: SKIRTED,
       abilities: {
         // Both cuts land on the first ground contact of the packed two-handed slam.
         "cairn.maul": { clip: "overhead", strike: 0.6, empowered: { clip: "powerMaul", strike: 32 / 60 } },
@@ -442,6 +454,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The harpoon glows while his next thrust of the Gaff hooks.
       glow: "Harpoon",
       gait: { walk: 1.63, run: 6.49 },
+      stride: LEGLESS,
       abilities: {
         // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a level thrust straight ahead,
         // read from above: the harpoon drawn back along his right side, then driven out with a lunge, the point fully
@@ -479,6 +492,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // planted), a flinch. Her casting hand is the right.
       weapon: "RightHand",
       gait: { walk: 2.2, run: 6.6 },
+      stride: LEGLESS,
       // The candles on her hat and shoulders burn in her Hex Candle's flame (wick_rig.py's helper bones on the wicks).
       flames: { bones: ["CandleHatL", "CandleHatR", "CandleShoulderL", "CandleShoulderR"], slot: "secondary" },
       abilities: {
@@ -586,6 +600,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       stow: "SpiritMask",
       gait: { walk: 1.9, run: 5.38 },
+      stride: SKIRTED,
       // Fractions are the release frames in key_clips.py. R is instant, the hand follows the departing Spirit.
       abilities: {
         "efua.cowrie": { clip: "sling", alternate: "cowrie", strike: 7 / 12 },

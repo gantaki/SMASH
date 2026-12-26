@@ -1,7 +1,8 @@
 // Clip playback for animated champion models (ADR 0008). Two layers:
 // - locomotion: idle, walk or run, picked by the champion's ground speed, with the stride matched to it, and turned to
-//   the way it goes: a champion faces its aim, not where it runs, so the hips and legs are turned toward its way and
-//   the spine turned back so the chest keeps to the aim; going away from the aim it runs backwards (the clip played
+//   the way it goes: a champion faces its aim, not where it runs, so its stride is turned to its way: the hips take
+//   part of the turn and the legs the rest at the hip joints, and the spine is turned back so the chest keeps to the
+//   aim (no joint is wrung further than a body can turn it); going away from the aim it runs backwards (the clip played
 //   back to front, or a model's own `walkBack` / `runBack`). The feet stay planted whichever way it goes;
 // - one-shots (attacks, casts, hit reactions) over it. Standing, a one-shot drives the whole body; on the move it
 //   drives only the upper body, so the legs keep running under an attack.
@@ -30,15 +31,27 @@ const FORE_FROM = Math.PI / 2 - 0.2;
 /** How fast the hips turn to the way the legs go (1/s, smoothing). */
 const TWIST_RATE = 12;
 /**
- * The bones the turn of the legs is put on, in order from the hips up, on Meshy's humanoid skeleton:
- * the hips take all of it, and the spine gives it back in three parts so the chest faces the aim.
+ * How the turn of the stride to the way it goes is shared out, as shares of it: the hips take `hips` and each leg `legs`
+ * at its own hip joint. Together they make 1, so the stride lies along the way and the feet slide no more than they do
+ * straight ahead; a body without legs has `legs` 0 (characters.ts).
  */
-const TWIST: readonly (readonly [string, number])[] = [
-  ["Hips", 1],
-  ["Spine02", -0.4],
-  ["Spine01", -0.3],
-  ["Spine", -0.3],
-];
+export interface StrideTurn {
+  hips: number;
+  legs: number;
+}
+/** At a quarter turn: hips 38°, legs 52°. All of it on the hips wrung the waist by 90° and more, twice what a body can. */
+export const STRIDE_TURN: StrideTurn = { hips: 0.42, legs: 0.58 };
+/**
+ * The spine turns back what the hips took, in three parts (SPINE_SHARES, from the hips up), short of LEAN: the chest
+ * follows the way a little (11° at a quarter turn) while the head keeps to the aim, and gives that up while a one-shot
+ * plays, which is aimed.
+ */
+export const LEAN = 0.12;
+const SPINE_SHARES = [0.4, 0.3, 0.3] as const;
+const SPINE = ["Spine02", "Spine01", "Spine"] as const;
+const LEGS = ["LeftUpLeg", "RightUpLeg"] as const;
+/** How fast the chest comes back to the aim as a one-shot starts, and leaves it after (1/s, smoothing). */
+const LEAN_RATE = 14;
 /** The backward version of each locomotion clip. */
 const BACK: Record<string, string> = { walk: "walkBack", run: "runBack" };
 const UP = new THREE.Vector3(0, 1, 0);
@@ -112,6 +125,33 @@ function half(clip: THREE.AnimationClip, lower: boolean): THREE.AnimationClip {
   );
 }
 
+interface TurnedBone {
+  bone: THREE.Object3D;
+  /** The model's root, where its up is up. */
+  root: THREE.Object3D;
+  part: "hips" | "leg" | "spine" | "head";
+  /** A spine joint's share of the spine's turn. */
+  share: number;
+  posed: THREE.Quaternion;
+}
+
+/** The bones the turn of the stride is put on, parents before children, or null without a humanoid's hips and spine. */
+function turnedBones(root: THREE.Object3D): TurnedBone[] | null {
+  const hips = root.getObjectByName("Hips");
+  const spine = SPINE.map((name) => root.getObjectByName(name));
+  // Solara numbers the three spine joints from the hips up.
+  if (spine[2]?.parent === hips) spine.reverse();
+  if (!hips || !spine.every((b, i) => b && b.parent === (i === 0 ? hips : spine[i - 1]))) return null;
+  const of = (bone: THREE.Object3D | undefined, part: TurnedBone["part"], share = 1): TurnedBone[] =>
+    bone ? [{ bone, root, part, share, posed: new THREE.Quaternion() }] : [];
+  return [
+    ...of(hips, "hips"),
+    ...LEGS.flatMap((name) => of(root.getObjectByName(name), "leg")),
+    ...spine.flatMap((bone, i) => of(bone, "spine", SPINE_SHARES[i])),
+    ...of(root.getObjectByName("Head"), "head"),
+  ];
+}
+
 export class Animator {
   private readonly cape?: CapeMotion;
   private readonly mixer: THREE.AnimationMixer;
@@ -129,17 +169,20 @@ export class Animator {
   /** How far the hips are turned from the facing toward the way the legs go (rad), smoothed, and where it is going. */
   private twist = 0;
   private twistTo = 0;
-  /** The bones the turn is put on (TWIST), with the orientation of the first one's parent in the model; null if absent. */
-  private readonly twistBones: { bone: THREE.Object3D; share: number }[] | null;
-  private readonly twistBase = new THREE.Quaternion();
-  /** The turned bones as the clips posed them, before the turn; `twisted` while the turn is on them. */
-  private readonly posed = TWIST.map(() => new THREE.Quaternion());
+  /** How much of LEAN is on: 1 with nothing aimed playing, 0 under a one-shot, smoothed. */
+  private lean = 1;
+  /**
+   * The bones the turn is put on, parents before children, each as the clips posed it before the turn: null when the
+   * model has no humanoid hips and spine. `twisted` while the turn is on them.
+   */
+  private readonly turned: TurnedBone[] | null;
   private twisted = false;
 
   constructor(
     root: THREE.Object3D,
     clips: readonly THREE.AnimationClip[],
     private readonly gait: Gait,
+    private readonly stride: StrideTurn = STRIDE_TURN,
   ) {
     this.mixer = new THREE.AnimationMixer(root);
     if (root.getObjectByName("Cape0_0")) this.cape = new CapeMotion(root);
@@ -151,14 +194,7 @@ export class Animator {
     for (const clip of all) {
       this.clips.set(clip.name, { lower: this.mixer.clipAction(half(clip, true)), upper: this.mixer.clipAction(half(clip, false)) });
     }
-    const bones = TWIST.map(([name, share]) => ({ bone: root.getObjectByName(name), share }));
-    // Solara numbers the three spine joints from the hips up. Keep each joint's share
-    // and apply rotations in parent order. Unknown rigs still fall back to facing forward.
-    if (bones[3]?.bone?.parent === bones[0]?.bone) bones.splice(1, 3, ...bones.slice(1).reverse());
-    const chained = bones.every((b, i) => b.bone && (i === 0 || b.bone.parent === bones[i - 1]?.bone));
-    this.twistBones = chained ? (bones as { bone: THREE.Object3D; share: number }[]) : null;
-    // The hips' parents (the armature) are not animated: their turn in the model is taken once.
-    for (let p = this.twistBones?.[0]?.bone.parent; p && p !== root; p = p.parent) this.twistBase.premultiply(p.quaternion);
+    this.turned = turnedBones(root);
     this.mixer.addEventListener("finished", (e) => {
       if (this.shot && e.action === this.shot.upper && !this.holding) this.endShot();
     });
@@ -187,7 +223,7 @@ export class Animator {
       this.shotFull = false;
     }
     const off = Math.abs(wrap(heading));
-    const canTurn = this.twistBones !== null;
+    const canTurn = this.turned !== null;
     this.backward = canTurn && (this.backward ? off > FORE_FROM : off > BACK_FROM);
     this.twistTo = canTurn ? wrap(this.backward ? heading - Math.PI : heading) : 0;
     const least = this.gait.minScale ?? 0;
@@ -310,35 +346,42 @@ export class Animator {
     }
     this.cape?.restore();
     this.mixer.update(dt);
-    this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
+    // Through straight ahead, never round the back: the turn stays within a quarter turn or so either side.
+    this.twist += (this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE);
+    this.lean += ((this.shot ? 0 : 1) - this.lean) * Math.min(1, dt * LEAN_RATE);
     this.turnLegs(bendX, bendZ);
     this.cape?.update(dt);
   }
 
-  /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
+  /** Turns the stride by `twist` about the model's up, shared out as StrideTurn says, over the pose the clips gave. */
   private turnLegs(bendX: number, bendZ: number): void {
     const bend = Math.hypot(bendX, bendZ);
-    if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4)) return;
-    // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.
-    const parent = q1.copy(this.twistBase);
-    for (const [i, { bone, share }] of this.twistBones.entries()) {
-      this.posed[i]?.copy(bone.quaternion);
-      axis.copy(UP).applyQuaternion(q2.copy(parent).invert());
-      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, this.twist * share));
+    if (!this.turned || (Math.abs(this.twist) < 1e-4 && bend < 1e-4)) return;
+    const lean = LEAN * this.lean;
+    const { hips, legs } = this.stride;
+    for (const t of this.turned) {
+      const { bone, part } = t;
+      t.posed.copy(bone.quaternion);
+      // The orientation in the model of the bone's parent (the ones above it are turned already), undone: it takes the
+      // model's axes into the parent's.
+      const inv = q1.identity();
+      for (let p = bone.parent; p && p !== t.root; p = p.parent) inv.premultiply(p.quaternion);
+      inv.invert();
+      const share = part === "hips" ? hips : part === "leg" ? legs : part === "head" ? -lean : (lean - hips) * t.share;
+      bone.quaternion.premultiply(q2.setFromAxisAngle(axis.copy(UP).applyQuaternion(inv), this.twist * share));
       // Add the hit across the spine after the clip. Never rotate the hips or move the planted feet.
-      if (i > 0 && bend > 1e-4) {
-        axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(q2.copy(parent).invert());
-        bone.quaternion.premultiply(q2.setFromAxisAngle(axis, -share * bend));
+      if (part === "spine" && bend > 1e-4) {
+        axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(inv);
+        bone.quaternion.premultiply(q2.setFromAxisAngle(axis, t.share * bend));
       }
-      parent.multiply(bone.quaternion);
     }
     this.twisted = true;
   }
 
   /** Puts the bones back as the clips posed them. */
   private untwist(): void {
-    if (!this.twisted || !this.twistBones) return;
-    this.twistBones.forEach(({ bone }, i) => this.posed[i] && bone.quaternion.copy(this.posed[i]));
+    if (!this.twisted || !this.turned) return;
+    for (const t of this.turned) t.bone.quaternion.copy(t.posed);
     this.twisted = false;
   }
 

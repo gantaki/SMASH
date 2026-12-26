@@ -33,7 +33,7 @@ function measure({ cases }) {
     holder.add(model);
     holder.scale.copy(view.body.scale);
     const gait = { ...anim.setup.gait, [clip]: anim.setup.gait[clip] * scale };
-    const animator = new Animator(model, anim.clips, gait);
+    const animator = new Animator(model, anim.clips, gait, anim.setup.stride);
     const feet = ["LeftToeBase", "LeftFoot", "RightToeBase", "RightFoot"].map((n) => model.getObjectByName(n));
     const way = (deg * Math.PI) / 180;
     const p = new holder.position.constructor();

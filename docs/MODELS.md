@@ -388,10 +388,9 @@ An entry under the champion's id with `anim`:
   front; a model that has its own backward clips names them `walkBack` and `runBack` and gives their strides as
   `gait.walkBack` and `gait.runBack`.
 
-The legs turn to the way the champion goes (`render/animator.ts`): a champion faces its aim, so running sideways the
-hips are turned up to a quarter turn toward the way and the spine turned back in three parts (`Spine02`, `Spine01`,
-`Spine`) so the chest stays on the aim; past a quarter turn it runs backwards. It needs the hips and those three spine
-bones in a chain, as Meshy's humanoid skeleton has them; a model without them runs as it faces.
+- `stride`: how the turn of a sideways run is shared between the hips and the legs (below), for a body the usual shares
+  do not suit: `LEGLESS` for one whose "leg" bones are flippers or wax (turned, they tear it open), `SKIRTED` for one
+  whose cloth rides the hips over the thighs (Krom's apron, Efua's wrap), which the thighs come out through.
 - `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`). The thing
   on the field is the same model, cut from the build by `tools/characters/extract_prop.py <id> <bone> <out> --whole`
   into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:
@@ -408,6 +407,14 @@ bones in a chain, as Meshy's humanoid skeleton has them; a model without them ru
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.
 Then update the "Look" section of the champion's page in `docs/champions/` (what each clip does) and the triangle count in
 `docs/PERFORMANCE.md` §4 if it is off the budget.
+
+The stride turns to the way the champion goes (`render/animator.ts`): a champion faces its aim, so at a sideways run its
+stride is turned up to a quarter turn, shared out so that no joint is wrung: the hips take 42% of it and each leg the
+rest at its own hip joint (`STRIDE_TURN`), and the spine turns back what the hips took in three parts, but for a little
+the chest keeps toward the way (`LEAN`; none while a one-shot plays, which is aimed), with the head on the aim. The two
+shares make 1, so the feet slide no more sideways than ahead (`foot_slip.cjs`). Past a quarter turn it runs backwards.
+It needs the hips and the three spine bones in a chain, as Meshy's humanoid skeleton has them; a model without them runs
+as it faces. A twist between the hips and the chest of more than about 45 degrees on top of the clip's own reads as broken.
 
 ## 8. Rebuilding
 

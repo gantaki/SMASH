@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { Animator, reversed, type Gait } from "./animator.ts";
+import { Animator, LEAN, reversed, STRIDE_TURN, type Gait, type StrideTurn } from "./animator.ts";
 
 /** A clip with one track on a bone of the lower half and one of the upper, so the animator splits it like a real one. */
 function clip(name: string): THREE.AnimationClip {
@@ -123,19 +123,26 @@ describe("animator", () => {
   });
 
   describe("turned to the way it goes", () => {
-    /** A champion's chain, hips to chest, with clips that hold every bone straight (as a clip sets them afresh). */
-    function chain(names = ["Hips", "Spine02", "Spine01", "Spine"]) {
+    const QUARTER = Math.PI / 2;
+    /**
+     * A champion's chain, hips to head, and its legs, with clips that hold every bone straight (as a clip sets them
+     * afresh).
+     */
+    function chain(spine = ["Spine02", "Spine01", "Spine"], stride?: StrideTurn) {
       const root = new THREE.Object3D();
       let parent = root;
-      for (const name of names) {
+      const add = (name: string, to: THREE.Object3D) => {
         const bone = new THREE.Object3D();
         bone.name = name;
-        parent.add(bone);
-        parent = bone;
-      }
+        to.add(bone);
+        return bone;
+      };
+      for (const name of ["Hips", ...spine, "Head"]) parent = add(name, parent);
+      for (const name of ["LeftUpLeg", "RightUpLeg"]) add(name, root.getObjectByName("Hips")!);
+      const names = ["Hips", ...spine, "Head", "LeftUpLeg", "RightUpLeg"];
       const still = (name: string) =>
         new THREE.AnimationClip(name, 1, names.map((n) => new THREE.QuaternionKeyframeTrack(`${n}.quaternion`, [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])));
-      const animator = new Animator(root, ["idle", "walk", "run"].map(still), { walk: 2, run: 8 });
+      const animator = new Animator(root, ["idle", "walk", "run", "attack"].map(still), { walk: 2, run: 8 }, stride);
       const clips = (animator as unknown as { clips: Map<string, { lower: THREE.AnimationAction }> }).clips;
       const yaw = (name: string) => {
         const o = root.getObjectByName(name)!;
@@ -156,21 +163,56 @@ describe("animator", () => {
       return { animator, clips, yaw, run, playing };
     }
 
-    it("turns Solara's hips with the spine numbered from bottom to top", () => {
-      const { yaw, run, playing } = chain(["Hips", "Spine", "Spine01", "Spine02"]);
-      run(6.6, Math.PI / 2);
-      expect(yaw("Hips")).toBeCloseTo(Math.PI / 2, 2);
-      expect(yaw("Spine02")).toBeCloseTo(0, 2);
+    it.each([
+      ["bottom", ["Spine02", "Spine01", "Spine"]],
+      ["top, as Solara's", ["Spine", "Spine01", "Spine02"]],
+    ])("runs sideways: the legs along the way, the hips part of it, the head on the aim (spine numbered from the %s)", (_, spine) => {
+      const { yaw, run, playing } = chain(spine);
+      run(6.6, QUARTER);
+      expect(playing("run")).toBe(true);
+      for (const leg of ["LeftUpLeg", "RightUpLeg"]) expect(yaw(leg)).toBeCloseTo(QUARTER, 2);
+      expect(yaw("Hips")).toBeCloseTo(QUARTER * STRIDE_TURN.hips, 2);
+      expect(yaw(spine[2]!)).toBeCloseTo(QUARTER * LEAN, 2);
+      expect(yaw("Head")).toBeCloseTo(0, 2);
       run(6.6, Math.PI);
       expect(playing("runBack")).toBe(true);
     });
 
-    it("runs sideways with the hips turned to the way and the chest kept to the aim", () => {
-      const { yaw, run, playing } = chain();
-      run(6.6, Math.PI / 2);
-      expect(playing("run")).toBe(true);
-      expect(yaw("Hips")).toBeCloseTo(Math.PI / 2, 2);
+    it("never wrings the waist further than a body turns, whichever way it goes", () => {
+      expect(STRIDE_TURN.hips + STRIDE_TURN.legs).toBeCloseTo(1);
+      for (let deg = -180; deg <= 180; deg += 15) {
+        const { yaw, run } = chain();
+        run(6.6, (deg * Math.PI) / 180);
+        expect(Math.abs(yaw("Hips") - yaw("Spine"))).toBeLessThan(Math.PI / 4);
+      }
+    });
+
+    it("keeps the chest on the aim while a one-shot plays", () => {
+      const { animator, yaw, run } = chain();
+      run(6.6, QUARTER);
+      animator.play("attack", true, { hold: true });
+      run(6.6, QUARTER);
       expect(yaw("Spine")).toBeCloseTo(0, 2);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(QUARTER, 2);
+    });
+
+    it("leaves the leg bones of a body without legs where its clip has them on the hips", () => {
+      const { yaw, run } = chain(undefined, { hips: 0.4, legs: 0 });
+      run(6.6, QUARTER);
+      expect(yaw("Hips")).toBeCloseTo(QUARTER * 0.4, 2);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(QUARTER * 0.4, 2);
+    });
+
+    it("turns from a sideways run to a backward one through straight ahead, never round the back", () => {
+      const { yaw, run } = chain();
+      run(6.6, QUARTER);
+      let widest = 0;
+      for (let i = 0; i < 40; i++) {
+        run(6.6, (3 * Math.PI) / 4, 0.05);
+        widest = Math.max(widest, Math.abs(yaw("LeftUpLeg")));
+      }
+      expect(widest).toBeLessThan(QUARTER + 0.01);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(-Math.PI / 4, 2);
     });
 
     it("runs backwards away from the aim, at the forward run's stride, the hips straight", () => {
@@ -182,8 +224,9 @@ describe("animator", () => {
       // Back and to one side: the hips turned the other way, so the legs still point along the way it goes.
       run(4, (3 * Math.PI) / 4);
       expect(playing("runBack")).toBe(true);
-      expect(yaw("Hips")).toBeCloseTo(-Math.PI / 4, 2);
-      expect(yaw("Spine")).toBeCloseTo(0, 2);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(-Math.PI / 4, 2);
+      expect(yaw("Hips")).toBeCloseTo((-Math.PI / 4) * STRIDE_TURN.hips, 2);
+      expect(yaw("Head")).toBeCloseTo(0, 2);
     });
 
     it("does not flip between forwards and backwards at a quarter turn", () => {
@@ -214,8 +257,9 @@ describe("animator", () => {
         animator.locomote(6.6, "idle", Math.PI / 2);
         animator.update(0);
       }
-      expect(yaw("Hips")).toBeCloseTo(Math.PI / 2, 2);
-      expect(yaw("Spine")).toBeCloseTo(0, 2);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(QUARTER, 2);
+      expect(yaw("Hips")).toBeCloseTo(QUARTER * STRIDE_TURN.hips, 2);
+      expect(yaw("Head")).toBeCloseTo(0, 2);
     });
 
     it("straightens the hips when it stops", () => {
@@ -223,6 +267,7 @@ describe("animator", () => {
       run(6.6, Math.PI / 2);
       run(0, Math.PI / 2);
       expect(yaw("Hips")).toBeCloseTo(0, 2);
+      expect(yaw("LeftUpLeg")).toBeCloseTo(0, 2);
     });
   });
 });
