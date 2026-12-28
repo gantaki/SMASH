@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as THREE from "three";
-import { compileInSlices, holdCompiles, nextBudget } from "./programs.ts";
+import { SOFTWARE, compileInSlices, holdCompiles, nextBudget } from "./programs.ts";
 
 /** A program as the renderer lists it: when it was waited for (getUniforms), counted against what the GPU was given. */
 interface FakeProgram {
@@ -178,5 +178,14 @@ describe("compiling a renderer's programs in slices", () => {
     expect(nextBudget(16, 16, 300)).toBe(8);
     // A lot cut short (the objects ran out) says nothing about the budget.
     expect(nextBudget(8, 3, 10)).toBe(8);
+  });
+});
+
+describe("a software renderer (drawnInSoftware)", () => {
+  it("is known by its name, and no GPU is taken for one", () => {
+    for (const name of ["ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", "llvmpipe (LLVM 15.0.7, 256 bits)", "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)"])
+      expect(SOFTWARE.test(name), name).toBe(true);
+    for (const name of ["ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)", "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)", "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)", "Apple GPU", "Mali-G78"])
+      expect(SOFTWARE.test(name), name).toBe(false);
   });
 });

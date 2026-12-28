@@ -57,7 +57,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { compileInSlices, drawOnce, finishPrograms, keepPrograms } from "./programs.ts";
+import { compileInSlices, drawOnce, drawnInSoftware, finishPrograms, keepPrograms } from "./programs.ts";
 import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRatio, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
@@ -477,9 +477,11 @@ export class GameView {
    * place of their placeholders, the Spine sheets, every texture three.js is fetching, each warm-up's shaders
    * compiled, and a last pass over the whole scene (hidden things included) once all of that is in. Draw frames
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
+   * `drawAll`: everything is drawn once at the end (drawOnce), by default wherever there is a GPU to ready for it.
    */
-  async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
-    if (this.drawn && !this.warmup) this.asides = [];
+  async prepare(onProgress: (share: number) => void = () => {}, drawAll = !drawnInSoftware(this.renderer)): Promise<void> {
+    const drawing = drawAll && this.drawn && !this.warmup;
+    if (drawing) this.asides = [];
     const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
@@ -513,7 +515,7 @@ export class GameView {
     finishPrograms(this.renderer);
     // And everything drawn once, out of the void and in it; the champions see-through as well (veiled, or melting in the
     // void). Not for the title screen's round of the arenas: that is many times over what one match shows.
-    if (this.drawn && !this.warmup) {
+    if (drawing) {
       const views = [...this.champs.values(), ...this.doubles.values()];
       const veiled = (on: boolean) => (): (() => void) => {
         const outOfVoid = inVoid(on)();
