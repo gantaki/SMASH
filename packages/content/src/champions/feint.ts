@@ -92,10 +92,11 @@ export const feint: Champion = {
       kind: "switch",
       id: "feint.switch",
       sfx: { fire: "switch" },
-      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment (0.2 s).
+      // Nothing after the swap: seen fading back in, she would show which of the two is real.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
-      description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double*. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
+      description: "Fades out for {0.25 s}, *Immaterial*, then trades places with her *Double*. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
       details: [
         "The *Double* can be at any distance and behind a wall. It stays out for the time it had left.",
         "While *Hall of Mirrors* stands, the button is back in {1 s} and trades with the copy nearest the cursor.",
@@ -104,7 +105,7 @@ export const feint: Champion = {
       ],
       icon: "switch",
       cooldown: 6.5,
-      castTime: 0.15,
+      castTime: 0.25,
       castMoveMultiplier: 0.8,
       maxRange: 6,
       image: 1,
@@ -206,10 +207,13 @@ export const feint: Champion = {
     ultimate: {
       kind: "mirrors",
       id: "feint.hallOfMirrors",
+      // Immaterial frames (ADR 0047) for the last 0.2 s of the wind-up: before that it can be interrupted, as an ultimate
+      // should be. None after it: they would show which mirror is her.
+      immaterial: { phase: "windup", skipStart: 0.3, skipEnd: 0 },
       name: "Hall of Mirrors",
-      description: "Splits into {5} on a circle {5 m} in radius round a point within {9 m}, for {4 s}: she is the one nearest the cursor, the rest are copies repeating her shots at {25%} damage.",
+      description: "Splits, *Immaterial*, into {5} on a circle ({5 m}) round a point within {9 m}, for {4 s}: she is nearest the cursor, the rest are copies repeating her shots at {25%} damage.",
       details: [
-        "The point is set at the press, her place by the cursor when the wind-up ends.",
+        "The point is set at the press, her place by the cursor when the wind-up ends. She is *Immaterial* for its last {0.2 s}.",
         "*Switch* is back in {1 s} while the circle stands and takes her to the copy nearest the cursor.",
         "Copies repeat *Quick Feather* and *Pincer*, not *Lure*. Any hit breaks a copy.",
         "A place inside a wall or an obstacle stays empty, so there are fewer copies.",

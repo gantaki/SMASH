@@ -131,7 +131,7 @@ function championNear(state: MatchState, x: number, z: number, reach: (u: Champi
   let bestD = Infinity;
   for (const u of champions(state)) {
     // (Not one in the air or in its immaterial frames: there is nobody there to sit on.)
-    if (!onField(u) || u.leap || isImmaterial(u)) continue;
+    if (!onField(u) || isImmaterial(u)) continue;
     const d = Math.hypot(u.x - x, u.z - z);
     if (d < reach(u) && d < bestD) {
       best = u;
@@ -195,7 +195,7 @@ export function updateSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cm
     if (c.travel > 0) return;
     const hx = host.x;
     const hz = host.z;
-    if (state.phase === "fight" && !host.leap && !isImmaterial(host)) {
+    if (state.phase === "fight" && !isImmaterial(host)) {
       applyOnHit(ctx, host, cmd.yank.onHit, c, hx - c.rollX, hz - c.rollZ, { directed: true, ability: kitAbility(owner, "companion")?.id });
       ctx.events.push({ t: "companionAttack", unit: c.id, target: host.id, heavy: true, x: hx, z: hz });
     }
@@ -285,7 +285,7 @@ function rush(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritComman
     let struck: Target | undefined;
     for (const t of hittables(ctx, c.team)) {
       const pos = targetPos(ctx, t);
-      if (t !== "orb" && (c.rolledOver.includes(t.id) || (t.kind === "champion" && !!t.leap))) continue;
+      if (t !== "orb" && c.rolledOver.includes(t.id)) continue;
       if (Math.hypot(pos.x - c.x, pos.z - c.z) >= a.radius + pos.radius) continue;
       struck = t;
       break;

@@ -112,13 +112,14 @@ export const hush: Champion = {
       kind: "blink",
       id: "hush.flit",
       sfx: { fire: "flit" },
-      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
-      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment, and for a
+      // moment more as she comes back: 0.25 s in all.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0, after: 0.1 },
       name: "Flit",
-      description: "After {0.2 s}, *Immaterial* as she fades out, blinks up to {7 m}. Dust at both ends applies [blind] for {2 s} within {2.5 m}, limiting sight to {4 m}.",
+      description: "After {0.2 s}, *Immaterial*, blinks up to {7 m}. Dust at both ends applies [blind] for {2 s} within {2.5 m}, limiting sight to {4 m}.",
       details: [
         "The dust is not a hit: it wakes nobody and does not give her away.",
-        "Past the first {0.05 s} of the wind-up nothing can hit or interrupt her.",
+        "Past the first {0.05 s} of the wind-up and for {0.1 s} after it nothing can hit or interrupt her.",
         "She blinks through walls.",
         "An enemy's R in the dust gets [blind] too.",
       ],

@@ -121,10 +121,8 @@ export const borza: Champion = {
       kind: "leap",
       id: "borza.bound",
       vfx: { code: "borza_bound" },
-      // Immaterial frames (ADR 0047): high in the air, out of reach but for the take-off and the landing.
-      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Bound",
-      description: "Leaps up to {8 m}, *Immaterial* midway. Where she takes off she leaves caltrops for {3 s}: enemies within {2.5 m} take {2 damage} and a {35%} [slow] every {0.5 s}.",
+      description: "Leaps up to {8 m}, *Airborne*. Where she takes off she leaves caltrops for {3 s}: enemies within {2.5 m} take {2 damage} and a {35%} [slow] every {0.5 s}.",
       details: [
         "The landing hurts nobody.",
         "Whoever stands there when she leaps is struck at once.",

@@ -307,7 +307,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
   unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, mote: "feet", description: "Ignores all control, knockback and pulls.", label: "steady", color: "#ff9457", rank: 3 },
   /** Takes no damage, no control and no debuffs. */
-  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, description: "Takes no damage, no control and no debuffs.", label: "immune", color: "#e6f0ff", rank: 3 },
+  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, description: "Hits land but do nothing: no damage, no control, no debuffs.", label: "immune", color: "#e6f0ff", rank: 3 },
   /**
    * Damage reduction: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from
    * (packages/sim/src/status.ts damageTaken). Control and forced movement are not damage: a shove still shoves.

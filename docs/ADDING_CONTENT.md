@@ -64,9 +64,12 @@ sooner, a second stage of a shot.
 
 ### New way out
 
-A leap, a blink, a dash that gets away ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames"):
+A leap, a blink, a dash that gets away ([`MECHANICS.md`](MECHANICS.md) "Out of reach"):
 
-1. Give it its immaterial frames (`immaterial: { phase, skipStart, skipEnd }`) and say `*Immaterial*` in its
+0. A jump needs no data: fly it as `u.leap` (or add it to `isJumping` in `packages/sim/src/state.ts`) and nothing reaches
+   it from the take-off to the landing. A new kind that jumps is a line of `flightTime` in content, and its description
+   says `*Airborne*`. The rest is for a teleport or a dash.
+1. Give it its immaterial frames (a teleport: 0.2 to 0.3 s) (`immaterial: { phase, skipStart, skipEnd }`) and say `*Immaterial*` in its
    description, or leave both out and say why in a comment.
 2. A new kind that moves a champion and can have them gets its phase in `IMMATERIAL_PHASES`
    (`packages/content/src/immaterial.ts`) and its reading in `immaterialPhase` (`packages/sim/src/immaterial.ts`).

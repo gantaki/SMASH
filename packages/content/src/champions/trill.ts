@@ -99,10 +99,8 @@ export const trill: Champion = {
         kind: "leap",
         id: "trill.flutter",
         sfx: { fire: "flutter" },
-        // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
-        immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Flutter",
-        description: "Leaps up to {7 m}, *Immaterial* midway. Landing, he and allies within {3 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
+        description: "Leaps up to {7 m}, *Airborne*. Landing, he and allies within {3 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
         details: [
           "The landing itself hurts nobody. The *Fork* it rings does: {8 damage} and *Knockback* {3 m}.",
           "The *Fork* thrown just before the leap, to the same point, is down before him and rings.",

@@ -42,8 +42,10 @@ export function mechanicTerm(text: string) {
       return { color: "#ffbf69", description: t("Pushes the target away. Strong pushes interrupt casts and can cause a wall slam.") };
     case "Wall slam":
       return { color: "#ff807b", description: t("A strong push into a hard wall briefly stuns the target. Wood gives way instead.") };
+    case "Airborne":
+      return { color: "#8fd3ff", description: t("In a jump, from the take-off to the landing: hits, damage and control miss you. Shots fly past.") };
     case "Immaterial":
-      return { color: "#c7abff", description: t("Hits, damage and control miss you. Shots pass through you.") };
+      return { color: "#c7abff", description: t("Gone for a moment: hits, damage and control miss you. Shots pass through you.") };
     case "Unstoppable":
       return { color: STATUSES.unstoppable.color, status: "unstoppable" as const };
   }
