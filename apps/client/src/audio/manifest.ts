@@ -84,7 +84,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   mask_foe: s("mask_foe", 0.51, 0, 80),
   mask_pull: s("mask_pull", 0.47, 0.03, 80),
   // Menu confirmations, pickup types and The Press's moving walls.
-  ui_select: s("ui_select", 0.32, 0.025, 65),
+  ui_select: s("ui_select", 0.28, 0, 65),
   ui_start: s("ui_start", 0.4, 0, 120),
   energy_short: s("energy_short", 0.37, 0, 160),
   blocked: s("blocked", 0.36, 0, 160),
@@ -419,7 +419,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   energy_full: s("energy_full", 0.6),
   /** Energy shard. Health and dropped essence have their own cues. */
   shard_take: s("shard_take", 0.46, 0, 45, 3),
-  ui_click: s("ui_click", 0.31, 0.03, 30, 5),
+  ui_click: s("ui_click", 0.245, 0.008, 30, 5),
   /** A button on cooldown. Throttled so repeated presses do not stack. */
   denied: s("denied", 0.34, 0, 145),
 };
@@ -457,7 +457,7 @@ export const MUSIC_IDS: readonly string[] = Object.keys(MUSIC).filter((id) => id
 /** Music bus levels (0..1 of the track volume) and fade times, seconds. */
 export const MUSIC_MIX = {
   /** While a round cue rings. */
-  cueDuck: 0.45,
+  cueDuck: 0.68,
   /** While the game is paused. */
   paused: 0.3,
   fadeIn: 1.5,

@@ -108,13 +108,16 @@ describe("VoiceDirector", () => {
     expect(played[1]!.opts.pan).toBeUndefined();
   });
 
-  it("an ultimate's cry is heard by the whole arena as loud as the player's own line, from its side", () => {
+  it("an ultimate's cry keeps its distance and side, without the other-speaker trim", () => {
     expect(VOICE_RULES.ultimate.arena).toBe(true);
     const { director, played } = setup();
     // An enemy at the far end of the arena, off to the left.
     director.say(2, "pyra", "ultimate", { own: false, place: () => ({ volume: 0.35, pan: -0.8 }) });
-    expect(played[0]!.opts.volume).toBe(1);
+    expect(played[0]!.opts.volume).toBe(0.35);
     expect(played[0]!.opts.pan).toBe(-0.8);
+    director.say(3, "pyra", "ultimate", { own: false, place: () => ({ volume: 0 }) });
+    director.say(4, "pyra", "death", { own: false, place: () => ({ volume: 0 }) });
+    expect(played).toHaveLength(1);
   });
 
   it("hush silences one speaker: the line being said and the ones waiting", () => {

@@ -35,10 +35,7 @@ export interface VoiceRule {
    * moment still is. The generator takes it again until it fits; voice.test.ts holds the recordings to it.
    */
   maxSeconds?: number;
-  /**
-   * Heard by everyone on the arena as loud as the player's own lines, wherever the speaker stands and the camera
-   * looks (only the side it comes from is kept): a warning every player must hear, not a remark from across the arena.
-   */
+  /** A warning at the player's own level, subject to the same distance fade as other positional sounds. */
   arena?: boolean;
   /**
    * A sound, not words (a grunt, a gasp): the generator does not hold the take to the line's letters, which only tell

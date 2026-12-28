@@ -43,7 +43,7 @@ interface Request {
   opts: SayOptions;
   /** The announcer's: it does not wait for the floor, it holds it. */
   floor: boolean;
-  /** At full volume wherever the speaker stands (`VoiceRule.arena`). */
+  /** Uses the local voice level before distance attenuation (`VoiceRule.arena`). */
   arena: boolean;
 }
 
@@ -199,8 +199,9 @@ export class VoiceDirector {
     if (current && r.priority <= current.priority) return;
     if (r.opts.still && !r.opts.still()) return;
     const place = r.opts.place?.() ?? {};
-    // A line for the whole arena (an ultimate's cry) keeps only its side: as loud as the player's own.
-    const volume = r.arena ? 1 : (place.volume ?? 1) * (r.opts.own === false ? VOICE_MIX.others : 1);
+    // Ultimate calls bypass the other-speaker trim, but still follow their source in the arena.
+    const volume = (place.volume ?? 1) * (!r.arena && r.opts.own === false ? VOICE_MIX.others : 1);
+    if (volume <= 0) return;
     const spoken: Spoken = { priority: r.priority, stop: () => undefined, floor: r.floor };
     const stop = this.audio.play(r.id, {
       volume,
