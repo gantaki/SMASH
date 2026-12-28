@@ -83,6 +83,7 @@ describe("combat sound allocation", () => {
     const audio = new AudioEngine(new SettingsStore(null));
     const sources: { stop: ReturnType<typeof vi.fn>; onended?: () => void }[] = [];
     const pans: { value: number }[] = [];
+    const gains: { value: number }[] = [];
     const ctx = {
       currentTime: 1, state: "running",
       createBufferSource() {
@@ -90,7 +91,11 @@ describe("combat sound allocation", () => {
         sources.push(source);
         return source;
       },
-      createGain: () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} }),
+      createGain() {
+        const gain = { value: 1, setTargetAtTime() {} };
+        gains.push(gain);
+        return { gain, connect() {}, disconnect() {} };
+      },
       createStereoPanner() {
         const pan = { value: 0 };
         pans.push(pan);
@@ -100,8 +105,29 @@ describe("combat sound allocation", () => {
     const buffers = new Map(["wisp_shot", "counter_stance", "ult_cast", "wood_hit", "slam", "ferro_lock", "hex_warn", "hunt_mark", "web_land", "gulp_chomp",
       "energy_short", "press_warn", "rift_warn", "mask_resonate", "blocked"].map(id => [id, [{}]]));
     Object.assign(audio, { ctx, buses: {}, buffers });
-    return { audio, sources, pans, ctx };
+    return { audio, sources, pans, gains, ctx };
   }
+
+  it("keeps the same sample forward for the player and either ultimate, even with a distance gain", () => {
+    const { audio, gains } = mixer();
+    for (const focus of ["local", "ally", "enemy", "ultimate"] as const) {
+      expect(audio.play("counter_stance", { focus, volume: 0.5 })).toBeTruthy();
+    }
+    const db = gains.map(g => 20 * Math.log10(g.value / gains[0]!.value));
+    expect(db[1]).toBeCloseTo(-2.5);
+    expect(db[2]).toBeCloseTo(-5);
+    expect(db[3]).toBeCloseTo(0);
+  });
+
+  it("a silent event neither reserves a voice nor throttles the same source coming into range", () => {
+    const { audio, sources } = mixer();
+    expect(audio.play("wisp_shot", { volume: 0, emitter: 3 })).toBeNull();
+    expect(audio.play("wisp_shot", { volume: 1, emitter: 3 })).toBeTruthy();
+    for (let i = 0; i < 23; i++) expect(audio.play("counter_stance")).toBeTruthy();
+    expect(audio.play("ult_cast", { volume: 0 })).toBeNull();
+    expect(sources).toHaveLength(24);
+    expect(sources[0]!.stop).not.toHaveBeenCalled();
+  });
 
   it("groups a fan while keeping simultaneous shooters separate in stereo", () => {
     const { audio, pans, ctx } = mixer();
@@ -166,7 +192,8 @@ describe("The arena's reverb", () => {
     });
     const power = (c: number, from: number, to: number) => made[c]!.slice(from * rate, to * rate).reduce((sum, v) => sum + v * v, 0);
     expect(power(0, 0, 0.017)).toBe(0);
-    expect(power(0, 0.02, 0.2)).toBeGreaterThan(20 * power(0, 0.8, 0.98));
+    expect(made[0]!.length).toBeLessThan(rate * 0.4);
+    expect(power(0, 0.02, 0.12)).toBeGreaterThan(20 * power(0, 0.22, 0.32));
     expect(made[0]).not.toEqual(made[1]);
   });
 });

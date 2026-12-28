@@ -5,12 +5,14 @@ Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance
 
 ## Current recordings
 
-The arena mix uses 440 edited one-shots. Original OpenAI Sound takes of impacts, weapons, air, fire, water, glass, mechanisms, creatures and crowds were cut by hand and layered offline. The edits use variable-speed playback, material-specific EQ, transient alignment, short reflections and peak control. The masters are mono 44.1 kHz PCM. The game ships only the MP3s (libmp3lame, VBR quality 2). No audio from a reference game is included.
+The arena mix uses 440 edited one-shots. Original OpenAI Sound takes of impacts, weapons, air, fire, water, glass, mechanisms, creatures and crowds were cut by hand and layered offline. Edits include variable-speed playback, transient alignment, EQ and peak control. The dry mixes omit the old convolution and diffuse tails. The five button variations and the hero selection use soft filtered textures and a short electronic blip without the mechanical or bass layers. The masters are mono 44.1 kHz PCM. The game ships only the MP3s (libmp3lame, VBR quality 2). No audio from a reference game is included.
 
 - A swing, projectile and contact have separate envelopes. Short wood knocks and bright stone debris leave the low end for confirmed damage. A dash has an air tail. Do not lengthen a cancellable wind-up to match it.
 - Efua has dedicated mask sounds for her basic abilities, the EX fear, the spirit and its responses. Her ultimate still uses `masquerade`. The nine signature ultimates, low blow layer, heartbeat and killing blow retain their own recordings from `signature.py`. The wall contact, wall stun and knockout slam are also unchanged.
 - The four refusal reasons are mapped in `game/render/denial.ts`. Health, energy and dropped essence have separate cues. The Press has a ratcheting warning and a heavy moving wall, distinct from a rift. Menu navigation, a champion pick and starting a match also sound different.
-- An action in local focus gets a small lift. Debris is quieter. In a saturated mix the priority rules in `AudioEngine.ts` protect the denial and hazard warnings. This does not change the simulation.
+- A preserves the natural decay of large spells and the timing of sustained gestures. B brings the weight of normal attacks closer to the transient. C shortens rapid bursts such as Tally's revolver, Lune's shards and Quill's fan. Repeated accents keep their timing. The sixth shot retains the latch.
+- The effects bus runs 3 dB down with a −3.5 dB high shelf at 3.4 kHz. The short room send is 14 dB lower. Within 12 m a local action and either team's ultimate use the full event level, allies use −2.5 dB and enemies −5 dB. A smooth amplitude fade measured from the viewer's hero reaches silence at 30 m. It also applies to positional voice calls. UI and announcer events have no world position.
+- In a saturated mix the priority rules in `AudioEngine.ts` protect the denial and hazard warnings. This does not change the simulation.
 
 The MP3s in this directory are the production assets. The older generators below document the previous recordings. They do not reproduce the edited mix and running them in place can overwrite it.
 

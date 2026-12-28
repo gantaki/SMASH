@@ -1,6 +1,6 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
 // Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → level gain
-// (a sound with `room` is also sent, by that share, to one reverb shared by all, back into its bus's level)
+// (the shared room return joins the effects level and its high shelf, before the master)
 // ("sfx" and "cue" the "Effects volume", "voice" the "Voice volume") → master gain (the "Master volume", and silent
 // while the "Sound" setting is off) → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
 // The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
@@ -11,13 +11,14 @@
 // key (the music's volume to nothing and back), the speaker buttons and the settings panel all set it.
 
 import { DEFAULT_SETTINGS, settings as globalSettings, type Settings, type SettingsStore } from "../settings/settings.ts";
+import { EFFECTS_MIX, sourceGain, type SoundFocus } from "./mix.ts";
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
   /** Stable unit id. A fan shares a throttle, two champions do not. */
   emitter?: number;
   /** A local action or an ultimate may displace a quieter world sound. */
-  focus?: "local" | "ultimate";
+  focus?: SoundFocus;
   /** Multiplies the manifest volume. */
   volume?: number;
   /** Playback rate multiplier (before the manifest's random variance). */
@@ -52,7 +53,7 @@ function voiceRank(id: string, def: SoundDef, opts: PlayOptions): number {
 }
 
 /** The arena's reverb: an open stone court, short and dark, so that it gives size without washing over the next blow. */
-const ROOM = { seconds: 1.1, decay: 0.26, predelay: 0.018, dark: 0.32 } as const;
+const ROOM = { seconds: 0.38, decay: 0.078, predelay: 0.018, dark: 0.24 } as const;
 
 /** The reverb's impulse: noise that dies away and loses its highs on the way, another in each ear. */
 export function roomImpulse(ctx: Pick<BaseAudioContext, "createBuffer" | "sampleRate">): AudioBuffer {
@@ -231,7 +232,13 @@ export class AudioEngine {
     const effects = ctx.createGain();
     const voiceLevel = ctx.createGain();
     const musicLevel = ctx.createGain();
-    effects.connect(master);
+    // Soften the upper edge of all one-shots, including the return. Music and dialogue stay uncoloured.
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = "highshelf";
+    shelf.frequency.value = EFFECTS_MIX.shelfHz;
+    shelf.gain.value = EFFECTS_MIX.shelfDb;
+    effects.connect(shelf);
+    shelf.connect(master);
     voiceLevel.connect(master);
     musicLevel.connect(master);
     const sfx = ctx.createGain();
@@ -291,6 +298,8 @@ export class AudioEngine {
     const ctx = this.ctx;
     const buses = this.buses;
     if (!ctx || !buses || !this.soundOn || this.disposed || ctx.state !== "running") return null;
+    // Inaudible events must not steal a voice, spend a throttle or duck the music.
+    if ((opts.volume ?? 1) <= 0) return null;
     const def = this.defs.get(id);
     if (!def || !this.buffers.has(id)) return null;
     const now = ctx.currentTime * 1000;
@@ -316,8 +325,7 @@ export class AudioEngine {
       // Presentation-only randomness; the simulation never sees it.
       source.playbackRate.value = clamp((opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * spread), 0.25, 4);
       const gain = ctx.createGain();
-      // Keep local actions clear of scenery without turning down enemy telegraphs, cues or voices.
-      const trim = def.bus !== "sfx" ? 1 : opts.focus === "local" ? 1.08 : AMBIENT.has(id) ? 0.86 : 1;
+      const trim = def.bus === "voice" ? 1 : EFFECTS_MIX.gain * sourceGain(opts.focus) * (AMBIENT.has(id) ? EFFECTS_MIX.debris : 1);
       gain.gain.value = clamp(def.volume * (opts.volume ?? 1) * trim, 0, 2);
       source.connect(gain);
       let tail: AudioNode = gain;
@@ -331,14 +339,16 @@ export class AudioEngine {
       let send: GainNode | null = null;
       if (def.room && this.room) {
         send = ctx.createGain();
-        send.gain.value = def.room;
+        send.gain.value = def.room * EFFECTS_MIX.room;
         tail.connect(send);
         send.connect(this.room);
       }
       if (def.duck !== undefined) {
         const seconds = buffer.duration / source.playbackRate.value;
-        this.duck(ctx, buses.sfx, def.duck, seconds);
-        if (this.music) this.duckMusic(ctx, this.music.duck, seconds);
+        // A knockout almost out of earshot should barely move the rest of the mix.
+        const depth = Math.min(1, opts.volume ?? 1);
+        this.duck(ctx, buses.sfx, 1 - depth * (1 - def.duck), seconds);
+        if (this.music) this.duckMusic(ctx, this.music.duck, seconds, depth);
       }
       // Free the slot immediately, including on a manual cancel. The short release tail
       // still owns its nodes until onended. It must never free a replacement's slot.
@@ -513,12 +523,12 @@ export class AudioEngine {
   }
 
   /** Music under a cue: drops to the mix's cue level, comes back over the cue's tail. */
-  private duckMusic(ctx: AudioContext, duck: GainNode, seconds: number): void {
+  private duckMusic(ctx: AudioContext, duck: GainNode, seconds: number, depth: number): void {
     const now = ctx.currentTime;
     const g = duck.gain;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
-    g.setTargetAtTime(MUSIC_MIX.cueDuck, now, DUCK_ATTACK * 2);
+    g.setTargetAtTime(1 - depth * (1 - MUSIC_MIX.cueDuck), now, DUCK_ATTACK * 2);
     g.setTargetAtTime(1, Math.max(now + DUCK_ATTACK * 6, now + seconds - DUCK_RELEASE), DUCK_RELEASE * 2);
   }
 
