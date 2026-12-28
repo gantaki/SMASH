@@ -16,6 +16,9 @@ the stripped Tripo exports (`characters/<id>/tripo/*_tripo.glb`, `props/<id>/tri
   maps the build never reads, `docs/MODELS.md` §2). Its rig,
   carried-over clips and hand-keyed clips are built by `tripo_rig.py`, `retarget_clips.py` and `key_clips.py`: the steps
   and commands are in `docs/MODELS.md`.
+- `props/solara_hammer/`: Solara's hammer: the drawing (`concept.png`), the front and side sheet it is built and painted
+  from (`sheet.png`), their prompts. `tools/blender/sun_hammer.py -- <sheet.png> assets/characters/solara_hammer.glb`, then
+  `pnpm models:pack solara_hammer`.
 - `props/<id>/reference_*.png`: references for a prop made in Tripo (image to model), with the `prompt.txt` they were
   drawn from (`/v1/images/edits`, Trill's `views/fork/front.png` as the style guide). `props/powder_barrel/`: the
   powder barrel, two marks to choose from (a flame, a burst), and the flame redrawn with its form and occlusion painted

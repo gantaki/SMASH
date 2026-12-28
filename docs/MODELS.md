@@ -108,6 +108,11 @@ grey-blue `#CDD0D8`, 1024×1536 each:
    are often handed over in a cloud session, which has nowhere else to back them up, and rigged and keyed in another.
    A prop made on its own (Trill's Fork, unrigged) is saved beside it as `<prop>_tripo.glb`.
 
+   **A prop with flat, measured shapes needs no generator** (Solara's hammer): have a front and a side view drawn on one
+   sheet at one scale, strictly orthographic, and build the mesh in a script from the sheet's own pixels, each face
+   painted by the view it looks at (`tools/blender/sun_hammer.py`). A thousand clean triangles, the ink where it was
+   drawn, and nothing to decimate.
+
 **From a cloud session, without Tripo Studio.** The cloud environment holds two keys, injected by its proxy (no
 environment variable holds either; a script that wants one gets a placeholder):
 

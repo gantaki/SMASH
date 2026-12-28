@@ -42,7 +42,7 @@ export const solara: Champion = {
       name: "Sun Sweep",
       icon: "solarSpark",
       description:
-        "Swings a hammer of light over a {100°} arc ({2.8 m}): {12 damage}. [empowered] after *Sunrise* passes through anyone: after {0.5 s}, {22 damage} and [stun] for {0.5 s}.",
+        "Swings a sun hammer over a {100°} arc ({2.8 m}): {12 damage}. [empowered] after *Sunrise* passes through anyone: after {0.5 s}, {22 damage} and [stun] for {0.5 s}.",
       details: [
         "Hits everyone in the arc, the orb and an enemy's R too.",
         "[empowered] waits for the next swing with no time limit, and a miss spends it. It does not add up.",

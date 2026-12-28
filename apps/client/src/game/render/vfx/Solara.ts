@@ -1,4 +1,4 @@
-// Solara's sunlight. She swings a hammer of light (solara/hammer.ts); the arc it struck is
+// Solara's sunlight. She swings a hammer that forms out of light (solara/hammer.ts); the arc it struck is
 // lit from the side it came from. Blue glass marks protection and healing,
 // gold marks damage or a cost. The disc pays at its own position.
 import { solara } from "@smash/content";
@@ -93,7 +93,9 @@ export const solaraFx: ChampionFxFactory = (kit) => {
     });
   }
   const hammers = new Map<number, Hammer>();
-  /** Seconds the hammer is still in her hand after a swing or a dash. */
+  /** Seconds the hammer stays in her hand after a swing or a dash: through a run of swings it does not go. */
+  const HELD = 1;
+  /** What is left of it, by unit. */
   const lingers = new Map<number, number>();
   return {
     warm() {
@@ -137,7 +139,7 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           if (c.hidden.has(e.unit)) break;
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           if (e.abilityId === primary.id) {
-            lingers.set(e.unit, e.empowered ? 0.4 : 0.26);
+            lingers.set(e.unit, HELD);
             if (e.empowered) smite(e.x, e.z, face);
             else {
               const way = hammers.get(e.unit)?.way ?? 1;
@@ -147,7 +149,7 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           if (e.abilityId === gift.id) impact(e.x + 0.8 * Math.sin(face), e.z + 0.8 * Math.cos(face), 0.72, 1);
           if (e.slot === "mobility") {
             const ex = e.abilityId.endsWith(".ex");
-            lingers.set(e.unit, 0.5);
+            lingers.set(e.unit, HELD);
             ring(e.x, e.z, ex ? 1.9 : 1.4, 0, 0.33);
             if (ex) ring(e.x, e.z, 2.5, 1, 0.45);
             play(0.4, (k) => shaft(e.x, e.z, 3 * (1 - k), 0.9, 0, 0.8 * (1 - k)));
@@ -298,7 +300,9 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         if (!hammer) hammers.set(u.id, (hammer = new Hammer(kit)));
         const linger = Math.max(0, (lingers.get(u.id) ?? 0) - dt);
         lingers.set(u.id, linger);
-        hammer.update(charged || u.cast?.slot === "primary" || linger > 0, charged, { x, z }, (at, up, out) => c.fist(u.id, at, up, out), dt);
+        // (Her other buttons are done with open hands.)
+        const busy = !!u.cast && u.cast.slot !== "primary" && u.cast.slot !== "mobility";
+        hammer.update(!busy && !u.dead && (charged || u.cast?.slot === "primary" || linger > 0), charged, isImmaterial(u), { x, z }, (at, up, out) => c.fist(u.id, at, up, out), dt);
         held.add(u.id);
         if (u.scurry) {
           // The wings of the dash, laid back along the way she goes; full while she cannot be touched.
