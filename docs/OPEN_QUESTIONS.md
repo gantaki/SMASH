@@ -118,6 +118,12 @@ Everyone against everyone on that version, the same way (190 pairings, 3,800 mat
 - **Nobody stands alone at the top now**: five ranged kits within ten points of each other. The floor is what it was: Solara wins no
   pairing, Krom hardly any, Gochu and Atrax beat only the bottom of the table and one or two more.
 
+**29 December: Solara's dash and hammer.** Against everyone, 20 and 10 matches a pairing as above: 4% → 22% on normal, 6% →
+19% on hard. She beats Hystrix, Atrax, Gochu and Krom now and still takes nothing off most ranged kits, which a support
+alone need not. With a friend (Grakk, Pyra, Borza or Hystrix) against Phalena, Trill or Chanchu with the same friend, 240
+normal matches: 42% → 52%. Beside a ranged friend she still loses nearly all of them: the bot goes in alone, and does
+not dash through its friend on purpose, only through the disc.
+
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 ## Open questions
