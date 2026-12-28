@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, champions, companionOf, createMatch, emptyInput, step, statusOf, type SimEvent } from "./index.ts";
+import { rules, solara, type Ability, type AbilitySlot } from "@smash/content";
+import { TICK_DT, champions, companionOf, createMatch, emptyInput, isImmaterial, isReady, powerReady, step, statusOf, type SimEvent } from "./index.ts";
 import { hurt } from "./combat.ts";
 import { createRng } from "./rng.ts";
 
@@ -183,17 +183,119 @@ describe("Solara", () => {
     expect(statusOf(foe, "blind")?.amount).toBe(2.5);
     expect(foe.hp).toBe(foe.maxHp - 10);
   });
-  it.each([false, true])("heals on landing and adds protection only on EX (%s)", (ex) => {
-    const { a, foe, ally, cast } = scene();
-    a.hp -= 20;
-    ally.x = 2;
-    ally.z = 1;
-    cast("mobility", { x: 0, z: 2 }, 0.8, ex);
-    expect(foe.hp).toBe(foe.maxHp - 8);
-    expect(a.hp).toBe(175);
-    expect(statusOf(ally, "shield")?.amount).toBe(ex ? 14 : undefined);
-    expect(a.cooldowns.mobility).toBeGreaterThan(6);
-    if (ex) expect(foe.z).toBeLessThan(0);
+  describe("Sunrise: a dash through bodies", () => {
+    const rise = solara.abilities.mobility as Extract<Ability, { kind: "scurry" }>;
+    const through = rise.through!;
+
+    it("strikes an enemy it goes through once, arms the hammer, and does not come back", () => {
+      const { a, foe, ally, cast } = scene();
+      ally.x = 10;
+      const ev = cast("mobility", { x: 0, z: -1 }, 0.5);
+      expect(foe.hp).toBe(foe.maxHp - through.onHit.damage);
+      expect(a.z).toBeLessThan(foe.z);
+      expect(powerReady(a)).toBe(true);
+      expect(a.cooldowns.mobility).toBeGreaterThan(rise.cooldown - 0.6);
+      expect(ev.filter((e) => e.t === "passThrough")).toMatchObject([{ target: foe.id, who: "foe", again: false }]);
+    });
+
+    it("through an ally heals both, comes back at once, and again off the same ally only after a while", () => {
+      const { a, foe, ally, cast, run } = scene();
+      foe.x = 10;
+      Object.assign(ally, { x: 0, z: 2 });
+      a.hp -= 30;
+      ally.hp -= 30;
+      cast("mobility", { x: 0, z: -1 }, 0.5);
+      expect([a.hp, ally.hp]).toEqual([a.maxHp - 22, ally.maxHp - 22]);
+      expect(a.cooldowns.mobility).toBe(0);
+      expect(powerReady(a)).toBe(true);
+      cast("mobility", { x: 0, z: 5 }, 0.5);
+      expect([a.hp, ally.hp]).toEqual([a.maxHp - 14, ally.maxHp - 14]);
+      expect(a.cooldowns.mobility).toBeGreaterThan(rise.cooldown - 0.6);
+      run(rise.cooldown);
+      ally.hp = ally.maxHp;
+      cast("mobility", { x: 0, z: -1 }, 0.5);
+      expect(a.cooldowns.mobility).toBe(0);
+    });
+
+    it("her disc standing on the way is an ally to it: in a duel it heals her and gives the dash back; the disc is not touched", () => {
+      const { a, foe, ally, pet, cast } = scene();
+      foe.x = 10;
+      ally.x = -10;
+      cast("companion", { x: 0, z: 2 }, 0.5);
+      expect(pet.mode).toBe("stand");
+      a.hp -= 30;
+      const ev = cast("mobility", { x: 0, z: -1 }, 0.5);
+      expect(a.hp).toBe(a.maxHp - 22);
+      expect(pet.hp).toBe(pet.maxHp);
+      expect(a.cooldowns.mobility).toBe(0);
+      expect(ev.filter((e) => e.t === "passThrough")).toMatchObject([{ target: pet.id, who: "companion", again: true }]);
+    });
+
+    it("heals her once however many friends it goes through, and the orb arms the hammer as an enemy does", () => {
+      const { a, foe, ally, pet, ctx, cast } = scene();
+      foe.x = 10;
+      cast("companion", { x: 0, z: 2.5 }, 0.5);
+      Object.assign(ally, { x: 0, z: 0.8 });
+      a.hp -= 30;
+      cast("mobility", { x: 0, z: -2 }, 0.5);
+      expect(a.hp).toBe(a.maxHp - 22);
+      expect(a.gaveBack?.map((g) => g.id).sort()).toEqual([ally.id, pet.id].sort());
+      a.weapon.power = null;
+      Object.assign(a, { x: 0, z: 5 });
+      Object.assign(ctx.state.orb, { alive: true, hp: 100, maxHp: 100, x: 0, z: 2.5 });
+      Object.assign(ally, { x: 10, z: -4 });
+      cast("mobility", { x: 0, z: 0 }, 0.5);
+      expect(ctx.state.orb.hp).toBe(90);
+      expect(powerReady(a)).toBe(true);
+    });
+
+    it("is out of reach between its ends", () => {
+      const { a, foe, ctx, cast, run } = scene();
+      foe.x = 10;
+      cast("mobility", { x: 0, z: -2 }, 0.1);
+      expect(isImmaterial(a)).toBe(true);
+      hurt(ctx, a, 40, foe);
+      expect(a.hp).toBe(a.maxHp);
+      run(0.4);
+      expect(isImmaterial(a)).toBe(false);
+    });
+
+    it("EX: further, slows whom it goes through, shields her and the friend on the way", () => {
+      const { a, foe, ally, cast } = scene();
+      Object.assign(ally, { x: 0, z: 3 });
+      cast("mobility", { x: 0, z: -6 }, 0.7, true);
+      expect(a.z).toBeCloseTo(-5, 0);
+      expect(statusOf(foe, "slow")).toBeDefined();
+      expect(statusOf(a, "shield")?.amount).toBe(14);
+      expect(statusOf(ally, "shield")?.amount).toBe(14);
+      expect(a.energy).toBeLessThan(100);
+    });
+
+    it("the armed hammer winds up longer, hits harder and stuns, once", () => {
+      const { a, foe, cast, run } = scene();
+      a.weapon.power = "mobility";
+      foe.z = 2.8;
+      cast("primary", foe, 0.45);
+      expect(foe.hp).toBe(foe.maxHp);
+      run(0.1);
+      expect(foe.hp).toBe(foe.maxHp - 22);
+      expect(statusOf(foe, "stun")).toBeDefined();
+      expect(powerReady(a)).toBe(false);
+      run(1);
+      cast("primary", foe, 0.4);
+      expect(foe.hp).toBe(foe.maxHp - 34);
+    });
+  });
+
+  it("holds two Blooms, one coming back at a time", () => {
+    const { a, cast, run } = scene();
+    cast("secondary", a, 0.8);
+    expect(isReady(a, "secondary")).toBe(true);
+    cast("secondary", a, 0.8);
+    expect(isReady(a, "secondary")).toBe(false);
+    run(5);
+    expect(isReady(a, "secondary")).toBe(true);
+    expect(a.spent.secondary).toBe(1);
   });
   it("expands from the release point, healing each ally once and never refunding the caster", () => {
     const { a, foe, ally, ctx, cast, run } = scene();

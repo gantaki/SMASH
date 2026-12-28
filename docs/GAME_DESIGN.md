@@ -527,7 +527,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
-| Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 14 shield for nearby allies and herself |
+| Solara | Shift + Space | **Solar Wind** | The dash through bodies up to 10 m: a slow for the enemies on the way, 14 shield for the allies and herself |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
@@ -764,7 +764,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | instantly takes Senba to the far gate and holds both gates open for 5 s |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
-| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
+| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m; a dash through it heals her and gives the dash back |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
@@ -789,9 +789,10 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 
 | Form | Out of reach | Now | Cooldown |
 |---|---|---|---|
-| **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Sunrise, Kickback | 6–8 s |
+| **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Kickback | 6–8 s |
 | **A teleport** (*Immaterial*) | 0.2–0.3 s round the move, never its first moment (it can be interrupted there) | Blink, Flit, Slip Stitch, Shroud, Disassemble, Switch. Slip (0.6 s) and Moonbeam (0.7 s) are the owner's exceptions | 6.5–8.5 s |
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
+| **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
 | **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
 

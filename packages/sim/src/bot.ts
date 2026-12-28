@@ -41,6 +41,12 @@ import { champions, companionOf, lanternCharges, doublesOf, emptyInput, isDouble
 const EDGE_MARGIN = 3.5;
 /** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
 const PRESS_MARGIN = 0.8;
+/** A dash through bodies ends this far past the enemy (meters). */
+const PASS_BEYOND = 1.4;
+/** Its own disc is on the way to the enemy when it lies this much toward them (a cosine). */
+const PASS_AHEAD = 0.6;
+/** A disc that is dashed through is set this far ahead of the bot, toward the enemy (meters). */
+const SUN_AHEAD = 2.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -607,7 +613,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
     // the enemy; thrown to an ally or the Fork past it, it is still thrown.
     if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
     // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
-    if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
+    if (a.kind === "scurry") return (!!a.shoves || !!a.through) && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
     // A companion sent rolling with a blow (Rosmar's anchor) strikes whom it meets on its line from where it lies.
     if (a.kind === "companionCommand") {
       const def = getChampion(b.champion).companion;
@@ -1590,7 +1596,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
-      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x, z: b.z });
+      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
       // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
       if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
@@ -2157,6 +2163,28 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "scurry": {
         if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
+        // One that goes through bodies: past the enemy, for the blow and the strike it arms; first through its own disc
+        // standing on the way, which gives it back.
+        if (a.through) {
+          const end = Math.min(a.maxRange, d + PASS_BEYOND);
+          const pet = a.through.companion ? companionOf(state, b) : undefined;
+          const fresh = !!pet && onField(pet) && pet.mode === "stand" && !b.gaveBack?.some((g) => g.id === pet.id);
+          const petAt = fresh ? Math.hypot(pet.x - b.x, pet.z - b.z) : 0;
+          const viaPet = fresh && petAt > 0.5 && petAt < a.maxRange - 1 && ((pet.x - b.x) * nx + (pet.z - b.z) * nz) / petAt > PASS_AHEAD;
+          const meets = d > 1.6 && d < a.maxRange - 0.5;
+          // Its longer EX, at an enemy the plain dash would not reach.
+          const long = exOf(slot);
+          if (!powerReady(b) && !meets && long?.kind === "scurry" && d < long.maxRange - 0.5 && d > a.maxRange - 0.5 && rng.next() < dt * 1.5 * dive * D.rate) {
+            return press(slot, { x: b.x + nx * (d + PASS_BEYOND), z: b.z + nz * (d + PASS_BEYOND) }, true);
+          }
+          if (powerReady(b) || (!meets && !viaPet)) break;
+          if (rng.next() < dt * (viaPet ? 5 : 2.5) * Math.max(dive, viaPet ? 1 : 0) * D.rate) {
+            const k = viaPet && !meets ? Math.min(a.maxRange, petAt + 1.2) / petAt : 0;
+            const onto = jump(slot, k ? { x: b.x + (pet!.x - b.x) * k, z: b.z + (pet!.z - b.z) * k } : { x: b.x + nx * end, z: b.z + nz * end });
+            if (onto) return onto;
+          }
+          break;
+        }
         if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * dive * D.rate) {
           const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;

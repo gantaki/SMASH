@@ -35,14 +35,14 @@
 |---|---|
 | Стойка, шаг, бег | idle, walk, run |
 | Шаг и бег назад | walkBack, runBack |
-| Взмах | spark |
+| Удары молотом: справа, обратно слева, заряженный сверху | swingR, swingL, smite |
+| Рывок | surge |
 | Зарядка и выпуск исцеления | gather, gift |
-| Прыжок и усиленный прыжок | rise, wind |
 | Защита союзника, вспышка, бросок диска | cover, flare, disc |
 | Второй рассвет | sunburst |
 | Получение урона | hit |
 
-Анимации сделаны на месте при 24 кадрах в секунду. Траекторию прыжка и перемещение по арене задаёт игра. В GLB и Blender движение плаща запечено на пяти цепочках Cape0_0…Cape4_3. В SMASH модуль CapeMotion добавляет инерцию при изменениях скорости и направления. У ткани нет коллизий с телом и окружением.
+Анимации сделаны на месте при 24 кадрах в секунду. Перемещение по арене задаёт игра. В GLB и Blender движение плаща запечено на пяти цепочках Cape0_0…Cape4_3. В SMASH модуль CapeMotion добавляет инерцию при изменениях скорости и направления. У ткани нет коллизий с телом и окружением.
 
 ### Шейдинг
 
@@ -59,12 +59,19 @@ blender -b -t 4 --python-exit-code 1 -P tools/blender/tripo_rig.py -- solara "$P
 blender -b -t 4 --python-exit-code 1 -P tools/blender/paint_shade.py -- solara "$PWD/solara-rig.glb" "$PWD/solara-shaded.glb"
 blender -b -t 4 --python-exit-code 1 -P tools/blender/solara_motion.py -- "$PWD/solara-shaded.glb"
 blender -b -t 4 --python-exit-code 1 -P tools/blender/solara_check.py -- art-source/characters/solara/build/solara.glb
+python3.11 tools/blender/key_clips.py -- solara "$PWD/art-source/characters/solara/build/solara.glb" "$PWD/solara-keyed.glb"
+mv solara-keyed.glb art-source/characters/solara/build/solara.glb
 cp art-source/characters/solara/build/solara.glb assets/characters/solara.glb
 node tools/characters/pack.ts solara
 ```
+
+Удары и рывок заданы вручную в `tools/blender/solara_clips.py`: несколько поз на клип, в каждой указано, куда смотрит
+молот. `key_clips.py` добавляет их к готовой модели и убирает старые `spark`, `rise` и `wind`. Вместо Blender подойдёт
+модуль `bpy` 4.3 для Python 3.11 (`pip install bpy==4.3.0 "numpy<2"`), как в команде выше. Для правки одних ударов
+хватит последних четырёх команд. В `build/solara.blend` этих клипов нет.
 
 ### Проверка деформаций
 
 `solara_check.py` повторно импортирует GLB и проверяет суммы весов, число костей на вершину и границы влияния рук, ног и плаща. У центральной панели одежды есть плавный переход между бёдрами. Кости плаща влияют только на его сетку.
 
-Для каждого кадра скрипт измеряет поворот запястья относительно исходной позы и изменение длины рёбер сетки тела. Порог 6 см служит для поиска резких вытяжек на этой модели высотой 2,2 м. После смены пропорций его нужно пересмотреть. При визуальной проверке обратите внимание на края наплечников в верхней точке `rise`, `flare` и `sunburst`.
+Для каждого кадра скрипт измеряет поворот запястья относительно исходной позы и изменение длины рёбер сетки тела. Порог 6 см служит для поиска резких вытяжек на этой модели высотой 2,2 м. После смены пропорций его нужно пересмотреть. При визуальной проверке обратите внимание на края наплечников в верхней точке `smite`, `flare` и `sunburst`.

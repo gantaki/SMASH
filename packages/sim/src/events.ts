@@ -171,6 +171,8 @@ export type SimEvent =
   | { t: "companionSpirit"; unit: number; host: number; x: number; z: number; rush?: { dx: number; dz: number } }
   /** A companion struck `target` (-1: the orb, everyone's enemy) at (x, z); `heavy`: a pounce or a fling, not a bite. */
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
+  /** A dash went through a body (ScurryAbility.through): `who` it was to it; `again`: it gave the dash back. */
+  | { t: "passThrough"; unit: number; target: number; who: "foe" | "ally" | "companion"; again: boolean; x: number; z: number; abilityId: string }
   | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }
   /** A line on its owner's companion (CompanionInteraction `fling`): hooked, swung at the end of the latch, or let go of. */
   | { t: "yank"; unit: number; pet: number; phase: "start" | "rip" | "lost" }

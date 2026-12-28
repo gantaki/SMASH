@@ -510,10 +510,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.87, run: 6.95, walkBack: 2.23, runBack: 5.83 },
       abilities: {
-        "solara.spark": { clip: "spark", strike: 0.5 },
+        // Keyed with key_clips.py (solara_clips.py): a hammer of light (vfx/solara/hammer.ts) swung from her right, then
+        // back from her left; charged, from overhead in both hands. The blow at frame 8 of 18, and at 14 of 28.
+        "solara.spark": { clip: "swingR", alternate: "swingL", strike: 8 / 18, empowered: { clip: "smite", strike: 14 / 28 } },
         "solara.gift": { clip: "gift", charge: "gather" },
-        "solara.rise": "rise",
-        "solara.rise.ex": { clip: "wind", strike: 0.2 },
+        "solara.rise": "surge",
         "solara.cover": "cover",
         "solara.flare": { clip: "flare", strike: 0.25 },
         "solara.disc": "disc",

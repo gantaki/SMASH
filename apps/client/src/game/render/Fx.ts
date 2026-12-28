@@ -249,6 +249,8 @@ export class Fx {
   viewer: number | null = null;
   /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
+  /** Where a champion's weapon hand is on screen (FxCtx.fist): the view's, which has the models. */
+  fistOf?: (id: number, at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3) => boolean;
   /** Plays a Spine effect once (set by GameView: its SpineFx and camera), for a module's FxCtx.spine. */
   playSpine?: (id: string | undefined, x: number, z: number, dx: number, dz: number) => boolean;
   readonly fireShots: FireShots;
@@ -374,6 +376,7 @@ export class Fx {
       viewerTeam: this.viewerTeam,
       palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
       spine: (id, x, z, dx = 1, dz = 0) => this.playSpine?.(id, x, z, dx, dz) ?? false,
+      fist: (id, at, up, out) => this.fistOf?.(id, at, up, out) ?? false,
     };
   }
 

@@ -1,10 +1,11 @@
-// Solara's sunlight. A sweep is attached to the wind-up and released in the
-// direction of the actual strike. Blue glass marks protection and healing,
+// Solara's sunlight. She swings a hammer of light (solara/hammer.ts); the arc it struck is
+// lit from the side it came from. Blue glass marks protection and healing,
 // gold marks damage or a cost. The disc pays at its own position.
 import { solara } from "@smash/content";
-import { companionOf, onField, statusOf, unitById } from "@smash/sim";
+import { companionOf, isImmaterial, onField, powerReady, statusOf, unitById } from "@smash/sim";
 import { rgb } from "../gfx.ts";
 import type { ChampionFxFactory } from "./kits.ts";
+import { Hammer } from "./solara/hammer.ts";
 import { Sunlight } from "./solara/sunlight.ts";
 
 const primary = solara.abilities.primary!;
@@ -17,7 +18,7 @@ const gold = rgb("#ffac23"),
   cream = rgb("#fffad6");
 const floor = -Math.PI / 2;
 const ease = (t: number) => 1 - (1 - t) ** 2;
-const claimed = new Set(["abilityFire", "meleeHit", "buff", "leapLand", "groundBurst", "nova"]);
+const claimed = new Set(["abilityFire", "meleeHit", "buff", "groundBurst", "nova", "passThrough"]);
 
 export const solaraFx: ChampionFxFactory = (kit) => {
   const light = new Sunlight(kit);
@@ -67,20 +68,37 @@ export const solaraFx: ChampionFxFactory = (kit) => {
       }
     });
   }
-  function slice(x: number, z: number, face: number, k: number) {
+  /** The arc her swing struck, at the reach it has: from the side the hammer came from (`way`: 1 goes to her left). */
+  function slice(x: number, z: number, face: number, k: number, way: 1 | -1) {
     if (primary.kind !== "cone") return;
     const half = (primary.halfAngleDeg * Math.PI) / 180;
     const range = primary.range;
-    const fade = 1 - ease(Math.max(0, (k - 0.37) / 0.63));
+    const fade = 1 - ease(Math.max(0, (k - 0.3) / 0.7));
     const size = range * (0.88 + 0.12 * ease(Math.min(k * 3, 1)));
-    draw("sweep", x, 1.17, z, size / 0.835, fade, 0, k, face, floor, half);
-    const t = Math.min(1, k / 0.44);
-    const angle = face + half * (2 * t * t * (3 - 2 * t) - 1);
-    if (k < 0.5) spark(x + Math.sin(angle) * size, 0.99, z + Math.cos(angle) * size, 0.78, 0, 1 - k * 2);
+    draw("sweep", x, 0.5, z, size / 0.835, fade * 0.8, 0, k, face, floor, half).scale.x *= way;
   }
+  /** The charged hammer comes down: the floor lit over the whole arc it strikes, a shaft where the head fell. */
+  function smite(x: number, z: number, face: number) {
+    if (primary.kind !== "cone") return;
+    const half = (primary.halfAngleDeg * Math.PI) / 180;
+    const r = primary.range;
+    const hx = x + Math.sin(face) * r * 0.72;
+    const hz = z + Math.cos(face) * r * 0.72;
+    impact(hx, hz, 2.5, 0, 0.45);
+    play(0.42, (k) => {
+      const fade = 1 - k * k;
+      for (const way of [1, -1]) draw("sweep", x, 0.12, z, (r * (0.7 + 0.3 * ease(Math.min(1, k * 4)))) / 0.835, fade, 0, 0.25 + 0.6 * k, face, floor, half).scale.x *= way;
+      shaft(hx, hz, 3.4 * (1 - 0.4 * k), 0.95, 0, 0.95 * (1 - k));
+      draw("wave", hx, 0.1, hz, (0.5 + 1.1 * ease(k)) / 0.845, fade, 0, k);
+    });
+  }
+  const hammers = new Map<number, Hammer>();
+  /** Seconds the hammer is still in her hand after a swing or a dash. */
+  const lingers = new Map<number, number>();
   return {
     warm() {
       light.warm();
+      new Hammer(kit).warm();
     },
     claims(e, c) {
       if (e.t === "companionStand" || e.t === "companionLeave") {
@@ -118,9 +136,22 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         case "abilityFire": {
           if (c.hidden.has(e.unit)) break;
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
-          if (e.abilityId === primary.id) play(0.33, (k) => slice(e.x, e.z, face, 0.205 + 0.795 * k));
+          if (e.abilityId === primary.id) {
+            lingers.set(e.unit, e.empowered ? 0.4 : 0.26);
+            if (e.empowered) smite(e.x, e.z, face);
+            else {
+              const way = hammers.get(e.unit)?.way ?? 1;
+              play(0.3, (k) => slice(e.x, e.z, face, 0.3 + 0.7 * k, way));
+            }
+          }
           if (e.abilityId === gift.id) impact(e.x + 0.8 * Math.sin(face), e.z + 0.8 * Math.cos(face), 0.72, 1);
-          if (e.slot === "mobility") ring(e.x, e.z, 1.4, 0, 0.33);
+          if (e.slot === "mobility") {
+            const ex = e.abilityId.endsWith(".ex");
+            lingers.set(e.unit, 0.5);
+            ring(e.x, e.z, ex ? 1.9 : 1.4, 0, 0.33);
+            if (ex) ring(e.x, e.z, 2.5, 1, 0.45);
+            play(0.4, (k) => shaft(e.x, e.z, 3 * (1 - k), 0.9, 0, 0.8 * (1 - k)));
+          }
           break;
         }
         case "meleeHit": {
@@ -133,15 +164,24 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           if (who && !c.hidden.has(who.id)) bless(who.x, who.z, 1.42);
           break;
         }
-        case "leapLand": {
-          const ex = e.abilityId.endsWith(".ex");
-          ring(e.x, e.z, e.radius, 0);
-          impact(e.x, e.z, 2.22, 0, 0.5);
-          play(0.61, (k) => {
-            draw("seal", e.x, 0.064, e.z, e.radius * (0.69 + 0.49 * ease(k)), 0.78 * (1 - k * k), ex ? 1 : 0);
-            if (ex) shaft(e.x, e.z, 4, 2, 1, 0.84 * (1 - k));
-          });
-          if (ex) ring(e.x, e.z, e.radius, 1, 0.64);
+        case "passThrough": {
+          if (!c.seen(e.unit, e.x, e.z)) break;
+          if (e.who === "foe") impact(e.x, e.z, 1.9);
+          else {
+            // A friend is blessed by the heal it got; her disc flares. Given back, the dash gathers to her in blue.
+            if (e.who === "ally") bless(e.x, e.z, 1.35);
+            else {
+              impact(e.x, e.z, 1.7, 1);
+              play(0.4, (k) => shaft(e.x, e.z, 4.4, 1.2, 1, 0.9 * (1 - k)));
+            }
+            if (e.again) {
+              const id = e.unit;
+              play(0.45, (k) => {
+                const u = unitById(c.state, id);
+                if (u && !c.hidden.has(id)) draw("seal", c.pos(u).x, 0.08, c.pos(u).z, 1.9 - 1.1 * ease(k), 0.9 * (1 - k * k), 1);
+              });
+            }
+          }
           break;
         }
         case "groundBurst":
@@ -188,12 +228,13 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           break;
       }
     },
-    cast(_id, x, z, dx, dz, a, k) {
+    cast(id, x, z, dx, dz, a, k, c) {
       if (!a.id.startsWith("solara.")) return;
       if (a.id === primary.id) {
-        const face = Math.atan2(dx, dz);
-        if (k > 0.62) slice(x, z, face, (0.205 * (k - 0.62)) / 0.38);
-        spark(x + 0.52 * (dx - dz), 1.36, z + 0.52 * (dz + dx), 0.17 + 0.39 * k, 0);
+        // The hammer in her fist says it (frame): only the charged one gathers light on its head as well.
+        const h = hammers.get(id);
+        const u = unitById(c.state, id);
+        if (h && u && powerReady(u)) spark(h.tip.x, h.tip.y, h.tip.z, 0.5 + 0.7 * k, 0, 0.5 + 0.5 * k);
       } else if (a.id === dawn.id) {
         draw("seal", x, 0.09, z, 3.6 - 1.9 * k, 0.36 + 0.58 * k);
         shaft(x, z, 2.6 + 2 * k, 1.1, 0, 0.85 * k);
@@ -211,6 +252,7 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         f.t += dt;
         if (f.t >= f.duration) flashes.splice(i, 1);
       }
+      const held = new Set<number>();
       for (const u of c.state.units) {
         if (!onField(u) || c.hidden.has(u.id)) continue;
         const { x, z } = c.pos(u);
@@ -251,10 +293,19 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         const pet = companionOf(c.state, u);
         if (pet?.dead && pet.respawn <= 0)
           draw("seal", x - 0.32 * Math.sin(u.face), 2.12 + h, z - 0.32 * Math.cos(u.face), 0.58, 0.84, 0, 0, u.face, -1.15);
-        if (u.leap && !u.leap.pad) {
-          const k = u.leap.t / u.leap.duration;
-          const open = Math.sin(k * Math.PI);
-          draw("wings", x, h + 1.1, z, 1, open, 0, k, u.face, floor).scale.set(1.3 + 1.34 * open, 1.32, 1);
+        const charged = powerReady(u) && !u.dead;
+        let hammer = hammers.get(u.id);
+        if (!hammer) hammers.set(u.id, (hammer = new Hammer(kit)));
+        const linger = Math.max(0, (lingers.get(u.id) ?? 0) - dt);
+        lingers.set(u.id, linger);
+        hammer.update(charged || u.cast?.slot === "primary" || linger > 0, charged, { x, z }, (at, up, out) => c.fist(u.id, at, up, out), dt);
+        held.add(u.id);
+        if (u.scurry) {
+          // The wings of the dash, laid back along the way she goes; full while she cannot be touched.
+          const k = 1 - Math.max(0, u.scurry.time) / u.scurry.total;
+          const open = Math.sin(Math.min(1, k + 0.15) * Math.PI);
+          const way = Math.atan2(u.scurry.vx, u.scurry.vz);
+          draw("wings", x - 0.5 * Math.sin(way), 1.15, z - 0.5 * Math.cos(way), 1, open * (isImmaterial(u) ? 1 : 0.6), 0, k, way, floor).scale.set(1.5 + 1.2 * open, 1.6, 1);
         }
       }
       for (const g of c.state.grounds)
@@ -263,10 +314,13 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           draw("seal", g.x, 0.1, g.z, flare.radius / 0.84, 0.94);
           spark(g.x, 0.91 + 1.13 * k, g.z, 0.44 + k, 0);
         }
+      for (const [id, h] of hammers) if (!held.has(id)) h.hide();
       light.finish();
     },
     clear() {
       flashes.length = 0;
+      lingers.clear();
+      for (const h of hammers.values()) h.hide();
       light.finish(true);
     },
   };

@@ -96,7 +96,7 @@ describe("in the air (ADR 0067)", () => {
     return air * TICK_DT;
   };
 
-  it.each(["grakk", "gulp", "latch", "trill", "borza", "solara", "tally"])("%s: out of reach from the take-off to the landing", (id) => {
+  it.each(["grakk", "gulp", "latch", "trill", "borza", "tally"])("%s: out of reach from the take-off to the landing", (id) => {
     const s = scene(id, "pyra");
     const [u, foe] = s.units;
     place(u!, 0, 0);

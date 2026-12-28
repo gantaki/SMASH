@@ -381,6 +381,7 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
     this.fx.hidden = this.hidden;
+    this.fx.fistOf = (id, at, up, out) => this.champs.get(id)?.fist(at, up, out) ?? false;
     this.fx.seenAt = (s, id, x, z) => {
       const u = s.units.find((o) => o.id === id);
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
@@ -1992,6 +1993,11 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 30, spd: 5, up: 1, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.6, size: 0.4, grav: 6 });
           const c = unit(e.unit);
           this.sound(c?.kind === "companion" && c.def === "kimchiJar" ? "brine" : "wood_break", e.x, e.z, 0.8, undefined, focus(e.unit));
+          break;
+        }
+        case "passThrough": {
+          const who = unit(e.unit);
+          if (who && !this.unseen(state, who)) this.sound(e.who === "foe" ? "sun_touch" : "sun_guard", e.x, e.z, 1, who.id, focus(who.id));
           break;
         }
         case "companionCarry": {

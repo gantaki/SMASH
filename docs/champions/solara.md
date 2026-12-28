@@ -1,13 +1,13 @@
 # Solara · Sun paladin
 
-Solara is a melee support with 190 health. She can stand between a friend and a lethal blow, then win health back by landing Sunrise on enemy champions. Her position relative to the disc determines who pays.
+Solara is a melee support with 190 health and a hammer of light. She dashes through a friend to heal them both, comes back through the enemy and brings the charged hammer down. Her position relative to the disc determines who pays, and the disc is a friend to dash through as well. Her model for the dash and the hammer is Battlerite's Ulric (Intervene, Hammer of Justice).
 
 | Key | Ability | Effect |
 |---|---|---|
-| LMB | Sun Sweep | A 100° sweep reaches 2.8 m ahead after 0.3 s. Each enemy struck takes 12 damage, the orb too. |
-| RMB | Solar Bloom | Target a circle up to 9 m away. After 0.25 s heal herself and allies within 2.5 m for 11. Hold for 0.8 s to spend 10 health on release and heal for 22 within 3.5 m. Excess healing grants up to 7 shield for 2 s. Cooldown 5 s. |
-| Space | Sunrise | Leap up to 7 m. Deal 8 damage within 2.5 m on landing and recover 5 per enemy champion hit. |
-| Shift + Space | Solar Wind | Spend 25 energy. The landing reaches 3.5 m, knocks enemies back 3.5 m and shields Solara and nearby allies for 14 for 2 s. Shares the base cooldown. |
+| LMB | Sun Sweep | A hammer of light swung over 100°, 2.8 m ahead, after 0.3 s. Each enemy struck takes 12 damage, the orb too. Charged by Sunrise (POWER, kept until the next swing, a miss spends it): brought down in both hands after 0.5 s, 22 damage and `stun` 0.5 s. |
+| RMB | Solar Bloom | Target a circle up to 9 m away. After 0.25 s heal herself and allies within 2.5 m for 11. Hold for 0.8 s to spend 10 health on release and heal for 22 within 3.5 m. Excess healing grants up to 7 shield for 2 s. Two charges, one back every 6 s. |
+| Space | Sunrise | Dash 3–7 m in 0.35 s through everyone, *Immaterial* but for its first and last 0.05 s. An enemy passed takes 10 damage (the orb and an enemy's R too). An ally passed heals 8, and so does she, once a dash. Passing an ally or her standing disc resets the cooldown, once in 4 s off the same one. Passing anybody charges the hammer. Cooldown 7 s. |
+| Shift + Space | Solar Wind | Spend 25 energy. The dash is up to 10 m long in 0.45 s after 0.1 s. Enemies passed also get a fading 50% `slow` for 1.5 s. Allies passed, and she with the first of them (or the disc), get 14 shield for 2 s. Shares the base cooldown. |
 | Q | I've Got You | Link to one ally in 8 m for 2.5 s. The link breaks beyond 11 m or if either leaves play. Self-cast grants 18 shield for 2 s instead. |
 | E | Solar Flare | A 0.25 s cast places a marker that bursts 0.5 s later. Enemies in 2.5 m take 10 damage and see only 2.5 m for 1.5 s. |
 | R | Second Sun | Spend 25 energy. The targetable disc stands for 7 s. When Solara is within 4 m, the disc pays her costs with its 35 health. |
@@ -15,7 +15,11 @@ Solara is a melee support with 190 health. She can stand between a friend and a 
 
 ## Playing the front line
 
-Place Solar Bloom between Solara and a wounded ally to heal both. A quick cast is free. The charged bloom spends health even on a miss. Landing on two champions with Sunrise restores up to 10 health, enough to cover the 10 health a charged Bloom costs. Solar Wind gives the team a shield, but its knockback can push the targets out of reach for the sweep. Use the normal leap when you need to stay close.
+Place Solar Bloom between Solara and a wounded ally to heal both. A quick cast is free. The charged bloom spends health even on a miss.
+
+**The turn**: disc down between her and the enemy, Sunrise through the disc and the enemy (8 health back, 10 damage, the dash ready again), the charged hammer from behind them, and the second dash out, or through a friend. In a fight with a friend beside her the friend is the disc. The charged hammer is seen by everybody: it burns in her hand from the dash to the swing, and its 0.5 s wind-up can be walked out of, so it lands on an enemy who has just spent their way out, or is slowed by Solar Wind. Two charges of Bloom are for the moment two friends are low, or for a free small one on herself and a paid one on them.
+
+**Against her**: without a friend or the disc on her way the dash is a plain 7 s one. Break the disc (35 health), and step out of the raised hammer's 2.8 m.
 
 ## Payment order
 
@@ -27,8 +31,8 @@ A sacrifice always leaves at least one health. Q redirects only the affordable p
 
 See [the build instructions](../../art-source/characters/solara/README.md) for the Tripo import, clip authoring and web export.
 
-The body and mantle share one rig. Five chains of four bones animate the mantle. The clips contain baked motion and the client adds spring drag during changes of speed and direction. Five locomotion loops and a hit reaction accompany nine ability clips, including gather and gift for the two phases of RMB. The game supplies movement, the leap arc and ragdoll. The independent disc in `Units.ts` dims one of its eight rays per eighth of health spent.
+The body and mantle share one rig. Five chains of four bones animate the mantle. The clips contain baked motion and the client adds spring drag during changes of speed and direction. Five locomotion loops and a hit reaction accompany ten ability clips, including gather and gift for the two phases of RMB. The strikes and the dash (`swingR`, `swingL`, `smite`, `surge`) are keyed by hand on the built rig (`tools/blender/solara_clips.py`, run by `key_clips.py`). The game supplies movement and ragdoll. The independent disc in `Units.ts` dims one of its eight rays per eighth of health spent.
 
-The `spark` animation and the `solara.spark` ability ID both refer to Sun Sweep. The crescent tracks her facing until the strike, then finishes along the direction recorded at release. Gold marks the strike, the expanding wave and the point that pays a health cost. Blue marks healing and shields. The disc and the flare use their actual gameplay radii. Solar Bloom opens eight blue petals. A gold ring marks the charged bloom. Solar Wind adds a blue shockwave to the landing.
+The `solara.spark` ability ID is Sun Sweep's. She carries no weapon: a hammer of light forms in her right fist for each swing (`vfx/solara/hammer.ts`, laid on the bones of her hand through `FxCtx.fist`), its head drawing a ribbon behind it. One swing goes from her right to her left and the next comes back, and the crescent of the arc it struck opens from the side it came from. Charged, it stays in her hand, larger and white-hot, until it is swung. The dash opens a pair of wings behind her; a friend passed is blessed in blue, the disc flares, and a blue dial closes on her when the dash comes back. Gold marks the strike, the expanding wave and the point that pays a health cost. Blue marks healing and shields. The disc and the flare use their actual gameplay radii. Solar Bloom opens eight blue petals. A gold ring marks the charged bloom. Solar Wind adds a blue ring where she sets off.
 
 `vfx/Solara.ts` drives the effects from simulation events and state. `vfx/solara/sunlight.ts` contains the shader passes and pools their meshes. Every pass participates in the game’s shader warm-up. The `sunburst` take adds an overhead gather to Second Dawn. The Solar Bloom gather follows the full charge time. A low double beat marks health paid by Solara, a metallic tick marks the disc paying, and a rising fifth marks healing. A split cost plays both at their respective positions.

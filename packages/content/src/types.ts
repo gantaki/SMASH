@@ -1056,6 +1056,20 @@ export interface ScurryAbility extends AbilityCommon {
    */
   shoves?: { onHit: OnHit; cratePush: number };
   /**
+   * What passing through a body does (Battlerite's Intervene; Solara's Sunrise). An enemy it goes through (its
+   * companion, the orb) takes `onHit`. An allied champion gets `allies`, and so does its caster, once a dash. With
+   * `companion`, the caster's own companion standing on the field is passed as an ally is (nothing is done to it).
+   * `again`: passing an ally gives the button back at once, from the same one not sooner than `wait` seconds later.
+   * `empowers`: passing through anybody arms the caster's next empowered strike. Each body once a dash.
+   */
+  through?: {
+    onHit: OnHit;
+    allies: { heal: number; status?: readonly StatusSpec[] };
+    companion?: boolean;
+    again: { wait: number };
+    empowers?: boolean;
+  };
+  /**
    * Held to slide (Rosmar's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
    * long as its key is held, at `maxRange / duration` m/s, to `maxRange` at most. Let go sooner, it ends, but never
    * before `minRange`: the key let go of early is read when the shortest slide is over.

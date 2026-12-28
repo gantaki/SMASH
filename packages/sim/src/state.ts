@@ -314,7 +314,9 @@ export interface ChampionUnit extends UnitBase {
    * well already (ScurryAbility.companionCarry). `least`: a slide held to go on (ScurryAbility.held), the seconds it
    * lasts however soon its key is let go of.
    */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; least?: number } | null;
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; passed?: number[]; least?: number } | null;
+  /** Who gave its dash back lately (ScurryAbility.through.again): each does it again only once its time is out. */
+  gaveBack?: { id: number; time: number }[];
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -1278,6 +1280,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
   else delete u.sewing;
   delete u.cover;
   delete u.dawn;
+  delete u.gaveBack;
   Object.assign(u, {
     x,
     z,

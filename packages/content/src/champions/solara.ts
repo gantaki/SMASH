@@ -1,10 +1,11 @@
-import type { Champion, LeapAbility, CompanionDef } from "../types.ts";
+import type { Champion, CompanionDef, ScurryAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const sun = "#ffcd44";
 const light = "#fff6bc";
 const blue = "#528cff";
-const strike = { damage: 8, healsCaster: 5, heroesOnlyDrain: true };
+/** An ally she dashes through, or her disc, gives the dash back once in this many seconds. */
+const AGAIN = { wait: 4 };
 const disc: CompanionDef = {
   id: "sunDisc",
   name: "Second Sun",
@@ -40,9 +41,11 @@ export const solara: Champion = {
       id: "solara.spark",
       name: "Sun Sweep",
       icon: "solarSpark",
-      description: "Sweeps a {100°} arc ({2.8 m}) for {12 damage}.",
+      description:
+        "Swings a hammer of light over a {100°} arc ({2.8 m}): {12 damage}. [empowered] after *Sunrise* passes through anyone: after {0.5 s}, {22 damage} and [stun] for {0.5 s}.",
       details: [
         "Hits everyone in the arc, the orb and an enemy's R too.",
+        "[empowered] waits for the next swing with no time limit, and a miss spends it. It does not add up.",
         "It heals nobody: her health comes back from *Solar Bloom* and *Sunrise*.",
       ],
       cooldown: 0.35,
@@ -51,6 +54,9 @@ export const solara: Champion = {
       range: 2.8,
       halfAngleDeg: 50,
       onHit: { damage: 12 },
+      // The charged hammer: announced longer, as every hard control is.
+      empoweredOnHit: { damage: 22, status: [{ id: "stun", duration: 0.5 }] },
+      empoweredCastTime: 0.5,
       color: sun,
       sfx: { cast: "windup_swing", fire: "sun_sweep", hit: "sun_touch" },
     },
@@ -61,7 +67,7 @@ export const solara: Champion = {
       name: "Solar Bloom",
       icon: "giftOfLife",
       description:
-        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {22} in {3.5 m}. Excess gives up to {7} [shield] for {2 s}.",
+        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {22} in {3.5 m}. Excess gives up to {7} [shield]. {2} charges, one every {6 s}.",
       details: [
         "It heals her only if she stands in the circle: aim it between her and an ally.",
         "Let go early, it is the small heal, for free. At full charge it goes off by itself.",
@@ -69,7 +75,8 @@ export const solara: Champion = {
         "If the price would take her last health, a full charge gives the small heal.",
         "The small heal's excess gives [shield] too. A stronger [shield] stays in place.",
       ],
-      cooldown: 5,
+      cooldown: 6,
+      uses: 2,
       castTime: 0.25,
       castMoveMultiplier: 0.45,
       maxRange: 9,
@@ -83,43 +90,52 @@ export const solara: Champion = {
       color: blue,
       sfx: { cast: "sun_gather", fire: "sun_bloom" },
     },
-    mobility: withEx<LeapAbility>(
+    mobility: withEx<ScurryAbility>(
       {
-        kind: "leap",
+        // Battlerite's Intervene (Ulric): through a friend it heals both and comes back, through anybody it charges the
+        // hammer. Her disc is a friend to it, so the kit turns over in a duel too.
+        kind: "scurry",
         vfx: { code: "solara_sun" },
         id: "solara.rise",
         name: "Sunrise",
         icon: "sunrise",
         description:
-          "Leaps up to {7 m}, *Airborne*. Landing deals {8 damage} within {2.5 m} and restores {5 health} per enemy champion hit.",
+          "Dashes up to {7 m} through everyone, *Immaterial*: enemies take {10 damage}, an ally and she heal {8}. An ally or her disc on the way resets it. Then *Sun Sweep* is [empowered].",
         details: [
-          "Leaps over walls and enemies.",
-          "The orb and an enemy's R take the damage but give no health.",
-          "Landing on two champions gives back what a charged *Solar Bloom* costs.",
+          "Her disc counts as an ally: a dash through it heals her and resets *Sunrise*, in a duel too.",
+          "The same ally, or the disc, resets it again only after {4 s}. They are still healed each time.",
+          "Touching a body is enough to count as passing it. The dash ends at the cursor, but goes at least {3 m}.",
+          "Passing through the orb or an enemy's R hurts them and gives [empowered] too.",
+          "Walls and obstacles stop it.",
         ],
+        immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
+        minRange: 3,
         maxRange: 7,
-        duration: 0.5,
-        landing: { radius: 2.5, onHit: strike },
+        duration: 0.35,
         cooldown: 7,
+        through: { onHit: { damage: 10 }, allies: { heal: 8 }, companion: true, again: AGAIN, empowers: true },
         color: sun,
-        sfx: { hit: "sun_land" },
+        sfx: { fire: "sun_land" },
       },
       {
         vfx: { code: "solara_sun" },
         id: "solara.rise.ex",
         name: "Solar Wind",
         description:
-          "As *Sunrise*, but within {3.5 m}. Adds *Knockback* {3.5 m} and gives her and allies a [shield] of {14} for {2 s}.",
+          "As *Sunrise*, but up to {10 m}. Enemies also get a fading {50%} [slow] for {1.5 s}; she and the allies on her way get a [shield] of {14} for {2 s}.",
         details: [
-          "The [shield] comes even if the landing hits nobody. A stronger one already on stays in place.",
+          "The [shield] is hers only if she passes through an ally or her disc. A stronger one already on stays in place.",
         ],
         castTime: 0.1,
         castMoveMultiplier: 0.7,
-        landing: {
-          radius: 3.5,
-          onHit: { ...strike, knockback: { distance: 3.5, duration: 0.2 } },
-          cratePush: 7,
-          allies: [{ id: "shield", duration: 2, amount: 14 }],
+        maxRange: 10,
+        duration: 0.45,
+        through: {
+          onHit: { damage: 10, status: [{ id: "slow", amount: 0.5, duration: 1.5, fading: true }] },
+          allies: { heal: 8, status: [{ id: "shield", duration: 2, amount: 14 }] },
+          companion: true,
+          again: AGAIN,
+          empowers: true,
         },
       },
     ),
