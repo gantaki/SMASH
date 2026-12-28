@@ -471,7 +471,7 @@ export function App() {
   const start = useCallback(() => {
     dropLeaving();
     audio.unlock();
-    audio.play("ui_click");
+    audio.play("ui_start");
     setPaused(false);
     setLastOnlineRole(null);
     setResult(null);
@@ -529,7 +529,7 @@ export function App() {
   const pick = (id: string) => {
     if (id !== RANDOM_PICK && !isChampionId(id)) return;
     audio.unlock();
-    audio.play("ui_click");
+    audio.play("ui_select");
     // The champion answers the pick, also when it is picked again; whoever was talking stops. The random pick has
     // nobody to answer it: the demo fight goes on with the champion shown last.
     voice.clear();

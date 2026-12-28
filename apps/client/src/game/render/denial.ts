@@ -1,10 +1,21 @@
 // A refused press (the sim's pressDenied event), as the viewer sees it: the button's icon beside the champion's bar
-// and the seconds left on it, or a word for why. The sound is `denied` (audio/manifest.ts).
+// and the seconds left on it, or a word for why. The four audible reasons have distinct cues.
 
 import type { Ability } from "@smash/content";
 import type { DenyReason } from "@smash/sim";
 import { ABILITY_ART } from "../../ui/art.ts";
 import { ABILITY_ICONS } from "../../ui/icons.ts";
+
+const DENIAL_SOUNDS = {
+  cooldown: "denied",
+  energy: "energy_short",
+  blocked: "blocked",
+  reload: "drum_empty",
+} as const satisfies Record<Exclude<DenyReason, "busy">, string>;
+
+export function denialSound(reason: keyof typeof DENIAL_SOUNDS): string {
+  return DENIAL_SOUNDS[reason];
+}
 
 /** The button's icon as the HUD draws it: its drawn art, or its line icon while it has none. */
 export function denialIcon(a: Ability): string {
