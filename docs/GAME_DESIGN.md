@@ -332,7 +332,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
 | A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
-| Seven abilities and two EX versions | Seven buttons and usually one EX. Ferro has two |
+| Seven abilities and two EX versions | Seven buttons and one or two EX (Ferro has two) |
 
 Rules that follow from this:
 
@@ -495,11 +495,17 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 ### EX abilities
 
 As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with
-**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
-[ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
+**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25), or
+with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-- **One EX per champion, two for Ferro**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
-  are paid with energy already. F casts Crosscut for Ferro. Remanence uses Shift + Space.
+- **One or two EX per champion**, on two different buttons of the five on a cooldown (LMB to E), never on R or the ultimate,
+  which are paid with energy already. Today Ferro has two and everybody else one. A second is not owed to a kit: it is
+  added for an idea the kit has no button for.
+- **One of the two may cost 50**, half the bar; the other costs 25, and so does the EX of a champion who has only one. 50 is
+  half an ultimate or two commands of R, so it buys something that turns a fight by itself (an answer to a kit it
+  otherwise loses to, a save, a way in), not the 25 one with bigger numbers. No EX costs that much yet.
+- **F casts one of them**, the other is on Shift alone (`shiftOnly`): for Ferro F is Crosscut, and Remanence is Shift +
+  Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot

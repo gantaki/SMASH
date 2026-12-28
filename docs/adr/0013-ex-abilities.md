@@ -1,6 +1,6 @@
 # ADR 0013: EX abilities
 
-Status: accepted. Builds on [ADR 0012](0012-solid-arena-six-buttons.md) (six buttons). Amended on 2 December 2026: an EX may have a timer of its own (below).
+Status: accepted. Builds on [ADR 0012](0012-solid-arena-six-buttons.md) (six buttons). Amended in December 2026: an EX may have a timer of its own; a champion may have two, one of them for half the bar (below).
 
 ## Context
 
@@ -61,3 +61,12 @@ carry `exCooldown` (seconds): played, it puts its button on its cooldown as befo
 cannot start while that timer runs (`isReady`, `pressDenial` report it as a cooldown); the base version is not held back
 by it. Only an EX may carry one, and only where the button's own cooldown is under it (`content.test.ts`). The HUD counts
 it down on the slot while Shift is held; the range's "No CD" frees it on every button. Fanfire's is 6 s.
+
+## Amendment (December 2026): two a champion, one of them for 50
+
+One EX a champion was where to start, not a limit (Context). Ferro's second went in as an exception; the owner makes it the
+rule: **a champion may have one or two EX, on different buttons, and one of the two may cost 50 energy** instead of 25.
+The bar stays in quarters (`rules.energy.max % exCost` is 0), so a 50 is weighed against two commands or half an ultimate.
+Everything else above stands: a version of a button, on its cooldown, never on R or the ultimate. F casts one of the two;
+the other is on Shift alone (`shiftOnly`). No EX costs 50 yet: what the code needs with the first one is in
+`ADDING_CONTENT.md` "New EX ability".

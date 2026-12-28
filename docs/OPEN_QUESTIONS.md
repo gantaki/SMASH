@@ -179,9 +179,10 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 - **What two kits do to each other is tested only where reviews looked** (`packages/sim/src/crossKit.test.ts`).
   Portals and gates with a swallowed, carried or perched unit, a Double through a gate, a Da Capo on a carried ally:
   untested. The smoke run finding nothing there is not the same as a test: a bot walks into a gate only by accident.
-- **EX abilities.** Is one a champion enough, and which button should a second one go on? Is Shift, under the little
+- **EX abilities.** Two a champion are allowed now, one of them for 50: which kits need a second, and does anybody save
+  half a bar for one instead of the ultimate? Is Shift, under the little
   finger next to WASD, comfortable together with Space and Q? F casts one EX directly (Crosscut for Ferro), avoiding
-  Firefox's Shift + RMB menu. How should the shortcut work if a kit gets a second EX?
+  Firefox's Shift + RMB menu. Is it clear which of two EX F casts?
 - **Seven buttons plus Shift**: is it still a game picked up in fifteen seconds? Do two control buttons back to back
   hold an enemy too long?
 - **Readability, to look at with people**: three timers on one enemy (Tenebra), a Double the enemy is meant to mistake

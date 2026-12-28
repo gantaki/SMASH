@@ -94,7 +94,13 @@ See [`GAME_DESIGN.md`](GAME_DESIGN.md) "EX abilities" and [ADR 0013](adr/0013-ex
    `DashAbility.unstoppable`, `VeilAbility.ambush`, `knockback.toward`), read by that kind's one behaviour.
 3. Add a case to `ex.test.ts` and a bot rule in the "EX versions" block of `bot.ts`.
 
-`content.test.ts` holds it to the rule (one a champion, a quarter of the bar, the button's cooldown). Its clip, icon,
+A champion may have two, on different buttons, and one of the two may cost 50 instead of 25. The second is marked
+`shiftOnly`, so F keeps the first, and its champion is let through in `content.test.ts` (which expects one, and two for
+Ferro). The first EX for 50 has code to change with it: `withEx` and `content.test.ts` give every EX
+`rules.energy.exCost`, and the hints in `ui/Controls.tsx` and `ui/loading.ts` name that one price; put the 50 beside it in
+`rules.energy`. The sim, the bots, the HUD and the ability cards read the price off the ability itself.
+
+`content.test.ts` holds it to the rule (how many a champion has, the price, the button's cooldown). Its clip, icon,
 effects and sounds are the base ability's unless it names its own.
 
 ### New status

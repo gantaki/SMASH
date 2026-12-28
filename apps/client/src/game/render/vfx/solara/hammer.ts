@@ -11,8 +11,10 @@ import { shader, type Kit } from "../kit.ts";
 /** The model as it was built: its head's width (what propModel scales by), and from the fist to the head's middle (m). */
 const HEAD = 0.94;
 const HAFT = 1.14;
+/** How large it is drawn beside her (1: as built). */
+const SIZE = 0.72;
 /** How much larger the charged one is. */
-const CHARGED = 1.22;
+const CHARGED = 1.18;
 /** Seconds it takes to form in her hand, and to go out. */
 const FORM = 0.12;
 const FADE = 0.18;
@@ -120,7 +122,7 @@ export class Hammer {
     this.group.visible = shown;
     if (shown) {
       const k = smooth(this.formed);
-      const size = k * (1 + (CHARGED - 1) * this.hot);
+      const size = SIZE * k * (1 + (CHARGED - 1) * this.hot);
       this.face.crossVectors(this.up, this.out).normalize();
       this.out.crossVectors(this.up, this.face);
       this.basis.makeBasis(this.out, this.up, this.face);
