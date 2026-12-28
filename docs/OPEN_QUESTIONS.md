@@ -64,8 +64,7 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   round it on an enemy too and the Cowrie grew to r 0.5: **72% on normal, 81% on hard**, the top of the pack again on hard.
   She loses to Borza (30%), Pyra, Hystrix and Rosmar (40%) on normal, to Rosmar (40%) and Hystrix (45%) on hard; Krom,
   Jana and Solara hardly take a match off her. Spirit Rush is a strong shove now: a slam every third round, where there
-  were none. Since then the Spirit was shortened (it hangs 5 s and sits 3 s, R 11 s), its
-  `unstoppable` taken off and its yank made 5 m; not played again. **What these runs do not measure**: a bot never puts the Spirit on itself, so what it gives her was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
+  were none. Shortened since: the later batch below. **What these runs do not measure**: a bot never puts the Spirit on itself, so what it gives her was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
 - **Solara and Krom are at the floor.** Solara deals the least damage of the melee kits, and what she heals and shields (4 a
   second) covers half of what she takes (8); much of her kit is for a friend who is not there in a duel. Krom swings his
   Maul every four seconds or so, the other melee kits their basic attack every one and a half to three: he is seldom in
@@ -79,6 +78,27 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
 - **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
   (x = ±11.2), neither seeing the other, until the zone eats them: 62% of ranged duels' rounds there last over 90 s
   (0.5% elsewhere). No number from that arena means anything until it is mended.
+
+**The same day, after Efua's shorter Spirit and the four rules** (a stronger shield stays, a side's throws spare its own
+cover, Ritardando spares the basic attack, a counter shuts every button). The six champions touched against everyone,
+Mill Quay left out, 20 matches a pairing on normal and 10 on hard, both sides, the version before played on the same
+seeds:
+
+| | Normal, before → after | Hard, before → after |
+|---|---:|---:|
+| Efua | 73% → 59% | 80% → 67% |
+| Hystrix | 63% → 66% | 71% → 76% |
+| Trill | 51% → 47% | 39% → 39% |
+| Jana | 47% → 49% | 37% → 35% |
+| Grakk | 32% → 32% | 28% → 29% |
+| Atrax | 19% → 22% | 13% → 9% |
+
+- **The four rules moved nobody** past the noise (±5 points on normal, ±7 on hard). Atrax and Grakk are as weak as before.
+- **Efua is back in the pack**, and Hystrix has become her hard counter (5% and 0%, from 35% and 70%). Taken apart in 80
+  matches a version: 46% before, 6% now, 21% if Spirit Rush again tore the Spirit off its host and shoved them, 28% with
+  the longer Spirit alone, 68% with both. She has lost the shove that kept a melee fighter off her, and the bot does not use the one in
+  its place: **no bot presses R again** (no yank in 2,970 matches), puts the Spirit on itself or knows of `surge`. So her numbers here are low
+  for what the kit can do.
 
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
