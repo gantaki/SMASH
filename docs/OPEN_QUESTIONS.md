@@ -42,23 +42,40 @@ his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no e
 
 ## The last bot batch
 
-**It predates the bots as they are now** (`packages/sim/src/botMind.ts`: stances, kiting, timed dives, focus, tricks), the
-changes to Jana, Efua, Zari and Solara and the Press's shards: read it as history until a new one is run. The melee kits
-stood at its bottom while the paper model (`hero-power.html`) had them at the top, which said more about how a bot
-played melee than about the kits: none of them was buffed for it.
+**28 December 2026.** All 190 duels, both starting sides, after Chanchu's Spitball was doubled in size and slowed
+(r 0.8, 26 m/s). Normal bots: 24 matches a pairing over the six arenas (4,560). Hard bots: 12 a pairing (2,280). **Mill
+Quay is left out of every number below** (20 and 10 matches a pairing without it): the bots break on it, see the end.
 
-**15 December 2026.** Normal bots, all 171 distinct pairings on Stone Arena and Forge. One seed on
-each arena, both starting sides. See [Duel results](DUEL_RESULTS.md) for the full before and after
-tables and limitations. The original and final results each cover 684 matches, with 72 per champion.
+| Win rate | Normal | Hard |
+|---|---:|---:|
+| Efua | 93% | 97% |
+| Lune, Borza, Tala, Pyra, Senba | 70–79% | 66–77% |
+| Chanchu, Rosmar, Hystrix | 61–67% | 65–73% |
+| Tenebra, Trill, Ferro, Jana, Zari, Phalena | 35–48% | 37–55% |
+| Grakk, Gochu, Atrax | 19–31% | 14–25% |
+| Krom | 10% | 10% |
+| Solara | 6% | 4% |
 
-- Hystrix went from 68 wins to 45. Phalena went from 33 to 44, but 95% of her rounds still reach
-  sudden death. Her wins alone hide how little pressure she can exert early.
-- Pyra won 31/36 on each arena. Borza won 28/36 and 32/36. Each beat every opponent at least once.
-  These results predate the changes to Pyra's shots and Borza's hounds. Check approach routes and
-  punish windows with human players before cutting damage again.
-- Atrax won 2/36 on Stone Arena and 6/36 on Forge. A bot that stays to trade basic attacks misses
-  his intended pattern. Check a fast approach, one or two hits and an escape. Leave Atrax and Grakk
-  alone pending human playtests. Zari's kit is still in development.
+- **Efua stands alone at the top**: she beat all 19 others on both levels, and takes the least damage a second in the roster.
+  Played again on normal with one thing changed (380 matches each): Cowrie at 7 damage instead of 9, 75%; without the
+  Spirit, 74%; Dread with neither shield nor fear, 83%; Mask Circle without its hexes, or Cowrie at 10 m, 90%. The
+  weight is in a full-strength basic shot (15 damage a second at 11 m) on a kit that also weakens by 30% for as long as
+  the shot keeps landing. Her page still calls her a weak shooter with no shield.
+- **Solara and Krom are at the floor.** Solara deals the least damage of the melee kits, and what she heals and shields (4 a
+  second) covers half of what she takes (8); much of her kit is for a friend who is not there in a duel. Krom swings his
+  Maul every four seconds or so, the other melee kits their basic attack every one and a half to three: he is seldom in
+  reach, and a 0.6 s wind-up can be walked out of.
+- **Melee loses to ranged** in about four duels of five, except Rosmar (reach 4 m, a harpoon) and Hystrix (quills at
+  7 m). In part it is how a bot closes in; that the two with reach are the exceptions is worth a look by hand.
+- **Chanchu** with the bigger Spitball: 62% to 67%, within the noise. It hits more (59% to 63% of shots) and is stopped by
+  cover more (14% to 20%).
+- **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
+  or Chanchu (0–5%); Trill beats Rosmar (90%).
+- **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
+  (x = ±11.2), neither seeing the other, until the zone eats them: 62% of ranged duels' rounds there last over 90 s
+  (0.5% elsewhere). No number from that arena means anything until it is mended.
+
+The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 ## Open questions
 

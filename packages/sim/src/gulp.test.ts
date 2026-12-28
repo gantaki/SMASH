@@ -163,6 +163,24 @@ describe("Spitball and Belly Flop: data on kinds that were there", () => {
     expect(hasStatus(s.b, "slow")).toBe(false);
   });
 
+  it("the Spitball is a wide one: it catches who stands a body and more off its line, and a wall he stands against", () => {
+    const shoot = (off: number, obstacles?: Parameters<typeof buildObstacles>[0]) => {
+      const s = scene("grakk", undefined, obstacles);
+      place(s.b, 6, 4.5 + off);
+      s.press(0, "primary", 6, 4.5);
+      const ev = s.run(spitball.castTime! + spitball.range / spitball.speed + 0.1);
+      return { reason: of(ev, "projectileEnd")[0]!.reason, damage: damageTo(ev, s.b) };
+    };
+    // Off the line, a body (0.7 m) and the shot's own breadth away: just inside, just outside.
+    const edge = grakk.stats.radius + spitball.radius;
+    expect(shoot(edge - 0.1)).toEqual({ reason: "hit", damage: spitball.onHit.damage });
+    expect(shoot(edge + 0.1)).toEqual({ reason: "expired", damage: 0 });
+    // Along a wall whose face is nearer than its breadth it goes nowhere; a step off it, it flies past.
+    const wall = (gap: number) => [{ kind: "concrete" as const, x: 3, z: 4.5 + gap + 0.5, halfWidth: 4, halfDepth: 0.5, rotDeg: 0 }];
+    expect(shoot(0, wall(spitball.radius - 0.02)).reason).toBe("blocked");
+    expect(shoot(0, wall(spitball.radius + 0.02))).toEqual({ reason: "hit", damage: spitball.onHit.damage });
+  });
+
   it("the Belly Flop throws everyone under it straight away from where he lands: into something solid it is a slam", () => {
     const s = scene("grakk", undefined, [{ kind: "stone", x: 9.5, z: 4.5, radius: 1 }]);
     // He comes down a step short of the enemy, who stands 1.8 m in front of the pillar's face.

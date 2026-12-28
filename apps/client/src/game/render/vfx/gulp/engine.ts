@@ -12,7 +12,7 @@ import { onField, type ChampionUnit, type MatchState, type Unit } from "@smash/s
 import { TAU, rand } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
 import type { FxCtx } from "../kits.ts";
-import { FLESH, GOO, JELLY, Quads, RGBS, Rope, STYLE, Strips, TONGUE, bog, crown, shell, timeOf, type Bog, type Crown, type Shell } from "./parts.ts";
+import { FLESH, GOO, JELLY, Quads, RGBS, Rope, SHOT, STYLE, Strips, THICK, TONGUE, bog, crown, shell, timeOf, type Bog, type Crown, type Shell } from "./parts.ts";
 
 export const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 export const UP = V(0, 1, 0);
@@ -27,7 +27,7 @@ export const smooth = (k: number): number => {
 export const tail = (k: number, from = 0.5): number => 1 - smooth((k - from) / (1 - from));
 
 /** The most of each part drawn in one frame (two of him on the field, a Big Gulp's spray, a bog's bubbles). */
-const MAX = { goo: 320, tongue: 24, splats: 140, glows: 60, streaks: 120, rings: 40 };
+const MAX = { goo: 320, shot: 64, tongue: 24, splats: 140, glows: 60, streaks: 120, rings: 40 };
 /** Made once: strings of spit, tongues (one each for two of him), shells (allies he shields, his own), crowns, bogs. */
 const POOL = { strands: 10, tongues: 2, shells: 6, crowns: 4, bogs: 2 };
 /** A glob's fall (m/s²) and the height it is gone at (m): nothing it drops lies on the floor unless asked (a blot). */
@@ -65,6 +65,8 @@ export interface FlingOpts {
   land?: (at: THREE.Vector3) => void;
   delay?: number;
   grav?: number;
+  /** What it is drawn with: his spit (goo) unless told. */
+  of?: Quads;
 }
 
 const _a = V();
@@ -72,6 +74,8 @@ const _b = V();
 
 export class Engine {
   readonly goo: Quads;
+  /** The Spitball and what comes off it: the same spit, bluer and thicker. */
+  readonly shot: Quads;
   /** The tongue's tip, wet and round. */
   readonly tip: Quads;
   readonly splats: Quads;
@@ -90,12 +94,13 @@ export class Engine {
 
   constructor(readonly kit: Kit) {
     this.goo = new Quads(kit, "blob", MAX.goo, { body: GOO, look: JELLY, order: 7 });
+    this.shot = new Quads(kit, "blob", MAX.shot, { body: SHOT, look: THICK, order: 7 });
     this.tip = new Quads(kit, "blob", MAX.tongue, { body: TONGUE, look: FLESH, order: 7 });
     this.splats = new Quads(kit, "splat", MAX.splats, { body: GOO, look: JELLY, order: 1 });
     this.glow = new Quads(kit, "glow", MAX.glows, { gain: 1.2, order: 9 });
     this.streaks = new Quads(kit, "streak", MAX.streaks, { gain: 1, order: 8 });
     this.rings = new Quads(kit, "ring", MAX.rings, { gain: 1, order: 8 });
-    this.sets = [this.goo, this.tip, this.splats, this.glow, this.streaks, this.rings];
+    this.sets = [this.goo, this.shot, this.tip, this.splats, this.glow, this.streaks, this.rings];
     this.strands = new Strips(kit, POOL.strands, GOO, JELLY, 6);
     this.tongues = new Strips(kit, POOL.tongues, TONGUE, FLESH, 6);
     this.rope = new Rope(kit, 240);
@@ -171,6 +176,7 @@ export class Engine {
     const seed = rand(0, 9);
     const grav = o.grav ?? FALL;
     const wob = o.wob ?? 0.5;
+    const quads = o.of ?? this.goo;
     let done = false;
     this.live(
       o.life ?? 1.6,
@@ -183,7 +189,7 @@ export class Engine {
           o.land?.(at.clone().setY(0.03));
           return;
         }
-        this.goo.ax(at, vel, size * (1 + Math.min(1.2, vel.length() * 0.06)), size, 1, seed, wob);
+        quads.ax(at, vel, size * (1 + Math.min(1.2, vel.length() * 0.06)), size, 1, seed, wob);
       },
       o.delay ?? 0,
     );
@@ -220,7 +226,7 @@ export class Engine {
    * A glob of spit stuck to unit `id` at `at` (its offset from the body kept) for `life` s, flattening on and sliding
    * down; gone with the unit if it leaves the field or the fog hides it.
    */
-  stick(id: number, at: THREE.Vector3, life: number, size = 0.45): void {
+  stick(id: number, at: THREE.Vector3, life: number, size = 0.45, quads = this.goo): void {
     const u0 = this.unit(id);
     if (!u0) return;
     const p0 = this.ctx!.pos(u0);
@@ -233,7 +239,7 @@ export class Engine {
       this.at(u, off.y - 0.25 * easeOut(k), q);
       q.x += off.x;
       q.z += off.z;
-      this.goo.bb(q, size * (0.7 + 0.3 * easeOut(Math.min(1, k * 6))), tail(k, 0.55), seed, 1, size * 0.85);
+      quads.bb(q, size * (0.7 + 0.3 * easeOut(Math.min(1, k * 6))), tail(k, 0.55), seed, 1, size * 0.85);
     });
   }
 
@@ -369,6 +375,7 @@ export class Engine {
   warm(): void {
     const p = V(0, 1, 0);
     this.goo.bb(p, 0.4, 1, 1, 1);
+    this.shot.bb(p, 0.4, 1, 1, 1);
     this.tip.bb(p, 0.3, 1, 1, 0.3);
     this.splats.lie(p.clone().setY(0.03), 0.4, 1, 1, 0);
     this.glow.bb(p, 0.6, 1, 1);

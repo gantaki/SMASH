@@ -68,13 +68,15 @@ export const gulp: Champion = {
       cooldown: 0.35,
       castTime: 0.3,
       castMoveMultiplier: 0.1,
-      speed: 30,
+      // Slower than the roster's basic shots (30–36), the price of its size: a glob to be seen coming.
+      speed: 26,
       range: 10,
-      // Ranged basic shots are 0.3–0.44 m: a playtest found thinner ones too hard to land.
-      radius: 0.4,
+      // Twice the breadth of a basic shot (0.3–0.44 m), the owner's call: easy to land in the open, and the first to
+      // catch on a corner (a shot is stopped by what is solid within its radius; he is 0.75 himself).
+      radius: 0.8,
       // Spit sticks: a moment's drag on the step, gone as it fades.
       onHit: { damage: 10, status: [{ id: "slow", amount: 0.4, duration: 0.3, fading: true }] },
-      visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
+      visual: { core: "#f2fbff", glow: SPIT, size: 0.28 },
       cratePush: 1,
       color: SPIT,
       sfx: { fire: "pond_pop", hit: "pond_hit" },

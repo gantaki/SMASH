@@ -68,7 +68,7 @@ export const gulpFx: ChampionFxFactory = (kit) => {
           const code = gulpCode(ev.abilityId);
           const u = toadOf(c.state, ev.unit);
           if (!code || !u || !e.unit(u.id)) return;
-          if (code === "gulp_spit") spit.release(u);
+          if (code === "gulp_spit") spit.release(u, 1.6);
           else if (code === "gulp_spitout") spit.release(u, 1.4);
           else if (code === "gulp_flop") mouth.takeOff(u, ev.aimX, ev.aimZ);
           else if (code === "gulp_bog") bog.fire(ev);

@@ -22,7 +22,7 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Spitball | Projectile; spit sticks: a short fading slow (the one basic attack with a slow, the owner's call) | Wind-up 0.3 s (move ×0.1), 30 m/s, 10 m, r 0.4. 10 dmg, `slow` 40% fading over 0.3 s. cd 0.35 s (a shot every 0.65 s: 15.4 dmg/s) |
+| LMB | Spitball | Projectile; spit sticks: a short fading slow (the one basic attack with a slow, the owner's call) | Wind-up 0.3 s (move ×0.1), 26 m/s, 10 m, r 0.8 (twice any other basic shot, and slower: a big glob, easy to land in the open, the first to catch on a corner). 10 dmg, `slow` 40% fading over 0.3 s. cd 0.35 s (a shot every 0.65 s: 15.4 dmg/s) |
 | LMB, mouth full | Spit Out | Spits what he holds along the aim. A shot flies on as his own (several: a fan); a crate is thrown; an ally lands ahead with a shield; the Tadpole flies on as a shot | Wind-up 0.5 s (move ×0), cd 0.35 s. Fan 10° apart. Crate 14 m/s. Ally 5 m in 0.4 s, no blow on landing, `shield` 15 for 2 s. Tadpole 16 m/s, 9 m, r 0.4 |
 | RMB | Tongue | To the cursor. The first enemy on the way is dragged toward him (never past him; something solid on the way is a slam) and he heals. A crate, his Tadpole, or an ally within reach of its tip is swallowed | Wind-up 0.6 s (move ×0.3), up to 12 m, 40 m/s, r 0.4. 16 dmg, drag 4 m, heals him 16. Ally within 1.2 m of the tip, healed 15 at once (`tongue.allyHeal`). cd 6 s |
 | Space | Belly Flop | Leap, *Immaterial* in the air, mouth full or not (full of a Big Gulp too: everyone inside comes along). The landing shoves every enemy away from where he lands. Shoves crates | Up to 7 m in 0.55 s. Landing r 2.4 m: 10 dmg, knockback 3 m. cd 8 s |
@@ -134,7 +134,8 @@ a drop and a cough each have their own release. A passenger leaving voluntarily 
 
 Effects in code (`apps/client/src/game/render/vfx/gulp/`, approved in `tools/vfx-preview/kits/gulp.js` and
 `gulp_kit.js`): everything he does is his spit, a translucent cobalt jelly lit as a body with small bubbles caught in
-it, that strings, sticks to a body and slides down; his tongue is pink flesh. Nothing lies on the floor where a body
+it, that strings, sticks to a body and slides down; his tongue is pink flesh. The Spitball is bluer and
+thicker than the rest of his spit, close to his own cobalt, so it reads in flight on the pale floor. Nothing lies on the floor where a body
 lands: a landing throws up a crown of jelly whose drops are gone at the floor (only the Spitball's drips and splashes
 leave small blots that dry). The shields he gives are round shells of his jelly, marbled, dented where a hit lands,
 melting at their end. Big Gulp is a huge writhing tongue that coils round everyone in the cone. The Bog is his jelly
