@@ -96,7 +96,7 @@ function send(s: Scene, x: number, z: number): SimEvent[] {
 }
 
 describe("Efua: Spirit", () => {
-  it("hangs where it is sent with nobody within its reach, and is gone 6 s after it came to hang", () => {
+  it("hangs where it is sent with nobody within its reach, and is gone 5 s after it came to hang", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 3);
@@ -149,14 +149,10 @@ describe("Efua: Spirit", () => {
     place(b, 5, 3);
     send(s, 0, 3);
     expect(s.pet.mode).toBe("hang");
-    const left = s.pet.modeTime;
     // The enemy walks into it.
     place(b, spirit.radius + b.radius - 0.05, 3);
     s.run(TICK_DT * 2);
     expect(spiritHost(s.state, s.pet)).toBe(b);
-    // The same clock runs on: sitting does not start it over.
-    expect(s.pet.modeTime).toBeLessThan(left);
-    expect(s.pet.modeTime).toBeGreaterThan(left - 0.1);
   });
 
   it("sits on her when she is the one it lands on", () => {
@@ -166,7 +162,6 @@ describe("Efua: Spirit", () => {
     place(b, 5, 3);
     send(s, -5, 3);
     expect(spiritHost(s.state, s.pet)).toBe(a);
-    expect(hasStatus(a, "unstoppable")).toBe(true);
     expect(statusOf(a, "haste")?.amount).toBe(hasteOf);
   });
 
@@ -177,8 +172,6 @@ describe("Efua: Spirit", () => {
     place(b, 0, 3);
     send(s, 0, 3);
     expect(statusOf(b, "weaken")?.amount).toBe(weakenOf);
-    s.run(3);
-    expect(statusOf(b, "weaken")?.amount).toBe(weakenOf);
     // Its blows land lighter meanwhile.
     const bolt = pyra.abilities.primary;
     if (bolt?.kind !== "projectile") throw new Error("expected Fire Bolt");
@@ -186,13 +179,13 @@ describe("Efua: Spirit", () => {
     s.press(1, "primary", a.x, a.z);
     s.run(0.8);
     expect(hp - a.hp).toBeCloseTo(bolt.onHit.damage * (1 - weakenOf), 5);
-    // Its time up (6 s from when it sat), the weakness goes with it.
-    s.run(cmd.duration - 3.8 + 0.5);
+    // Its time up, the weakness goes with it.
+    s.run(cmd.sit.duration);
     expect(s.pet.dead).toBe(true);
     expect(hasStatus(b, "weaken")).toBe(false);
   });
 
-  it("on an ally: control is thrown off at once, [unstoppable] and a haste for as long as it sits, both gone with it", () => {
+  it("on an ally: control is thrown off at once, and a haste for as long as it sits; nothing steadies them", () => {
     const s = scene("pyra", "grakk", "pyra");
     const [a, , ally] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit];
     place(a, -5, 3);
@@ -209,16 +202,16 @@ describe("Efua: Spirit", () => {
     expect(hasStatus(ally, "root")).toBe(false);
     // Control only: a debuff stays.
     expect(hasStatus(ally, "burn")).toBe(true);
-    expect(hasStatus(ally, "unstoppable")).toBe(true);
+    expect(hasStatus(ally, "unstoppable")).toBe(false);
     expect(statusOf(ally, "haste")?.amount).toBe(hasteOf);
     expect(hasStatus(ally, "weaken")).toBe(false);
-    // Both last while it sits, and end together with it.
+    // Thrown off once, not held off: the next stun lands.
+    applyStatus(ctx, ally, { id: "stun", duration: 0.1 }, { source: s.c[1]! });
+    expect(hasStatus(ally, "stun")).toBe(true);
     s.run(s.pet.modeTime - 0.1);
-    expect(hasStatus(ally, "unstoppable")).toBe(true);
     expect(statusOf(ally, "haste")?.amount).toBe(hasteOf);
     s.run(0.6);
     expect(s.pet.dead).toBe(true);
-    expect(hasStatus(ally, "unstoppable")).toBe(false);
     expect(hasStatus(ally, "haste")).toBe(false);
   });
 
@@ -237,6 +230,7 @@ describe("Efua: Spirit", () => {
     const hp = b.hp;
     // Its ally shoots the Spirit off it: the shot meets the Spirit, not the host.
     for (let i = 0; i < 4 && !s.pet.dead; i++) {
+      s.pet.modeTime = cmd.sit.duration;
       s.press(3, "primary", b.x, b.z);
       s.run(0.9);
     }
@@ -352,21 +346,36 @@ describe("Efua: Cowrie", () => {
     expect(a.cooldowns.secondary).toBeCloseTo(4 - 0.6 - cmd.feed.cutCooldown!.seconds, 5);
   });
 
-  it("never keeps it out more than 10 s in all", () => {
+  it("sitting has a time of its own, 3 s from when it sits, however long it hung, and R again is open for all of it", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 3);
-    place(b, 0, 3);
+    place(b, 6, -6);
     send(s, 0, 3);
-    // Nearly at its cap already: a hit can add only what is left of the 10 s.
-    s.pet.out = cmd.feed.cap - 0.7;
-    s.pet.modeTime = 0.65;
-    s.press(0, "primary", b.x, b.z);
-    s.run(0.6);
-    expect(s.pet.dead).toBe(false);
-    expect(s.pet.out + s.pet.modeTime).toBeCloseTo(cmd.feed.cap, 5);
+    expect(s.pet.mode).toBe("hang");
+    s.run(s.pet.modeTime - 0.2);
+    expect(s.pet.mode).toBe("hang");
+    // Taken up at its last moment by her, it sits its whole time.
+    place(a, 0, 3);
+    s.run(TICK_DT);
+    expect(spiritHost(s.state, s.pet)).toBe(a);
+    expect(s.pet.modeTime).toBeCloseTo(cmd.sit.duration, 1);
+    s.run(cmd.sit.duration - 0.1);
+    expect(spiritHost(s.state, s.pet)).toBe(a);
     s.run(0.2);
     expect(s.pet.dead).toBe(true);
+    // Sent straight onto an enemy, the same.
+    a.cooldowns.companion = 0;
+    a.energy = rules.energy.max;
+    place(a, -5, 3);
+    place(b, 1, 3);
+    s.press(0, "companion", b.x, b.z);
+    for (let i = 0; i < 120 && (s.pet.dead || s.pet.mode !== "sit"); i++) s.run(TICK_DT);
+    expect(spiritHost(s.state, s.pet)).toBe(b);
+    expect(s.pet.modeTime).toBeCloseTo(cmd.sit.duration, 1);
+    // R again is open for all of it.
+    s.run(cmd.sit.duration - 0.1);
+    expect(secondPressOf(a)?.slot).toBe("companion");
   });
 
   it("on her own back, any hit keeps it out longer, the orb and a companion too, and cuts no cooldown", () => {
@@ -385,7 +394,6 @@ describe("Efua: Cowrie", () => {
       expect(of(ev, "damage").some((e) => e.source === a.id), what).toBe(true);
       expect(s.pet.modeTime, what).toBeCloseTo(before - 0.7 + cmd.feed.seconds, 5);
       expect(a.cooldowns.secondary, what).toBeCloseTo(4 - 0.7, 5);
-      s.pet.out = 0;
     };
     place(b, 6, 6);
     hit("an enemy", () => b);
@@ -491,30 +499,39 @@ describe("Efua: Spirit Rush", () => {
     expect(hasStatus(b, "weaken")).toBe(false);
   });
 
-  it("tears off an ally onto an enemy, and when sitting on an enemy shoots from Efua's hand directly at the cursor", () => {
+  it("with the Spirit on somebody, friend or foe, is a plain shot from her hand: the Spirit stays, its host is not shoved, others are", () => {
     const s = scene("pyra", "grakk", "pyra");
-    const [a, b, ally] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit];
+    const [a, b, ally, b2] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    const shoot = (at: ChampionUnit) => {
+      a.cooldowns.secondary = 0;
+      const [x, hp] = [at.x, at.hp];
+      s.press(0, "secondary", at.x, at.z);
+      const ev = s.run(rush.castTime! + 0.6);
+      expect(of(ev, "projectileSpawn")).toHaveLength(1);
+      expect(hp - at.hp).toBe(rush.onHit.damage);
+      return at.x - x;
+    };
     place(a, -6, 3);
-    place(ally, -3, -3);
-    place(b, 1, -3);
-    send(s, -3, -3);
+    place(ally, -6, -3);
+    place(b, 1, 3);
+    place(b2, 9, -9);
+    send(s, ally.x, ally.z);
     expect(spiritHost(s.state, s.pet)).toBe(ally);
-    s.press(0, "secondary", b.x, b.z);
-    s.run(rush.castTime! + 0.6);
+    expect(shoot(b)).toBeCloseTo(rush.onHit.knockback!.distance, 1);
+    expect(spiritHost(s.state, s.pet)).toBe(ally);
+    s.run(cmd.sit.duration);
+    expect(s.pet.dead).toBe(true);
+    // On an enemy: that one is hurt and stays put, another is thrown.
+    a.cooldowns.companion = 0;
+    place(b, 1, 3);
+    send(s, b.x, b.z);
     expect(spiritHost(s.state, s.pet)).toBe(b);
-    expect(secondPressOf(a)?.slot).toBe("companion");
-    // The ally's haste goes with it.
-    s.run(0.5);
-    expect(hasStatus(ally, "haste")).toBe(false);
-    // Sitting on an enemy: RMB shoots directly from Efua's hand into that enemy while Spirit stays sitting.
-    s.a.cooldowns.secondary = 0;
-    place(b, 0, 3);
-    const hp = b.hp;
-    s.press(0, "secondary", b.x, b.z);
-    const ev = s.run(rush.castTime! + 0.6);
-    expect(of(ev, "projectileSpawn")).toHaveLength(1);
-    expect(hp - b.hp).toBe(rush.onHit.damage);
-    expect(b.x).toBeCloseTo(rush.onHit.knockback!.distance, 1);
+    expect(shoot(b)).toBeCloseTo(0, 2);
+    expect(spiritHost(s.state, s.pet)).toBe(b);
+    s.pet.modeTime = cmd.sit.duration;
+    place(b, 5, -5);
+    place(b2, 0, 3);
+    expect(shoot(b2)).toBeCloseTo(rush.onHit.knockback!.distance, 1);
     expect(spiritHost(s.state, s.pet)).toBe(b);
   });
 
@@ -1005,6 +1022,7 @@ describe("Efua: Spirit synergies", () => {
     expect(a.cast?.total).toBeCloseTo(rush.selfSpiritCastTime!, 5);
     s.run(rush.selfSpiritCastTime!);
     expect(a.cast).toBeNull();
-    expect(s.pet.mode).toBe("rush");
+    expect(s.pet.mode).toBe("sit");
+    expect(s.state.projectiles.some((p) => p.abilityId === rush.id)).toBe(true);
   });
 });

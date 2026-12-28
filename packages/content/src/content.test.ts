@@ -601,9 +601,12 @@ describe("champion content", () => {
           expect(cmd.sit.radius, c.companion!.id).toBeGreaterThan(0);
           expect(cmd.sit.reach, c.companion!.id).toBeGreaterThanOrEqual(cmd.sit.radius);
           expect(cmd.sit.behind, c.companion!.id).toBeLessThanOrEqual(c.stats.radius);
-          expect(cmd.feed.cap, c.companion!.id).toBeGreaterThan(cmd.duration);
+          expect(cmd.sit.duration, c.companion!.id).toBeGreaterThan(cmd.yank.windup);
           expect(cmd.feed.seconds, c.companion!.id).toBeGreaterThan(0);
-          expect(c.abilities[cmd.feed.slot]!.kind, c.companion!.id).toBe("projectile");
+          // Fed without a miss, it still runs out: a hit adds less than the time to the next one.
+          const feed = c.abilities[cmd.feed.slot]!;
+          expect(feed.kind, c.companion!.id).toBe("projectile");
+          expect(cmd.feed.seconds, c.companion!.id).toBeLessThan((feed.castTime ?? 0) + feed.cooldown);
           if (cmd.feed.cutCooldown) {
             expect(cmd.feed.cutCooldown.seconds, c.companion!.id).toBeGreaterThan(0);
             expect(c.abilities[cmd.feed.cutCooldown.slot], c.companion!.id).toBeDefined();

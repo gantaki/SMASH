@@ -544,11 +544,12 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    */
   jump?: { radius: number };
   /**
-   * With its caster's own spirit out (the `spirit` command; flying to its point, hanging or sitting on anybody), the
-   * shot does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,
+   * With its caster's own spirit out and on nobody (the `spirit` command; flying to its point or hanging), the shot
+   * does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,
    * this shot's `range` at its `speed`, over what stands on the floor. The first enemy it touches takes `onHit`,
    * thrown the way it flies, and the spirit sits on it if it is a champion; touching nobody, it hangs where its flight
-   * ends for the time it had left. With no spirit out it is a plain shot (Efua's Spirit Rush).
+   * ends for the time it had left. With no spirit out, or one that sits on somebody, it is a plain shot, and the enemy
+   * the spirit sits on is hurt by it but not shoved: throwing them is the spirit's own `yank` (Efua's Spirit Rush).
    */
   companionCharge?: boolean;
   /** Wind-up in seconds while the caster's Spirit sits on the caster herself. */
@@ -1782,10 +1783,10 @@ export type CompanionCommand =
    * - On an enemy: every `interval` seconds it puts `enemy.status` on it (each lasting a little longer than the
    *   interval), and a status that walks its bearer (a fear) put on that enemy by its owner's burst lasts
    *   `enemy.fearLonger` longer (0.5: half as long again).
-   * - On an ally or its owner: control is thrown off and `ally.landed` goes on at once, and `ally.status` every
-   *   `interval` seconds while it sits.
-   * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it out `seconds` longer; it is never out more
-   *   than `cap` seconds in all. Optional `cutCooldown` reduces a button's cooldown on that hit.
+   * - On an ally or its owner: control is thrown off at once, and `ally.status` goes on every `interval` seconds while
+   *   it sits.
+   * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it there `seconds` longer; on its own side, a
+   *   hit on anything does. Optional `cutCooldown` reduces a button's cooldown on a hit on the enemy it sits on.
    * - `yank`: pressing R again while the spirit sits on an enemy winds up `windup` seconds and throws that host along
    *   the cursor (`onHit`), leaving the spirit hanging where they stood.
    * `leash`: the link to its owner. Once it hangs, sits or flies for a shot and is further than `range` meters from
@@ -1800,13 +1801,14 @@ export type CompanionCommand =
       /**
        * It sits on a champion of its own side whose middle is within `radius` of where it is sent, or that touches it as
        * it hangs; on an enemy within `reach` meters of it either way. `behind`: sitting, it is on its host's back, this far
-       * behind the host's middle (a shot from in front meets the host first).
+       * behind the host's middle (a shot from in front meets the host first). `duration`: how long it sits, from the
+       * moment it does, however long it had waited (`duration` of the command is that wait).
        */
-      sit: { radius: number; reach: number; behind: number };
+      sit: { radius: number; reach: number; behind: number; duration: number };
       interval: number;
       enemy: { status: readonly StatusSpec[]; fearLonger: number };
       ally: { status: readonly StatusSpec[] };
-      feed: { slot: AbilitySlot; seconds: number; cap: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
+      feed: { slot: AbilitySlot; seconds: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
       yank: { windup: number; onHit: OnHit };
       leash: { range: number; strain: number };
     }

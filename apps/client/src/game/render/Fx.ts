@@ -662,9 +662,12 @@ export class Fx {
   /** The circle of a burst that is wound up: a rim of `radius` and a fill that grows to it (sync scales `progress`). */
   private burstCast(u: ChampionUnit, a: Ability, radius: number): CastView {
     const group = new THREE.Group();
-    const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
+    // A wave that thins out on its way (Efua's Masquerade) is told quietly: over so wide a circle a full fill outshines
+    // the blow, and most of what it covers is hardly struck.
+    const quiet = a.kind === "nova" && a.wave?.falloff ? 0.35 : 1;
+    const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3 * quiet, true));
     fill.position.y = 0.005;
-    group.add(this.rim(radius, this.teamColor(u.team), 0.1), fill);
+    group.add(this.rim(radius, this.teamColor(u.team), 0.1 * quiet), fill);
     this.group.add(group);
     return { group, abilityId: a.id, progress: fill, kind: a.kind };
   }
@@ -1502,8 +1505,8 @@ export class Fx {
             const share = castChargeShare(state, u);
             // Filled, and as long as the shot would go now: it grows with the draw.
             this.setCastLane(v, chargedReach(a, share)!, { full: holdFull(share, a.charge.time) });
-          } else if (a.kind === "projectile" && a.companionCharge && spiritOf(state, u) && spiritOf(state, u)!.mode !== "yank" && !spiritEnemyHost(state, u)) {
-            // Her Spirit is what will fly (hanging or on an ally): the lane leaves from it, toward the cursor.
+          } else if (a.kind === "projectile" && a.companionCharge && spiritOf(state, u) && !["yank", "sit"].includes(spiritOf(state, u)!.mode)) {
+            // Her Spirit is what will fly (it hangs, or is on its way): the lane leaves from it, toward the cursor.
             const q = pos(spiritOf(state, u)!);
             v.group.position.set(q.x, 0.04, q.z);
             v.group.rotation.y = Math.atan2(u.aim.x - q.x, u.aim.z - q.z);

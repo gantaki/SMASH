@@ -168,8 +168,8 @@ jar's own end lets him out: its time, his side's break (no stun), an enemy's bre
 Efua's Spirit (the `spirit` command, `packages/sim/src/spirit.ts`;
 [ADR 0065](adr/0065-a-spirit-that-sits-without-being-inside.md)). Sent to a point, it **sits** on the champion nearest
 that point, an enemy within `sit.reach` (3 m) of it or one of its own side within `sit.radius` (1.5 m), and otherwise
-**hangs** there; hanging, it leaps onto the first enemy to come within `sit.reach`, or sits on the first friend to touch it. It is out `duration` (6 s) from the first time it hangs or sits, on one clock
-whatever it does.
+**hangs** there; hanging, it leaps onto the first enemy to come within `sit.reach`, or sits It hangs for `duration` (5 s); each time it sits it has `sit.duration` (3 s) of its
+own, however long it had hung.
 
 - **Sitting is not being inside.** It stays on the field, on its host's back (`sit.behind`, 0.6 m behind the host's
   middle), and goes where the host goes. It can be struck there: a shot from behind meets it first, one from in front
@@ -178,15 +178,16 @@ whatever it does.
   host was. Nothing shoves it or holds it while it hangs, sits or flies.
 - **On an enemy**: `enemy.status` (a 30% `weaken`) is put on every `interval`, so it ends soon after the Spirit is off;
   a fear her burst puts on that enemy lasts `enemy.fearLonger` (30%) longer.
-- **On an ally or herself**: control is thrown off at once (control only, not debuffs), and `ally.status` (`unstoppable`
-  and a 25% `haste`) holds while it sits. The status tag counts down the Spirit's own time.
-- **`feed`**: a hit of the named button (her Cowrie) on the enemy it sits on keeps it out 0.5 s longer, never more
-  than `cap` (10 s) out in all, and brings `cutCooldown`'s button back sooner. On its own side a hit on anything counts
+- **On an ally or herself**: control is thrown off at once (control only, not debuffs), and `ally.status` (a 25% `haste`)
+  holds while it sits. The status tag counts down the Spirit's own time.
+- **`feed`**: a hit of the named button (her Cowrie) on the enemy it sits on keeps it there 0.5 s longer (less than
+  the time to the next shell: it runs out all the same) and brings `cutCooldown`'s button back sooner. On its own side a hit on anything counts
   (a companion, the orb), for the time alone.
-- **Her shot is the Spirit** (`ProjectileAbility.companionCharge`): from wherever it is it flies toward the cursor,
-  over what stands on the floor, the shot's range at its speed; the first enemy it touches takes the shot's on-hit,
+- **Her shot is the Spirit** (`ProjectileAbility.companionCharge`) while it hangs or is on its way: it flies toward the
+  cursor, over what stands on the floor, the shot's range at its speed; the first enemy it touches takes the shot's on-hit,
   thrown the way it flies (the orb too; a crate is sent on and does not stop it), and it sits on a champion it struck.
-  The fighter it tore off is passed, not struck. Touching nobody, it hangs where the flight ends.
+  Touching nobody, it hangs where the flight ends. While it sits on somebody the shot leaves her hand and the Spirit stays;
+  the enemy it sits on takes the damage and no shove (`spiritHolds`).
 - **The link** (`leash`): hanging, sitting or flying for her shot, a Spirit further than `range` (15 m) from her is gone at
   once (`companionLeave` with `snapped`), and what it gave its host with it. The shot it flies for ends where the link
   does: it hangs there. From `strain` (11 m) on the link is drawn redder, thinner and trembling.

@@ -316,9 +316,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
         }
       } else if (kind === "efua_rush") {
         const pet = spiritOf(c.state, u);
-        const host = pet && spiritHost(c.state, pet);
-        // Off a friend or from where it hangs it is the Spirit that flies; otherwise the shot is in her hand.
-        if (pet && (!host || host.team === u.team)) rushing.set(unit, { k, dx, dz });
+        // From where it hangs it is the Spirit that flies; with it on somebody, or not out, the shot is in her hand.
+        if (pet && pet.mode !== "sit" && pet.mode !== "yank") rushing.set(unit, { k, dx, dz });
         else {
           e.charge(h.x, h.y, h.z, k, 1.15, 7, seed);
           e.faces.add(pet ? "small" : "spirit", h.x - dx * 0.4 * k, h.y, h.z - dz * 0.4 * k, SIZE.hand + 0.45 * k, { eyes: 0.8 + k, heat: k, yaw: TAU * smooth(clamp01(k * 1.25)), seed });

@@ -59,7 +59,7 @@ function riddenClock(state: MatchState, u: Unit): { ids: readonly StatusId[]; cl
   const cmd = owner?.kind === "champion" ? getChampion(owner.champion).companion?.command : undefined;
   if (!pet || cmd?.kind !== "spirit") return null;
   const given = pet.team === u.team ? cmd.ally.status : cmd.enemy.status;
-  return { ids: given.map((s) => s.id), clock: { time: pet.modeTime, total: Math.max(cmd.duration, pet.modeTime) } };
+  return { ids: given.map((s) => s.id), clock: { time: pet.modeTime, total: Math.max(cmd.sit.duration, pet.modeTime) } };
 }
 
 /** The tag over a living unit right now, or null when its name stays. */

@@ -64,8 +64,8 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   round it on an enemy too and the Cowrie grew to r 0.5: **72% on normal, 81% on hard**, the top of the pack again on hard.
   She loses to Borza (30%), Pyra, Hystrix and Rosmar (40%) on normal, to Rosmar (40%) and Hystrix (45%) on hard; Krom,
   Jana and Solara hardly take a match off her. Spirit Rush is a strong shove now: a slam every third round, where there
-  were none. **What these runs do not measure**: a bot never puts the Spirit on itself, so `unstoppable` for as long as it
-  sits (6 to 10 s) was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
+  were none. Since then the Spirit was shortened (it hangs 5 s and sits 3 s, R 11 s), its
+  `unstoppable` taken off and its yank made 5 m; not played again. **What these runs do not measure**: a bot never puts the Spirit on itself, so what it gives her was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
 - **Solara and Krom are at the floor.** Solara deals the least damage of the melee kits, and what she heals and shields (4 a
   second) covers half of what she takes (8); much of her kit is for a friend who is not there in a duel. Krom swings his
   Maul every four seconds or so, the other melee kits their basic attack every one and a half to three: he is seldom in

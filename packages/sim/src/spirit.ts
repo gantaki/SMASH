@@ -64,11 +64,10 @@ export function spiritEnemyHost(state: MatchState, owner: ChampionUnit): Champio
 export const spiritOn = (state: MatchState, host: ChampionUnit): CompanionUnit | undefined =>
   state.units.find((u): u is CompanionUnit => u.kind === "companion" && !u.dead && u.mode === "sit" && u.target === host.id);
 
-/** Its clock starts the first time it hangs or sits on a summons: `duration` seconds out from then, whatever it does. */
+/** Its clock starts the first time it hangs or flies for a shot on a summons; sitting has a time of its own (`sit`). */
 function startClock(c: CompanionUnit, cmd: SpiritCommand): void {
   if (c.mode === "hang" || c.mode === "sit" || c.mode === "rush" || c.mode === "yank") return;
   c.modeTime = cmd.duration;
-  c.out = 0;
 }
 
 /** Direction to yank `host`: toward `owner`'s cursor if aimed off the host (>= 0.7 m), else away from `owner`. */
@@ -106,10 +105,11 @@ function ride(c: CompanionUnit, host: ChampionUnit, cmd: SpiritCommand): void {
 }
 
 /**
- * It sits on `host` for the time it has left. On its own side (an ally, its owner) control is thrown off at once. What it gives while it sits is put on at once and then on its clock (`sitting`).
+ * It sits on `host` for `sit.duration`, however long it had waited. On its own side (an ally, its owner) control is
+ * thrown off at once. What it gives while it sits is put on at once and then on its clock (`updateSpirit`).
  */
 function sit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand, host: ChampionUnit): void {
-  startClock(c, cmd);
+  c.modeTime = cmd.sit.duration;
   c.mode = "sit";
   c.target = host.id;
   c.forced = null;
@@ -151,7 +151,6 @@ export function settleSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cm
 /** The time it is out runs down; returns whether it is over (the spirit has left). */
 function runClock(ctx: Ctx, c: CompanionUnit): boolean {
   c.modeTime -= ctx.dt;
-  c.out += ctx.dt;
   if (c.modeTime > 0) return false;
   leave(ctx, c);
   return true;
@@ -242,21 +241,17 @@ function rushOf(owner: ChampionUnit): RushAbility | undefined {
 }
 
 /**
- * Its owner's shot is the spirit itself (ProjectileAbility.companionCharge): from where it is (on its way, hanging or
- * sitting on anybody) it tears off toward the cursor, the shot's range at its speed. Returns whether there was a
- * spirit out to send; with none, the shot leaves its owner's hand.
+ * Its owner's shot is the spirit itself (ProjectileAbility.companionCharge): from where it is (on its way or hanging) it
+ * tears off toward the cursor, the shot's range at its speed. Returns whether there was a spirit to send: with none out,
+ * or one that sits on somebody (friend or foe) and stays there, the shot leaves its owner's hand.
  */
 export function rushSpirit(ctx: Ctx, owner: ChampionUnit, a: RushAbility): boolean {
   const c = spiritOf(ctx.state, owner);
   const cmd = spiritCommand(owner);
-  if (!c || !cmd || c.mode === "yank") return false;
-  const left = spiritHost(ctx.state, c);
-  // Sitting on an enemy: Efua shoots from her own hand into the weakened enemy while the Spirit stays sitting.
-  if (left && left.team !== c.team) return false;
+  if (!c || !cmd || c.mode === "yank" || c.mode === "sit") return false;
   const dx = owner.aim.x - c.x;
   const dz = owner.aim.z - c.z;
   const d = Math.hypot(dx, dz);
-  // The host it tears off is not what it flies at: it passes it, and can come back to it only on another press.
   startClock(c, cmd);
   c.mode = "rush";
   c.target = -1;
@@ -265,7 +260,7 @@ export function rushSpirit(ctx: Ctx, owner: ChampionUnit, a: RushAbility): boole
   c.rollZ = d > AIM_EPS ? dz / d : Math.cos(owner.face);
   c.travel = a.range;
   c.kickSpeed = a.speed;
-  c.rolledOver = left ? [left.id] : [];
+  c.rolledOver = [];
   c.face = Math.atan2(c.rollX, c.rollZ);
   ctx.events.push({ t: "companionSpirit", unit: c.id, host: -1, x: c.x, z: c.z, rush: { dx: c.rollX, dz: c.rollZ } });
   return true;
@@ -330,7 +325,7 @@ export function burstOnHit(state: MatchState, owner: ChampionUnit, target: Targe
 
 /**
  * A shot of `owner`'s landed on `target` (projectiles.ts): if it is the button the command's `feed` names, the spirit
- * stays out `seconds` longer, never more than `cap` seconds out in all. Sitting on an enemy, for a hit on that enemy
+ * stays where it sits `seconds` longer. Sitting on an enemy, for a hit on that enemy
  * (which also brings the button of `cutCooldown` back sooner); on its own side, for a hit on anything (the orb, a
  * companion).
  */
@@ -341,8 +336,18 @@ export function feedSpirit(state: MatchState, owner: ChampionUnit, target: Targe
   if (!cmd || !host || !abilityId || (host.team !== owner.team && host !== target)) return;
   const fed = kitAbility(owner, cmd.feed.slot);
   if (fed?.id !== abilityId && fed?.ex?.id !== abilityId) return;
-  c.modeTime = Math.max(c.modeTime, Math.min(c.modeTime + cmd.feed.seconds, cmd.feed.cap - c.out));
+  c.modeTime += cmd.feed.seconds;
   if (cmd.feed.cutCooldown && host === target) {
     owner.cooldowns[cmd.feed.cutCooldown.slot] = Math.max(0, owner.cooldowns[cmd.feed.cutCooldown.slot] - cmd.feed.cutCooldown.seconds);
   }
+}
+
+/**
+ * A shot its owner's spirit would fly for (ProjectileAbility.companionCharge), thrown by hand because the spirit sits on
+ * `target`: it hurts them and does not shove them. Throwing its host is the spirit's own (`yank`).
+ */
+export function spiritHolds(state: MatchState, owner: ChampionUnit, target: Target, abilityId: string | null): boolean {
+  const c = spiritOf(state, owner);
+  if (!c || target === "orb" || c.target !== target.id || (c.mode !== "sit" && c.mode !== "yank")) return false;
+  return !!abilityId && rushOf(owner)?.id === abilityId;
 }

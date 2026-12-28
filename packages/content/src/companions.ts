@@ -557,19 +557,21 @@ export const spirit: CompanionDef = {
   command: {
     kind: "spirit",
     maxRange: 11,
-    duration: 6,
+    // Waiting on the floor; on somebody's back its time begins anew (`sit.duration`).
+    duration: 5,
     // On its host's back: the host's own shots and blows leave from in front of it, so striking it off is for the
     // host's ally, or for what the host does round its own feet.
-    sit: { radius: 1.5, reach: 3, behind: 0.6 },
+    sit: { radius: 1.5, reach: 3, behind: 0.6, duration: 3 },
     // Put on again every quarter second, for a little longer than that: once it is off its host, so are they.
     interval: 0.25,
     enemy: { status: [{ id: "weaken", amount: 0.3, duration: 0.4 }], fearLonger: 0.3 },
-    ally: { status: [{ id: "unstoppable", duration: 0.4 }, { id: "haste", amount: 0.25, duration: 0.4 }] },
-    // Aimed fire holds the hex: half a second a hit (10 s max) and cuts Spirit Rush's cooldown. On her own side it is
+    ally: { status: [{ id: "haste", amount: 0.25, duration: 0.4 }] },
+    // Aimed fire holds the hex: half a second a hit (a shell comes every 0.8 s, so it runs out all the
+    // same) and cuts Spirit Rush's cooldown. On her own side it is
     // held by a hit on anything at all, the orb and a companion too, for the half second alone.
-    feed: { slot: "primary", seconds: 0.5, cap: 10, cutCooldown: { slot: "secondary", seconds: 0.5 } },
+    feed: { slot: "primary", seconds: 0.5, cutCooldown: { slot: "secondary", seconds: 0.5 } },
     // Second press of R while sitting on an enemy: telegraphed wind-up, then yanks the host toward the cursor and leaves.
-    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 4, duration: 0.22 } } },
+    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 5, duration: 0.25 } } },
     leash: SPIRIT_LEASH,
   },
   vfx: { code: "efua_spirit" },
