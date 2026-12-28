@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { denialText } from "./denial.ts";
+import { SOUNDS } from "../../audio/manifest.ts";
+import { denialSound, denialText } from "./denial.ts";
 
 describe("a refused press", () => {
+  it("distinguishes a cooldown, low energy, a blocking status and an empty drum", () => {
+    const cues = (["cooldown", "energy", "blocked", "reload"] as const).map(denialSound);
+    expect(cues).toEqual(["denied", "energy_short", "blocked", "drum_empty"]);
+    for (const cue of cues) expect(SOUNDS[cue]).toBeDefined();
+  });
+
   it("shows the seconds left, rounded up, never 0", () => {
     expect(denialText("cooldown", 1.42)).toBe("1.5");
     expect(denialText("cooldown", 1.4)).toBe("1.4");

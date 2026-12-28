@@ -97,7 +97,8 @@ describe("combat sound allocation", () => {
         return { pan, connect() {}, disconnect() {} };
       },
     };
-    const buffers = new Map(["wisp_shot", "counter_stance", "ult_cast", "wood_hit", "slam", "ferro_lock", "hex_warn", "hunt_mark", "web_land", "gulp_chomp"].map(id => [id, [{}]]));
+    const buffers = new Map(["wisp_shot", "counter_stance", "ult_cast", "wood_hit", "slam", "ferro_lock", "hex_warn", "hunt_mark", "web_land", "gulp_chomp",
+      "energy_short", "press_warn", "rift_warn", "mask_resonate", "blocked"].map(id => [id, [{}]]));
     Object.assign(audio, { ctx, buses: {}, buffers });
     return { audio, sources, pans, ctx };
   }
@@ -120,6 +121,18 @@ describe("combat sound allocation", () => {
       expect(audio.play(id), id).toBeTruthy();
     expect(sources.filter(s => s.stop.mock.calls.length)).toHaveLength(5);
     expect(audio.play("wisp_shot", { emitter: 25 })).toBeNull();
+  });
+
+  it("keeps the two arena warnings, a mask response and refused presses audible under load", () => {
+    const { audio, sources, ctx } = mixer();
+    for (let emitter = 0; emitter < 24; emitter++) expect(audio.play("wisp_shot", { emitter })).toBeTruthy();
+    for (const id of ["rift_warn", "press_warn", "mask_resonate", "energy_short", "blocked"]) {
+      expect(audio.play(id), id).toBeTruthy();
+      expect(audio.play(id), id).toBeNull();
+    }
+    expect(sources.filter(s => s.stop.mock.calls.length)).toHaveLength(5);
+    ctx.currentTime += 0.2;
+    expect(audio.play("energy_short")).toBeTruthy();
   });
 
   it("steals debris first and never releases a replacement when the stopped tail ends", () => {

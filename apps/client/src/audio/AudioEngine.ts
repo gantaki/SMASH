@@ -36,10 +36,11 @@ interface ActiveVoice {
   stop: () => void;
 }
 
-const CONTROL = new Set(["wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full", "heartbeat",
+const CONTROL = new Set(["denied", "energy_short", "blocked", "drum_empty", "press_warn", "rift_warn",
+  "wall_contact", "iron_contact", "drum_ready", "cable_snap", "slam", "stun_wall", "stun", "counter_trigger", "counter_break", "hurt", "shield_block", "energy_full", "heartbeat",
   "hex_warn", "ferro_lock", "ferro_collapse", "hunt_mark", "hunt_snap", "pleat_out", "pleat_return"]);
 // Confirmed changes of state beat ordinary releases when every source is occupied.
-const STATE_CUES = new Set(["web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "seal_stop"]);
+const STATE_CUES = new Set(["mask_pull", "mask_swap", "mask_resonate", "web_hang", "web_land", "gulp_chomp", "gulp_shot", "gulp_eject", "heave_grip", "anchor_clang", "seal_stop"]);
 const AMBIENT = new Set(["stone_hit", "wood_hit", "wood_break", "stone_break", "crate_bump"]);
 
 function voiceRank(id: string, def: SoundDef, opts: PlayOptions): number {
@@ -315,7 +316,9 @@ export class AudioEngine {
       // Presentation-only randomness; the simulation never sees it.
       source.playbackRate.value = clamp((opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * spread), 0.25, 4);
       const gain = ctx.createGain();
-      gain.gain.value = clamp(def.volume * (opts.volume ?? 1), 0, 2);
+      // Keep local actions clear of scenery without turning down enemy telegraphs, cues or voices.
+      const trim = def.bus !== "sfx" ? 1 : opts.focus === "local" ? 1.08 : AMBIENT.has(id) ? 0.86 : 1;
+      gain.gain.value = clamp(def.volume * (opts.volume ?? 1) * trim, 0, 2);
       source.connect(gain);
       let tail: AudioNode = gain;
       if (opts.pan !== undefined && typeof ctx.createStereoPanner === "function") {

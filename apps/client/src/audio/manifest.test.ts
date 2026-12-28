@@ -6,6 +6,29 @@ import { MENU_MUSIC, MUSIC, MUSIC_IDS, SOUNDS } from "./manifest.ts";
 
 const ASSETS = fileURLToPath(new URL("../../../../assets", import.meta.url));
 
+it("ships every variant, including menu, material, arena and event-only cues", () => {
+  for (const [id, sound] of Object.entries(SOUNDS)) {
+    expect(sound.files.length, id).toBeGreaterThan(0);
+    expect(new Set(sound.files).size, id).toBe(sound.files.length);
+    for (const file of sound.files) expect(existsSync(ASSETS + file), file).toBe(true);
+  }
+});
+
+it("keeps Efua's kit distinct and uses separate pickup and hazard cues", () => {
+  for (const id of ["mask_hit", "mask_shell", "wood_hit", "stone_hit", "iron_contact", "shard_take"]) {
+    expect(SOUNDS[id]?.files.length, id).toBe(3);
+  }
+  for (const group of [
+    ["ui_click", "ui_select", "ui_start"],
+    ["health_take", "shard_take", "essence_take"],
+    ["press_warn", "press_move", "rift_warn", "rift_erupt"],
+    ["mask_feed", "mask_swap", "mask_pull", "mask_ally", "mask_foe", "mask_resonate", "mask_terror"],
+  ]) {
+    const files = group.map(id => SOUNDS[id]!.files[0]);
+    expect(new Set(files).size).toBe(group.length);
+  }
+});
+
 describe("music", () => {
   it("has a file for every track", () => {
     for (const def of Object.values(MUSIC)) expect(existsSync(ASSETS + def.file), def.file).toBe(true);
