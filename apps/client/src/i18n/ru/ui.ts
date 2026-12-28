@@ -27,7 +27,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Pushes the target away. Strong pushes interrupt casts and can cause a wall slam.": "Сдвигает цель. Сильное отбрасывание прерывает умения и может впечатать в стену.",
   "A strong push into a hard wall briefly stuns the target. Wood gives way instead.": "Сильное отбрасывание в твёрдую стену ненадолго оглушает цель. При столкновении с деревом оглушения нет.",
   "Hits, damage and control miss you. Shots pass through you.": "Ты не получаешь урон и не поддаёшься контролю. Снаряды пролетают насквозь.",
-  "She stands still for a full second to cast Masquerade.": "Во время подготовки Masquerade целую секунду стоит на месте.",
+  "She stands still for over a second to cast Masquerade.": "Во время подготовки Masquerade больше секунды стоит на месте.",
   "Slow the enemy in the circle, then follow up with Spirit Rush.": "Замедли врага в круге и добей с помощью Spirit Rush.",
   "Hit the Spirit’s host, then use Dread for a longer fear.": "Попади по носителю духа и продли испуг с помощью Dread.",
   "Combos": "Связки",

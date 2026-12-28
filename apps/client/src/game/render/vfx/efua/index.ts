@@ -18,7 +18,7 @@ const code = (id?: string | null): string | undefined => {
   return c?.startsWith("efua_") ? c : undefined;
 };
 // `puff`: what Shroud leaves behind; its mist is drawn with the blink.
-const claimed = new Set<SimEvent["t"]>(["abilityFire", "blink", "puff", "nova", "buff", "groundSpawn", "groundBurst", "companionAttack"]);
+const claimed = new Set<SimEvent["t"]>(["abilityFire", "blink", "puff", "nova", "groundSpawn", "groundBurst", "companionAttack"]);
 
 /** How high the Spirit is drawn: hanging or on its way, and over the shoulder of who it sits on. */
 const HANG = 1.75;
@@ -26,8 +26,8 @@ const SIT = 1.8;
 /** How long it takes from her hand to its full size, and back into her hand once it is dismissed (s). */
 const GROW = 0.3;
 const RECALL = 0.35;
-/** How long a mark of Masquerade's is let last if its `weaken` is renewed by something else of hers (s). */
-const MARK = 4;
+/** The longest a mark of Masquerade's lasts: her Mask Circle may put the same `lento` on again (s). */
+const MARK = 5;
 
 const SNAP = rgb("#ff6a4d");
 const SNAP_DARK = rgb("#7a1410");
@@ -294,6 +294,7 @@ export const efuaFx: ChampionFxFactory = (kit) => {
       const h = hand(u, c);
       if (a.kind === "groundAoe") e.charge(h.x, h.y, h.z, k, 0.8, 4, seed);
       else if (a.kind === "blink") e.charge(x, 1.1, z, k, 1.5, 6, seed);
+      else if (kind === "efua_masquerade" && a.kind === "nova") e.masque(x, z, a.radius, k, seed);
       else if (a.kind === "nova") {
         e.charge(x, 1.1, z, k, a.radius * 0.48, 6, seed);
         const pet = hangingSpirit(c.state, u);
@@ -301,8 +302,7 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           const q = c.pos(pet);
           e.charge(q.x, HANG, q.z, k, 1.6, 6, seed + 4);
         }
-      } else if (a.kind === "buff") e.masque(x, z, a.radius, k, seed);
-      else if (kind === "efua_rush") {
+      } else if (kind === "efua_rush") {
         const pet = spiritOf(c.state, u);
         const host = pet && spiritHost(c.state, pet);
         // Off a friend or from where it hangs it is the Spirit that flies; otherwise the shot is in her hand.
@@ -340,6 +340,11 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           break;
         }
         case "nova": {
+          if (code(ev.abilityId) === "efua_masquerade") {
+            const a = abilityById(ev.abilityId);
+            if (a?.kind === "nova" && a.wave) e.masqueBurst(ev.x, ev.z, ev.radius, a.wave.duration);
+            break;
+          }
           if (code(ev.abilityId) !== "efua_dread") break;
           const ex = ev.abilityId.endsWith(".ex");
           e.front(ev.x, ev.z, ev.radius, 0.48);
@@ -399,6 +404,7 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           const s = spirits.get(ev.target);
           if (s) s.hurt = c.time;
           const kind = code(ev.abilityId);
+          if (kind === "efua_masquerade" && championById(c.state, ev.target)) marks.set(ev.target, { source: ev.source, at: c.time });
           if (c.hidden.has(ev.target) || (kind !== "efua_cowrie" && kind !== "efua_rush")) break;
           if (kind === "efua_rush") {
             e.front(ev.x, ev.z, 1.5, 0.3);
@@ -414,17 +420,6 @@ export const efuaFx: ChampionFxFactory = (kit) => {
           if (fed) {
             e.front(ev.x, ev.z, 1.4, 0.34, { gold: true });
             e.spill(ev.x, 1.2, ev.z, 10, 3, { vy: 2 }, true);
-          }
-          break;
-        }
-        case "buff": {
-          if (code(ev.abilityId) !== "efua_masquerade" || c.hidden.has(ev.unit)) break;
-          e.masqueBurst(ev.x, ev.z, ev.radius);
-          const team = unitById(c.state, ev.unit)?.team;
-          for (const u of c.state.units) {
-            if (u.kind !== "champion" || !onField(u) || Math.hypot(u.x - ev.x, u.z - ev.z) > ev.radius + u.radius) continue;
-            if (u.team !== team) marks.set(u.id, { source: ev.unit, at: c.time });
-            else if (!c.hidden.has(u.id)) e.front(u.x, u.z, 1.4, 0.5, { gold: true });
           }
           break;
         }
@@ -458,18 +453,19 @@ export const efuaFx: ChampionFxFactory = (kit) => {
         if (!u || u.dead) lose(id, s, c);
         spirits.delete(id);
       }
-      // One of them stays over everybody Masquerade caught, while they are weakened by it.
+      // One of them stays over everybody Masquerade caught, while their cooldowns drag.
       for (const [id, m] of marks) {
         const u = championById(state, id);
         const t = time - m.at;
-        if (!u || !onField(u) || t > MARK || statusOf(u, "weaken")?.source !== m.source) {
+        const held = u && statusOf(u, "lento");
+        if (!u || !onField(u) || t > MARK || held?.source !== m.source) {
           marks.delete(id);
           continue;
         }
         if (c.hidden.has(id)) continue;
         const p = c.pos(u);
         const k = easeOut(t / 0.25);
-        const a = k * (1 - ss(MARK - 0.3, MARK, t));
+        const a = k * ss(0, 0.3, Math.min(held.time, MARK - t));
         // At the shoulder and a little toward the camera: over the head it is lost behind the head and the health bar.
         e.faces.add("small", p.x + 0.85, mix(2.9, 1.9, k) + 0.05 * Math.sin(time * 3 + id), p.z + 0.25, mix(1.3, SIZE.mark, k), { a, eyes: 1.4, heat: 0.45, tilt: Math.sin(time * 2 + id) * 0.1, yaw: -0.35 + Math.sin(time * 1.6 + id) * 0.4, seed: id });
         e.floors.add(FLOOR.mist, p.x, p.z, u.radius + 0.35, 0.4, 0.5 * a, id);

@@ -1,7 +1,7 @@
 // Efua, the spirit sorceress (docs/champions/efua.md): a Spirit that hangs where it is sent or sits on a fighter (a
 // weakened enemy, a steadied friend), a shell that keeps it on, a charge that leaves from the Spirit and shoves along
-// its flight, a blink, a fear burst that goes off round the hanging Spirit too, a delayed circle that roots, and a
-// circle round her that weakens and silences the enemies in it and steadies her side.
+// its flight, a blink, a fear burst that goes off round the hanging Spirit too, a delayed circle that slows, and a
+// wave out of her that hurts, slows and silences the less the further it has run.
 import { describe, expect, it } from "vitest";
 import { efua, pyra, rules, spirit, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, isImmaterial, isReady, secondPressOf, spiritHost, spiritOn, statusOf, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -77,7 +77,7 @@ if (shroud.kind !== "blink") throw new Error("expected the Shroud");
 if (dread.kind !== "nova" || !dread.companionBurst) throw new Error("expected Dread");
 if (terror.kind !== "nova" || !terror.companionBurst) throw new Error("expected Terror");
 if (circle.kind !== "groundAoe") throw new Error("expected the Mask Circle");
-if (masquerade.kind !== "buff" || !masquerade.blast) throw new Error("expected Masquerade");
+if (masquerade.kind !== "nova" || !masquerade.wave?.falloff) throw new Error("expected Masquerade");
 if (cmd.kind !== "spirit") throw new Error("expected the Spirit");
 
 const fearOf = dread.onHit.status!.find((x) => x.id === "fear")!.duration;
@@ -424,17 +424,19 @@ describe("Efua: Spirit Rush", () => {
     expect(statusOf(b, "weaken")?.amount).toBe(weakenOf);
   });
 
-  it("is a weak shove (1.8 m): into a wall it bumps/stops without slamming", () => {
+  it("is a strong shove (2.5 m): into a wall it slams, and the Spirit sits on whom it slammed", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 4);
     place(b, 5, -5);
     send(s, 2, 2);
-    // A concrete wall stands at x = 8 (1.8 m shove from x = 5.5 does not slam).
+    // A concrete wall stands at x = 8.
+    expect(rush.onHit.knockback!.distance).toBeGreaterThanOrEqual(rules.impact.minShove);
     place(b, 5.5, 2);
     s.press(0, "secondary", b.x, b.z);
     const ev = s.run(rush.castTime! + 0.6);
-    expect(of(ev, "status").some((e) => e.unit === b.id && e.status === "stun")).toBe(false);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([b.id]);
+    expect(of(ev, "status").some((e) => e.unit === b.id && e.status === "stun")).toBe(true);
     expect(spiritHost(s.state, s.pet)).toBe(b);
   });
 
@@ -497,7 +499,7 @@ describe("Efua: Spirit Rush", () => {
 });
 
 describe("Efua: Shroud", () => {
-  it("blinks 7.5 m to the cursor, immaterial as she fades out, gains haste and slows on departure without hitting a distant Spirit host", () => {
+  it("blinks 7.5 m to the cursor, immaterial as she fades out, no quicker after it, and slows on departure without hitting a distant Spirit host", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 3);
@@ -508,7 +510,7 @@ describe("Efua: Shroud", () => {
     s.run(TICK_DT * 4);
     expect(a.x).toBeCloseTo(-5 + shroud.maxRange, 3);
     expect(isImmaterial(a)).toBe(false);
-    expect(statusOf(a, "haste")?.amount).toBe(0.25);
+    expect(hasStatus(a, "haste")).toBe(false);
     expect(hasStatus(b, "slow")).toBe(true);
     expect(hasStatus(b, "blind")).toBe(false);
     // Wait out departure slow, then check a distant Spirit host is unaffected by Shroud.
@@ -525,7 +527,7 @@ describe("Efua: Shroud", () => {
 });
 
 describe("Efua: Dread", () => {
-  it("shields her and enemies within 3.5 m of her take 6 damage and flee her; one beyond it does not", () => {
+  it("shields her and enemies within 3.5 m of her flee her, unhurt; one beyond it does not", () => {
     const s = scene("pyra", "grakk", "pyra");
     const [a, b, ally, b2] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(a, 0, 3);
@@ -610,7 +612,7 @@ describe("Efua: Dread", () => {
     expect(hasStatus(b, "fear")).toBe(false);
   });
 
-  it("the enemy the Spirit sits on fears her half as long again", () => {
+  it("the enemy the Spirit sits on fears her 30% longer", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -2, 3);
@@ -673,7 +675,7 @@ describe("Efua: Dread", () => {
 });
 
 describe("Efua: Mask Circle", () => {
-  it("goes off 0.65 s after its wind-up: damage, slow and lento for whoever is still in it", () => {
+  it("goes off 0.7 s after its wind-up: damage, slow and lento for whoever is still in it", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, -5, 3);
@@ -710,54 +712,100 @@ describe("Efua: Mask Circle", () => {
 });
 
 describe("Efua: Masquerade", () => {
-  it("after a second standing still: enemies within 6 m are weakened 4 s and silenced 2 s; her side is steadied and hastened", () => {
-    const s = scene("pyra", "grakk", "pyra");
-    const [a, b, ally, b2] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+  const wave = masquerade.wave!;
+  const { from, min } = wave.falloff!;
+  const timeOf = (id: "slow" | "lento" | "silence") => masquerade.onHit.status!.find((x) => x.id === id)!.duration;
+
+  it("runs out of her in 0.6 s: whole up close, its damage and times falling to 30% at the edge, nothing past it", () => {
+    const s = scene("pyra", "grakk", "pyra", "grakk", "pyra");
+    const [a, near, ally, mid, , out] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    const midAt = (from + masquerade.radius) / 2;
     place(a, 0, 3);
+    place(near, from - 0.2, 3);
+    place(mid, 0, 3 - midAt);
     place(ally, -3, 3);
-    place(b, 4, 3);
-    place(b2, 0, 3 - masquerade.radius - 1.5);
+    place(s.c[4]!, -4, 6);
+    place(out, 0, 3 + masquerade.radius + 1.5);
     a.energy = rules.energy.max;
     s.press(0, "ultimate", 0, 0);
-    const wind = s.run(masquerade.castTime! - TICK_DT * 2);
-    expect(of(wind, "buff")).toHaveLength(0);
-    expect(hasStatus(b, "weaken")).toBe(false);
-    s.run(TICK_DT * 4);
+    expect(of(s.run(masquerade.castTime! - TICK_DT * 2), "nova")).toHaveLength(0);
+    expect(near.hp).toBe(near.maxHp);
+    const ev = [...s.run(TICK_DT * 3)];
     expect(a.energy).toBe(0);
-    expect(statusOf(b, "weaken")?.amount).toBe(0.25);
-    expect(statusOf(b, "weaken")?.total).toBe(4);
-    expect(statusOf(b, "silence")?.total).toBe(2);
-    expect(hasStatus(b2, "weaken")).toBe(false);
-    expect(hasStatus(b2, "silence")).toBe(false);
-    // Two debuffs on one enemy still count as one target. Allied buffs add no hits.
-    expect(s.state.stats.players.find(p => p.unit === a.id)).toMatchObject({
-      ultimates: 1, ultimateTargets: 1, ultimateDamage: 0,
+    // It has only just left her: nobody at half its way yet.
+    expect(mid.hp).toBe(mid.maxHp);
+    ev.push(...s.run(wave.duration));
+    const struck = (u: ChampionUnit) => ({
+      damage: of(ev, "damage").filter((e) => e.target === u.id).map((e) => e.amount),
+      times: Object.fromEntries(of(ev, "status").filter((e) => e.unit === u.id).map((e) => [e.status, e.duration])),
     });
+    expect(struck(near)).toEqual({ damage: [masquerade.onHit.damage], times: { slow: timeOf("slow"), lento: timeOf("lento"), silence: timeOf("silence") } });
+    const half = (1 + min) / 2;
+    const m = struck(mid);
+    expect(m.damage).toHaveLength(1);
+    expect(m.damage[0]).toBeCloseTo(masquerade.onHit.damage * half, 4);
+    for (const id of ["slow", "lento", "silence"] as const) expect(m.times[id]).toBeCloseTo(timeOf(id) * half, 4);
+    // As strong as ever while it lasts; the slow is a fading one.
+    expect(statusOf(mid, "lento")?.amount).toBe(masquerade.onHit.status!.find((x) => x.id === "lento")!.amount);
+    expect(statusOf(mid, "slow")?.fading).toBe(true);
+    expect(struck(out)).toEqual({ damage: [], times: {} });
+    // Nothing for her side, herself included.
     for (const u of [a, ally]) {
-      expect(statusOf(u, "unstoppable")?.total).toBe(2);
-      expect(statusOf(u, "haste")?.amount).toBe(0.25);
-      expect(statusOf(u, "haste")?.total).toBe(3);
+      expect(struck(u)).toEqual({ damage: [], times: {} });
+      expect(hasStatus(u, "unstoppable")).toBe(false);
+      expect(hasStatus(u, "haste")).toBe(false);
     }
-    // Silenced, not disarmed, and the weakness outlasts the silence.
-    s.run(2.1);
-    expect(hasStatus(b, "silence")).toBe(false);
-    expect(hasStatus(b, "weaken")).toBe(true);
+    // Three statuses on one enemy still count as one target.
+    expect(s.state.stats.players.find((p) => p.unit === a.id)).toMatchObject({ ultimates: 1, ultimateTargets: 2 });
+  });
+
+  it("reaches the edge last, and stays where it was let go as she walks on", () => {
+    const s = scene();
+    const [a, b] = s.c as [ChampionUnit, ChampionUnit];
+    const far = masquerade.radius - 0.5;
+    place(a, 0, 3);
+    place(b, 0, 3 - far);
+    a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    s.run(masquerade.castTime! + 0.05);
+    place(a, 9, 3);
+    expect(b.hp).toBe(b.maxHp);
+    s.run(wave.duration * 0.6);
+    expect(b.hp).toBe(b.maxHp);
+    s.run(wave.duration * 0.4 + 0.05);
+    expect(b.maxHp - b.hp).toBeCloseTo(masquerade.onHit.damage * (1 - (1 - min) * ((far - from) / (masquerade.radius - from))), 3);
+  });
+
+  it("wears down a crate at the edge less than one beside her", () => {
+    const s = scene();
+    place(s.a, 0, 3);
+    place(s.c[1]!, 0, -9);
+    const hp = 100;
+    const make = (id: number, x: number) => ({ ...s.state.obstacles.find((o) => o.kind === "crate")!, id, x, z: 3, hp, maxHp: hp, alive: true, vx: 0, vz: 0 });
+    s.state.obstacles = s.state.obstacles.some((o) => o.kind === "crate") ? [make(9001, 1.8), make(9002, -7)] : [];
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    s.run(masquerade.castTime! + wave.duration + 0.1);
+    const [close, edge] = s.state.obstacles;
+    expect(hp - close!.hp).toBeCloseTo(masquerade.onHit.damage, 3);
+    expect(hp - edge!.hp).toBeGreaterThan(0);
+    expect(hp - edge!.hp).toBeLessThan(masquerade.onHit.damage * 0.6);
   });
 });
 
 describe("Efua: the link to the Spirit", () => {
-  it("snaps past 13 m: the Spirit is gone, and what it gave its host goes with it", () => {
+  it("snaps past 15 m: the Spirit is gone, and what it gave its host goes with it", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
-    place(a, -4, 3);
-    place(b, 6, 3);
+    place(a, 0, -1);
+    place(b, 0, 8);
     send(s, b.x, b.z);
     expect(spiritHost(s.state, s.pet)).toBe(b);
     // Its back is what counts: just inside the link it holds.
-    place(a, s.pet.x - cmd.leash.range + 0.1, 3);
+    place(a, s.pet.x, s.pet.z - cmd.leash.range + 0.1);
     s.run(0.3);
     expect(s.pet.dead).toBe(false);
-    place(a, s.pet.x - cmd.leash.range - 0.1, 3);
+    place(a, s.pet.x, s.pet.z - cmd.leash.range - 0.1);
     const ev = s.run(TICK_DT * 2);
     expect(s.pet.dead).toBe(true);
     expect(of(ev, "companionLeave")).toMatchObject([{ unit: s.pet.id, snapped: true }]);

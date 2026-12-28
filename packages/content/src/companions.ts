@@ -538,7 +538,7 @@ export const anchor: CompanionDef = {
  * fears her longer, an ally is steadied and runs faster. 30 health, and it can be struck wherever it is.
  */
 /** How far Efua and her Spirit can be from each other, and from where the link shows that it is about to snap. */
-export const SPIRIT_LEASH = { range: 13, strain: 9 } as const;
+export const SPIRIT_LEASH = { range: 15, strain: 11 } as const;
 
 export const spirit: CompanionDef = {
   id: "spirit",
@@ -568,7 +568,7 @@ export const spirit: CompanionDef = {
     // Aimed fire holds the hex: half a second a hit (10 s max) and cuts Spirit Rush's cooldown.
     feed: { slot: "primary", seconds: 0.5, cap: 10, cutCooldown: { slot: "secondary", seconds: 0.5 } },
     // Second press of R while sitting on an enemy: telegraphed wind-up, then yanks the host toward the cursor and leaves.
-    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.22 } } },
+    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 4, duration: 0.22 } } },
     leash: SPIRIT_LEASH,
   },
   vfx: { code: "efua_spirit" },

@@ -746,7 +746,13 @@ export interface LeapAbility extends AbilityCommon {
 }
 
 export interface NovaAbility extends AbilityCommon {
-  wave?: { duration: number; cost: number; heal: number };
+  /**
+   * It does not strike all at once: a front runs out from where it went off to `radius` in `duration` seconds and
+   * strikes each enemy as it reaches them, once. `cost`: health its caster pays for it. `heal`: it is for her side too:
+   * it cleanses her and every ally it reaches, and heals the ally. `falloff`: whole within `from` meters of the middle,
+   * then the damage and how long each status lasts fall evenly to `min` of themselves at `radius` (Efua's Masquerade).
+   */
+  wave?: { duration: number; cost?: number; heal?: number; falloff?: { from: number; min: number } };
   kind: "nova";
   radius: number;
   onHit: OnHit;

@@ -35,7 +35,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Tall hard cover blocks hits. The charged strike falls off linearly from centre to edge and slows the caster during wind-up. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
 | `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `takeoff` and `arrival`: blasts where it leaves and lands. `departure`: statuses round where it left (not a hit); `atArrival`: round where it lands too. `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip, Moonbeam |
 | `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. With `hitch`, allies close by ride the leap inside the caster's mouth and are set down beside it. `toCompanion`: aimed within `snap` of its caster's own companion and within `reach`, it lands beside it, past `maxRange` (Grakk's Standard). `takeoffZone`: a zone left where it took off (Borza's caltrops). | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop`, `hitch`, `toCompanion`, `takeoffZone` | Leap, Belly Flop, Pounce, Flutter, Backstitch |
-| `nova` | A blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. `companionBurst`: a second blast round its caster's own hanging spirit, from the spirit ("A spirit that hangs or sits" below). | None when it is instant; its circle (both circles) when it has a wind-up | `onHit` | Flame Shield, Dread; the deflect is played by no one now (Lune's first Repulse, `testKinds.ts`) |
+| `nova` | A blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. `companionBurst`: a second blast round its caster's own hanging spirit, from the spirit ("A spirit that hangs or sits" below). `wave`: a front that runs out to `radius` in `duration` seconds from where it went off and strikes each enemy once, as it reaches them; with `heal` it cleanses and heals its side on the way; with `falloff` it is whole within `from` meters, then its damage and how long its statuses last fall evenly to `min` of themselves at `radius`. | None when it is instant; its circle (both circles) when it has a wind-up | `onHit` | Flame Shield, Dread, Second Dawn, Masquerade; the deflect is played by no one now (Lune's first Repulse, `testKinds.ts`) |
 | `gust` | A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on the ground within `radius` are blown away from it at `speed` m/s, faster than a walk. Not a shove: it stops at what it meets, slams nobody and breaks no wind-up. `status` on each enemy champion it first catches (not a hit). `blowsCompanion`: a hanging lantern inside goes on along the aim; `cratePush`. | The circle round the caster | `status` | Wingbeat |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). `once`: each enemy is touched once, `onTick` at the first contact. `allies` (with `once`): statuses on each allied champion, the caster too, at its first contact. `shotBoost`: its owner's shots that cross it hit for `damage` more and put on `status`, on every hit for the rest of their flight. | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall, Flux |
 | `faultLine` | The caster leaps in place after `takeoffShare` of the wind-up. Ground attacks miss until release or interruption. A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
@@ -167,7 +167,7 @@ jar's own end lets him out: its time, his side's break (no stun), an enemy's bre
 
 Efua's Spirit (the `spirit` command, `packages/sim/src/spirit.ts`;
 [ADR 0065](adr/0065-a-spirit-that-sits-without-being-inside.md)). Sent to a point, it **sits** on the champion nearest
-that point within `sit.radius` (1.2 m) of it, friend, foe or its owner, and otherwise **hangs** there; hanging, it sits
+that point within `sit.radius` (1.5 m) of it, friend, foe or its owner, and otherwise **hangs** there; hanging, it sits
 on the first champion to touch it. It is out `duration` (6 s) from the first time it hangs or sits, on one clock
 whatever it does.
 
@@ -176,8 +176,8 @@ whatever it does.
   meets the host, and the host's own shots leave from in front of it. Killed, the ride is over (and its command waits
   as for any companion killed). Its host gone from the field (dead, swallowed, hidden in a jar), it hangs where the
   host was. Nothing shoves it or holds it while it hangs, sits or flies.
-- **On an enemy**: `enemy.status` (a 25% `weaken`) is put on every `interval`, so it ends soon after the Spirit is off;
-  a fear her burst puts on that enemy lasts `enemy.fearLonger` longer (half as long again).
+- **On an enemy**: `enemy.status` (a 30% `weaken`) is put on every `interval`, so it ends soon after the Spirit is off;
+  a fear her burst puts on that enemy lasts `enemy.fearLonger` (30%) longer.
 - **On an ally or herself**: control is thrown off (control only, not debuffs) and `ally.landed` (`unstoppable` 1.5 s)
   goes on at once, `ally.status` (a 25% `haste`) while it sits.
 - **`feed`**: a hit of the named button (her Cowrie) on the enemy it sits on keeps it out 0.5 s longer, never more
@@ -186,9 +186,9 @@ whatever it does.
   over what stands on the floor, the shot's range at its speed; the first enemy it touches takes the shot's on-hit,
   thrown the way it flies (the orb too; a crate is sent on and does not stop it), and it sits on a champion it struck.
   The fighter it tore off is passed, not struck. Touching nobody, it hangs where the flight ends.
-- **The link** (`leash`): hanging, sitting or flying for her shot, a Spirit further than `range` (13 m) from her is gone at
+- **The link** (`leash`): hanging, sitting or flying for her shot, a Spirit further than `range` (15 m) from her is gone at
   once (`companionLeave` with `snapped`), and what it gave its host with it. The shot it flies for ends where the link
-  does: it hangs there. From `strain` (9 m) on the link is drawn redder, thinner and trembling.
+  does: it hangs there. From `strain` (11 m) on the link is drawn redder, thinner and trembling.
 - **Her blink goes to it** (`BlinkAbility.swapCompanion`), the cursor within `snap` of it: hanging, the two swap places;
   sitting on another fighter, she lands beside its host. On herself, it is a plain blink.
 - **Her burst goes off round it too** while it hangs (`NovaAbility.companionBurst`): a status of that hit that walks
@@ -210,12 +210,12 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `net` | NET (4) | control | replace | Nothing at all, as under a stun; interrupts. Ends once its bearer has taken `amount` damage, or with its time | none now (Net Bolt's first version) |
 | `bubble` | BUBBLE (4) | control | longest | A stun with a shield on the victim: the bubble takes the next `amount` damage. It ends when that is beaten off or its time is up. Champions only | the Tadpole spat at an enemy |
 | `root` | ROOT (3) | control | longest | No walking and no mobility; can still cast. Does not interrupt | the Snare, Maul's heavy blow, Quill Rain, the Lasso's snap, Open Wide's punish, Melt's rise, the Bog's sink |
-| `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Sealed Lips, Jinx (what a fizzled press ends in) |
+| `silence` | MUTE (3) | control | longest | No abilities; the basic attack and walking still work. Interrupts an ability's wind-up and a channel that can be stopped. Champions only | Sealed Lips, Jinx (what a fizzled press ends in), Masquerade |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); interrupts a basic attack's wind-up | unused |
 | `ground` | GROUND (3) | control | longest | No mobility; walks, attacks and casts. Does not interrupt. Champions only | Bog, Tangle |
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility; every shove, tug and drag carries it `amount` further | unused |
 | `frog` | FROG (3) | control | replace | A polymorph: no abilities and no basic attack; it walks, slower by the spec's own `slow` (a steady fraction, gone with the frog). Interrupts. Paper Frog increases damage taken by 25%, including the breaking hit. Ends once its bearer has taken `amount` damage, or with its time. Champions only | Paper Frog |
-| `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump |
+| `slow` | SLOW (1) | control | strongest | Move speed × (1 − `amount`); `fading` wears off evenly | heavy basic attacks, Axe Throw, Leap, Harpoon, Tangle, zones, rifts, a bump, Masquerade |
 | `burn` | BURN (1) | debuff | most | `amount` damage a second in 0.5 s ticks; does not give a veil away. Champions only | Pyra's shots, Firewall and Wisp; Gochu's Tteokbokki, trail, Crab Ramen and Kimchi Jar; hot stone |
 | `maul` | MAUL (1) | debuff | longest | A hound pursues the bearer. Each 0.5 s tick deals half of `amount` in bite range with a clear path. Escaping or leaving the ground avoids the tick | Run to Ground |
 | `bleed` | BLEED (1) | debuff | most | `amount` damage a second in 0.5 s ticks; the ticks come twice as often (`walking`) while its champion walks, under its own legs or driven (a fear), not in a leap, a dash, a blink or a shove, nor rooted. Champions only | Barbed Bolt, Snare |
@@ -225,10 +225,10 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
 | `quills` | QUILL (2) | debuff | replace | Stacks (`OnHit.barbs`). The next slam or bump the same champion causes drives them all in: more damage and stun per stack, and they are spent. Champions only | every hit of Hystrix's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` metres; its team's other eyes see as ever | Flit, Double Bluff |
-| `weaken` | WEAK (3) | debuff | strongest | Direct damage and outgoing healing fall by the same fraction. Each heal, including self-healing and each regeneration tick, checks the healer before applying the heal cap. Arena pickups, shields, burns, zones and slams are unchanged. | Wingbeat, Unravel, Cross Stitch, the Spirit on an enemy, Masquerade |
+| `weaken` | WEAK (3) | debuff | strongest | Direct damage and outgoing healing fall by the same fraction. Each heal, including self-healing and each regeneration tick, checks the healer before applying the heal cap. Arena pickups, shields, burns, zones and slams are unchanged. | Wingbeat, Unravel, Cross Stitch, the Spirit on an enemy |
 | `doom` | DOOM (2) | debuff | strongest | When its time runs out, `amount` damage, credited to whoever put it on. Cleansed in time or outlived, nothing ("The candle" above). Champions only | Hex Candle, Short Wick, Wax Seal |
 | `jinx` | JINX (3) | debuff | replace | The next ability its bearer starts (not the basic attack) does not happen: the button goes on the jinx's cooldown, the bearer is silenced, the jinx is spent. Blocks nothing itself. Champions only | Jinx |
-| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando |
+| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando, Mask Circle, Masquerade |
 | `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`). Holds off every slow while it lasts (see Rules) | Overwind, Flutter, Allegro, Give Chase |
 | `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | the Lantern Moth's light, Vigil, Big Gulp, Blubber |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |

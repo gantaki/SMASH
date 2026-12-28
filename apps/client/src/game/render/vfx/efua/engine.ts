@@ -22,6 +22,9 @@ const FLARE = "#5fe9e6";
 /** How tall a face is, metres (a champion stands about 1.9). */
 export const SIZE = { spirit: 0.88, hand: 0.45, ring: 0.78, dread: 0.78, terror: 0.9, ward: 0.52, blink: 1.05, crowd: 0.95, mark: 0.85 } as const;
 
+/** How close to her Masquerade's masks are drawn in before they are let go, metres. */
+const GATHERED = 1.1;
+
 interface Act {
   t: number;
   life: number;
@@ -225,10 +228,15 @@ export class Engine {
 
   // ---------- Masquerade ----------
 
-  /** Twelve of them on the edge, walking round it: where the i-th is at progress `k`. */
+  /**
+   * Twelve of them come up on the edge and walk round it, then she draws them all in to her: where the i-th is at
+   * progress `k` (at 1, `GATHERED` meters from her).
+   */
   private dancer(x: number, z: number, r: number, i: number, k: number): { a: number; x: number; z: number } {
-    const a = (i / 12) * TAU - Math.PI / 2 + k * 0.8;
-    return { a, x: x + Math.cos(a) * r * 0.94, z: z + Math.sin(a) * r * 0.94 };
+    const q = ss(0.4, 1, k);
+    const a = (i / 12) * TAU - Math.PI / 2 + k * 0.8 + q * 1.2;
+    const e = r * 0.94 * (1 - q) + GATHERED * q;
+    return { a, x: x + Math.cos(a) * e, z: z + Math.sin(a) * e };
   }
 
   /** Their eyes catch light one after another: the last at the blow. */
@@ -256,27 +264,42 @@ export class Engine {
     }
   }
 
-  /** The blow: all twelve rush in to her through whoever stands there. */
-  masqueBurst(x: number, z: number, r: number): void {
+  /**
+   * The blow: the twelve she drew in run out of her, each its own way, through whoever stands there: a front of fire
+   * with them, at the wave's own pace (`run` seconds to `r`), all of it thinner the further it has gone, as the wave is.
+   */
+  masqueBurst(x: number, z: number, r: number, run: number): void {
     const seed = this.seed();
-    this.act(0.6, (k) => {
+    // At the edge they are gone a moment after the front is.
+    const last = 0.15;
+    this.act(run + last, (k) => {
+      const t = Math.min(1, (k * (run + last)) / run);
+      const left = 1 - ss(run / (run + last), 1, k);
+      const thin = 1 - 0.55 * t;
+      const reach = Math.max(GATHERED, r * t);
       for (let i = 0; i < 12; i++) {
-        const from = this.dancer(x, z, r, i, 1).a;
-        const at = (q: number, out: THREE.Vector3): number => {
-          const e = r * 0.94 * (1 - easeOut(clamp01(q * 1.7))) + 0.35;
-          const b = from + 1.5 * q;
-          out.set(x + Math.cos(b) * e, 1.2 + 2.2 * clamp01(q * 1.5 - 0.5) ** 1.5, z + Math.sin(b) * e);
-          return b;
-        };
-        const p = V();
-        const b = at(k, p);
-        this.faces.add("small", p.x, p.y, p.z, SIZE.crowd * (1.14 - 0.4 * k), { a: 1 - k ** 3, eyes: 1.6, heat: 1, yaw: -Math.cos(b) * 0.8, seed: seed + i });
-        this.smoke.add(9, (u, out) => void at(Math.max(0, k - u * 0.2), out), (u) => 0.75 * (1 - u), { a: (1 - k * k) * 0.9, seed: seed + i * 1.3 });
+        const a = this.dancer(x, z, r, i, 1).a;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        const y = 1.2 + 0.12 * Math.sin(t * 9 + i * 2);
+        this.faces.add("small", x + dx * reach, y, z + dz * reach, SIZE.crowd * (1.3 - 0.45 * t), { a: left * thin ** 0.5, eyes: 1.6, heat: 1 - 0.6 * t, yaw: dx * 0.8, seed: seed + i });
+        const tail = Math.min(3.2, reach - 0.3);
+        this.smoke.add(
+          12,
+          (u, out) => {
+            const e = reach - u * tail;
+            const w = Math.sin(u * 8 - this.time * 14 + i) * 0.16 * u;
+            out.set(x + dx * e - dz * w, y - 0.1, z + dz * e + dx * w);
+          },
+          (u) => 0.85 * (1 - u) * thin,
+          { a: 0.95 * left * thin, gain: 1.3, seed: seed + i * 1.3 },
+        );
       }
+      if (t < 1) this.floors.add(FLOOR.front, x, z, r / 0.98, 0.06 + 0.92 * t, thin, seed);
+      this.walls.add(x, z, Math.max(0.6, r * t), 1.7 * thin, 0.9, left * thin, seed);
     });
-    this.act(1.1, (k) => this.floors.add(FLOOR.warn, x, z, r, 0, 0.8 * (1 - ss(0.2, 1, k)), seed));
-    this.wallUp(x, z, r, 2, 0.5);
-    this.front(x, z, r, 0.55);
+    // What is left of the area where it was told: its edge, going out.
+    this.act(0.9, (k) => this.floors.add(FLOOR.warn, x, z, r, 0, 0.6 * (1 - ss(0.3, 1, k)), seed));
     this.flare(x, 1.3, z, 4.6, 0.2);
     this.spill(x, 1.2, z, 50, 13, { size: 0.36 });
   }

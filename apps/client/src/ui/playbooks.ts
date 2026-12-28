@@ -142,7 +142,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   efua: {
     epithet: tKey("The Dread Masquerade"),
     group: "ranged",
-    weakness: tKey("She stands still for a full second to cast Masquerade."),
+    weakness: tKey("She stands still for over a second to cast Masquerade."),
     pair: ["e", "secondary", tKey("Slow the enemy in the circle, then follow up with Spirit Rush.")],
     advanced: ["primary", "q", tKey("Hit the Spirit’s host, then use Dread for a longer fear.")],
   },
