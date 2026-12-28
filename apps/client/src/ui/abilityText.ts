@@ -3,7 +3,7 @@
 
 import { STATUSES, exBaseOf, parseRich, rules, worksWith, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import { EX_KEY_LABEL } from "./icons.ts";
-import { abilityDescription } from "../i18n/content.ts";
+import { abilityDescription, abilityDetails } from "../i18n/content.ts";
 import { translationOf } from "../i18n/languages.ts";
 import { lang } from "../i18n/locale.ts";
 import { t } from "../i18n/t.ts";
@@ -19,6 +19,19 @@ export function abilityCost(a: Ability): string | null {
   // An EX's own timer (Fanfire), beside a button's cooldown too short to say.
   if (a.exCooldown) parts.push(t("{{n}} s cooldown", { n: a.exCooldown }));
   return parts.length ? parts.join(", ") : null;
+}
+
+/**
+ * What the data says better than a sentence, for the kit sheet: how fast the champion walks through the wind-up, and how
+ * fast the shot flies. Read off the ability, so it never goes stale.
+ */
+export function abilityFacts(a: Ability): string[] {
+  const out: string[] = [];
+  const has = a as { castTime?: number; castMoveMultiplier?: number; speed?: number };
+  if (has.castTime && has.castMoveMultiplier !== undefined && has.castMoveMultiplier < 1)
+    out.push(has.castMoveMultiplier === 0 ? t("stands still in the wind-up") : t("wind-up at {{n}}% speed", { n: Math.round(has.castMoveMultiplier * 100) }));
+  if (a.kind === "projectile") out.push(t("shot {{n}} m/s", { n: a.speed }));
+  return out;
 }
 
 /** Mechanics use the same palette in the menu, the HUD and the kit sheet. Leave ability names neutral. */
@@ -71,6 +84,12 @@ export function worksWithHtml(names: readonly string[]): string {
   return `<p class="ab-links">${esc(t("Works with:"))} ${names.map((n) => `<span class="rt-term">${esc(n)}</span>`).join(", ")}</p>`;
 }
 
+/** The lines under a description on the kit sheet: what it had no room for. */
+function detailsHtml(a: Ability): string {
+  const lines = abilityDetails(a).map((d) => `<li>${richHtml(d)}</li>`);
+  return lines.length ? `<ul class="ks-more">${lines.join("")}</ul>` : "";
+}
+
 const costHtml = (a: Ability): string => {
   const cost = abilityCost(a);
   return cost ? `<span class="ab-cost">${cost}</span>` : "";
@@ -89,18 +108,22 @@ export function abilityTipHtml(a: Ability, key: string, links: readonly string[]
 }
 
 /**
- * One row of the kit sheet (Tab): the slot's icon and key, the name, the cost, what it does. A button with an EX
+ * One row of the kit sheet (Tab): the slot's icon and key, the name, the cost, what it does, and the lines the short
+ * description has no room for. A button with an EX
  * version carries both texts; the sheet shows the EX one while Shift is held (`.kit-sheet.ex-on`).
  */
 export function kitRowHtml(a: Ability, key: string, icon: string, links: readonly string[] = []): string {
   const cost = (v: Ability): string => {
     const c = abilityCost(v);
-    return c ? ` <span class="ab-cost">· ${c}</span>` : "";
+    const facts = abilityFacts(v);
+    return (c ? ` <span class="ab-cost">· ${c}</span>` : "") + (facts.length ? ` <span class="ks-facts">· ${esc(facts.join(" · "))}</span>` : "");
   };
   const exNote = a.ex ? ` <span class="ab-cost">· EX: ${a.ex.shiftOnly ? "" : "F / "}${EX_KEY_LABEL} + ${key}</span>` : "";
-  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}<p>${richHtml(abilityDescription(a))}</p>${worksWithHtml(links)}</div>`;
+  // On the head's line, not under the text: the sheet is long as it is.
+  const worksNote = links.length ? ` <span class="ks-facts">· ${esc(t("Works with:"))} ${links.map(esc).join(", ")}</span>` : "";
+  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}${worksNote}<p>${richHtml(abilityDescription(a))}</p>${detailsHtml(a)}</div>`;
   const ex = a.ex
-    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(abilityDescription(a.ex))}</p></div>`
+    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(abilityDescription(a.ex))}</p>${detailsHtml(a.ex)}</div>`
     : "";
   return `<div class="ks-row${a.ex ? " has-ex" : ""}" style="--c:${a.color}"><div class="ks-icon">${icon}<kbd>${key}</kbd></div>${plain}${ex}</div>`;
 }

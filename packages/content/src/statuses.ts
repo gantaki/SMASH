@@ -34,6 +34,7 @@ export type StatusId =
   // buffs: you (or an ally) do it to yourself
   | "haste"
   | "regen"
+  | "surge"
   | "shield"
   | "empowered"
   | "unstoppable"
@@ -156,10 +157,10 @@ export interface StatusDef {
   interrupts?: boolean;
   /** Companions can be under it. Otherwise only champions. */
   companions?: boolean;
-  /** Seconds between ticks, for a status that acts periodically (burn deals `amount` per second, regen heals it). */
+  /** Seconds between ticks, for a status that acts periodically (burn deals `amount` per second, regen heals it, surge fills the bar by it). */
   tickInterval?: number;
-  /** What a tick does with `amount`: damage credited to the status's source (it does not give a veil away), or healing. */
-  periodic?: "damage" | "heal";
+  /** What a tick does with `amount`: damage credited to the status's source (it does not give a veil away), healing, or energy. */
+  periodic?: "damage" | "heal" | "energy";
   /**
    * Its ticks come this many times as often while its champion walks (a bleed): its own walking only, under its own
    * legs or driven (a fear); not a leap, a dash, a blink or a shove. Each tick is the same; it does not last longer.
@@ -296,6 +297,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, suppresses: ["slow"], companions: true, mote: "feet", description: "Walks faster. Holds off every slow while it lasts.", label: "haste", color: "#c6f36b", rank: 1 },
   /** Heals `amount` per second, in ticks. */
   regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "head", description: "Restores health every half second while it lasts.", label: "regen", color: "#7dffa0", rank: 1 },
+  /** Fills the energy bar by `amount` per second, as the dais does (rules.energy.center), on top of it. */
+  surge: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.2, periodic: "energy", mote: "head", description: "Restores energy while it lasts.", label: "surge", color: "#ffe14d", rank: 2 },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
   shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, description: "Takes damage in place of health until it is used up or its time runs out.", label: "shield", color: "#ffffff", rank: 0 },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
@@ -312,8 +315,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
   counter: { category: "stance", stacking: "replace", blocks: {}, description: "The next direct hit is negated and punished. A directed shove breaks it.", label: "counter", color: "#4fe3c1", rank: 3 },
-  /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
-  veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, description: "Unseen by enemies from afar. Control that shuts abilities ends it.", label: "hidden", color: "#ffd0de", rank: 2 },
+  /** VeilAbility: unseen by enemies at any distance (vision.ts `veiledFrom`). Moves at its moveMultiplier. */
+  veil: { category: "stance", stacking: "replace", blocks: {}, breaksOnControl: true, description: "Enemies cannot see it at any distance. A direct hit or control that shuts abilities ends it.", label: "hidden", color: "#ffd0de", rank: 2 },
   /** HoverAbility: off the ground (no knockback, pull or fall); attacks and casts as ever (the owner's call). Moves at its moveMultiplier. */
   hover: { category: "stance", stacking: "replace", blocks: {}, description: "Off the ground: no knockback or pull takes hold. Still attacks and casts.", label: "float", color: "#b9a4ff", rank: 2 },
   /**

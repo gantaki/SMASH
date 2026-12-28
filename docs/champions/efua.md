@@ -15,15 +15,15 @@ Nobody else in the roster possesses; Battlerite's Poloma is the nearest referenc
 | LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer and cuts *Spirit Rush*'s cooldown; while it sits on her or an ally, a hit on anything (an enemy, a companion, the orb) keeps it out longer | 10 m, 9 dmg, wind-up 0.35 s (tenth of the walk), 34 m/s, r 0.5, cd 0.45 s (a shell every 0.8 s: 11 dmg/s). +0.5 s on its host, −0.5 s RMB cooldown |
 | RMB | Spirit Rush | The hanging Spirit flies toward the cursor, shoves the first enemy along its flight and sits on them. With the Spirit on somebody (friend or foe) or not out, she shoots it from her hand and the Spirit stays where it is; the enemy it sits on is hurt by the shot, not shoved (throwing them is R again). Faster wind-up while the Spirit sits on Efua herself | Wind-up 0.75 s (0.35 s on her), 12 m at 38 m/s, 18 dmg, knockback 2.5 m (into a wall it slams). cd 5.5 s |
 | Space | Shroud | A blink to the cursor, *Immaterial* as she fades out, slowing enemies left behind. Aimed at her Spirit (the cursor within 2.2 m of it) she blinks to it as far as the link reaches: hanging, they swap places; on another fighter, she lands beside its host, on the side she came from, and the Spirit stays on | 7.5 m (15 m to the Spirit), wind-up 0.2 s (0.15 s immaterial), departure r 2.8 m (`slow` 40% 1.2 s). cd 7 s |
-| Q | Dread | Shields her and bursts round her: enemies in it flee her, unhurt. If the Spirit hangs or sits on an enemy, a second burst goes off round it, however far it is: enemies there flee the Spirit, its host flees her, for 30% longer | Wind-up 0.35 s (move ×0.6), `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the Spirit. 0 dmg, `fear` 1 s (1.3 s on enemy host). cd 9.5 s |
+| Q | Dread | Shields her and bursts round her: enemies in it flee her, unhurt. If the Spirit hangs, or sits on an enemy or an ally, a second burst goes off round it, however far it is: enemies there flee the Spirit, its host flees her, for 30% longer | Wind-up 0.35 s (move ×0.6), `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the Spirit. 0 dmg, `fear` 1 s (1.3 s on enemy host). cd 9.5 s |
 | Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the Spirit, 0 dmg, `fear` 1.3 s (1.69 s on enemy host) |
 | E | Mask Circle | A circle at the cursor goes off after a visible delay: damage, slow and slower cooldowns (hex). Hitting the enemy carrying her Spirit cuts Shroud & Dread cooldowns by 1.5 s and grants +10 energy | Up to 11 m, r 2.8 m, wind-up 0.3 s, delay 0.7 s. 14 dmg, `slow` 40% 1.5 s, `lento` 40% 2.5 s. cd 7.5 s |
-| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point (an enemy within 3 m, a friend within 1.5 m); otherwise it hangs there, and leaps onto the first enemy to come within 3 m, or sits on the first friend to touch it. Sitting has a time of its own, from the moment it sits. Enemy: `weaken` 30%, longer fear, and R again, for as long as it sits, winds up 0.5 s to yank them 5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off at once, `haste` 25%. It is bound to her by a link: stretched past its length the link snaps and the Spirit is gone | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Hangs 5 s, sits 3 s (+0.5 s a Cowrie hit), link 15 m. cd 11 s |
+| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point (an enemy within 3 m, a friend within 1.5 m); otherwise it hangs there, and leaps onto the first enemy to come within 3 m, or sits on the first friend to touch it. Sitting has a time of its own, from the moment it sits. Enemy: `weaken` 30%, longer fear, and R again, for as long as it sits, winds up 0.5 s to yank them 5 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off at once, `haste` 25%, `surge` (5 energy a second). It is bound to her by a link: stretched past its length the link snaps and the Spirit is gone | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Hangs 5 s, sits 3 s (+0.5 s a Cowrie hit), link 15 m. cd 11 s |
 | X | Masquerade | After a wind-up standing still, a wave runs out of her in every direction: damage, a fading slow, slower cooldowns and a silence, each enemy struck once as it reaches them. The further it has run, the less it hurts and the shorter all three last. Nothing for her allies | 100 energy, wind-up 1.2 s, r 8 m in 0.6 s. Within 2 m: 30 dmg, `slow` 60% fading over 5 s, `lento` 60% 5 s, `silence` 2.5 s; from there evenly down to 30% of it at 8 m (9 dmg, 1.5 s, 1.5 s, 0.75 s); the strengths do not change |
 
 Her effects: "Effects" below.
 
-No new status: `fear`, `weaken`, `slow`, `lento`, `silence` and `haste` are all in the table.
+No new status: `fear`, `weaken`, `slow`, `lento`, `silence`, `haste` and `surge` are all in the table.
 
 ## How it plays
 
@@ -31,9 +31,11 @@ No new status: `fear`, `weaken`, `slow`, `lento`, `silence` and `haste` are all 
   has it on their back. Its reach is drawn on the floor for both sides. She can walk into it to take it back on herself.
 - **On an enemy it carries her fear.** Dread goes off round the host wherever they are: the host runs from her, whoever
   stands by them runs from the Spirit. So a Spirit on an enemy is a weakened enemy who can be feared from 15 m.
+- **An ally carries her fear in.** Dread goes off round an ally who wears the mask as it does round a hanging Spirit: a
+  melee friend on top of their backline is a second place for her burst. On herself it is one burst, her own.
 - **On her own back it is a sprint.** Whatever held her is thrown off as it sits, she runs 25% faster and her Rush winds
-  up in half the time; every shell that lands on anything keeps it there a little longer. What else a worn mask should
-  give is open (below).
+  up in half the time; every shell that lands on anything keeps it there a little longer. It also pays for itself: 5
+  energy a second, 15 of its 25 back from an untouched turn, more than it cost if she keeps landing shells.
 - **A mask left lying is worth picking up.** However long it hung, it sits its whole three seconds: a Spirit placed for a
   trap that caught nobody is still an escape for her or an ally.
 - **One geometry for the rest.** The fear and the charge drive the enemy away from her (or from the Spirit): put a
@@ -169,8 +171,8 @@ drawn in to it, eyes and wood catch light. The Cowrie has none (the owner: a bas
   is real. And a Spirit on a veiled enemy is an eye of her side on its back.
 - **Her signature colour is close to the `fear` tag's** (`#39c6d6`): fitting, but to look at on the screen. Dread's
   own colour is cowrie white for now, so its icon and circles read on the dark floor.
-- **What a worn mask gives beside the haste** (`unstoppable` was taken off: 6 to 10 s of it was far the longest immunity
-  to control in the game).
+- **Whether the worn mask pays too well**: 25 energy spent, 15 back for nothing but wearing it, about 40 over the 8 s that
+  a perfect run of shells keeps it on, beside what the shells earn. The first thing to turn is `surge` (5 a second).
 - **Q is the kit's defence and also half of its combo**: spent on the combo, she has only the blink.
 - **Masquerade's numbers** are starting values: the 2 m where it is whole, the 30% left at the edge, the strengths and
   times of its three statuses. Is the silence (2.5 s at her feet) too long, is the edge worth being hit by at all?

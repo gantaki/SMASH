@@ -85,7 +85,7 @@ export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hov
  * of icons round every head in a fight; the owner had them all taken off but the stun's stars and the sleep's Zs.
  */
 export const TAG_ONLY: readonly StatusId[] = [
-  "silence", "disarm", "fear", "revealed", "light", "blind", "weaken", "regen", "reload", "lure", "jinx", "tempo", "lento", "frenzy",
+  "silence", "disarm", "fear", "revealed", "light", "blind", "weaken", "regen", "surge", "reload", "lure", "jinx", "tempo", "lento", "frenzy",
 ];
 
 /** Signs round the head at most, for the sprites made ahead. */

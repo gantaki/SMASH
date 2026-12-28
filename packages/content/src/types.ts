@@ -305,6 +305,11 @@ interface AbilityCommon {
    * It fits in four lines of the menu's ability panel (DESCRIPTION_MAX_LENGTH).
    */
   description: string;
+  /**
+   * What the description has no room for, a rule a line, in the same markup (docs/WRITING.md §9): the kit sheet on Tab
+   * shows these lines under the description, in a fight and in the menu. An EX version says only its own.
+   */
+  details?: readonly string[];
   /** Icon id resolved by the client. */
   icon: string;
   /** Seconds. 0 for ultimates, which cost energy instead. With `uses`: how long one charge takes to come back. */
@@ -764,9 +769,9 @@ export interface NovaAbility extends AbilityCommon {
    */
   deflect?: { radius: number; duration: number };
   /**
-   * A second burst round its caster's own spirit while it hangs or sits on an enemy (the `spirit` command; not flying,
-   * not on its own side): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that
-   * walks its bearer (a fear) walks it away from the spirit, not from the caster. The enemy it sits on is always in it,
+   * A second burst round its caster's own spirit while it hangs or sits on anybody but the caster (the `spirit`
+   * command; not flying): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that
+   * walks its bearer (a fear) walks it away from the spirit, not from the caster. An enemy it sits on is always in it,
    * and runs from the caster (the spirit is on its back, and goes where it goes). An enemy in both bursts takes the one whose
    * middle is nearer (Efua's Dread).
    */

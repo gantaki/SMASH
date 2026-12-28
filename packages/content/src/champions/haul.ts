@@ -52,6 +52,10 @@ export const haul: Champion = {
       id: "haul.gaff",
       name: "Gaff",
       description: "Thrusts ahead ({4 m}, {13 damage}). Every {4}th consecutive thrust pulls the foe in for {16 damage} and a fading {50%} [slow] for {1 s}.",
+      details: [
+        "Misses count too. After {2.5 s} without a new thrust the count starts over.",
+        "The hooking thrust pulls everyone it hits. It slams nobody into the *Anchor*: only the *Harpoon* does.",
+      ],
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.35,
@@ -79,6 +83,13 @@ export const haul: Champion = {
         id: "haul.harpoon",
         name: "Harpoon",
         description: "A harpoon ({12 m}): {16 damage}, a fading {60%} [slow], and pulls the enemy to him. Into his *Anchor*: {0.3 s} later he swings it to the cursor: {24 damage}, *Knockback* {4 m} to all hit.",
+        details: [
+          "An enemy it drags into the *Anchor* takes a *Wall slam*. Standing right at the *Anchor*, he throws over it, and the catch hits it.",
+          "The *Anchor* swings the short way round, half a circle at most. With the cursor nearer, the circle shrinks by up to {2.5 m}.",
+          "Until the swing ends he can use nothing else. A [stun], [silence] or push makes him let go.",
+          "The swing passes through enemies, the orb and crates; a wall ends it. The *Anchor* lies there for what is left of its {6 s}.",
+          "On the line the *Anchor* takes no damage. The harpoon pulls the orb and crates to him too.",
+        ],
         icon: "harpoon",
         // A pull on ADR 0062's budget: 16 damage, a 0.65 s wind-up, 12 m, 7 s. Slower than the floor on purpose
         // (the owner's pick): 0.4 s to its full length, a heavy iron thing a sidestep beats.
@@ -112,7 +123,12 @@ export const haul: Champion = {
       {
         id: "haul.harpoon.ex",
         name: "Keelhaul",
-        description: "The *Harpoon* deals {16 damage} and throws the foe {4 m} behind you without slowing them. Hard obstacles cause a *Wall slam*. Your *Anchor* swings in a full circle.",
+        description: "As *Harpoon*, but throws the foe {4 m} behind him and does not slow them. Into anything hard, it is a *Wall slam*. His *Anchor* swings a full circle.",
+        details: [
+          "The side the cursor is on decides which way round the *Anchor* goes.",
+          "His *Anchor* lying behind him is as hard as a wall for the catch.",
+          "The orb and crates go past his side and stop {4 m} behind him.",
+        ],
         // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
         onHit: { damage: 16, knockback: { distance: 0, duration: 0.4, over: 4 } },
         // Into his Anchor: the whole way round him, the cursor's side choosing the way.
@@ -125,6 +141,12 @@ export const haul: Champion = {
       sfx: { fire: "belly_slide" },
       name: "Belly Slide",
       description: "Slides on his belly while the key is held, {3 m} to {8 m}; aimed at his *Anchor* up to {12 m} away, all the way to it. Enemies on the way get a {weak} *Knockback* {2 m} aside.",
+      details: [
+        "The direction is set at the press: the cursor does not steer the slide.",
+        "For the *Anchor* the cursor has to be within {2 m} of it. He slides to it even with the key let go.",
+        "He stops against the *Anchor*: the next *Harpoon* flies over it and slams the catch into it.",
+        "The orb and crates are pushed aside. Anything else solid stops him.",
+      ],
       icon: "bellyslide",
       // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 7 s.
       cooldown: 7,
@@ -151,6 +173,10 @@ export const haul: Champion = {
       sfx: { fire: "blubber" },
       name: "Blubber",
       description: "[guard] for {2 s}: every hit deals {50%} less damage to him. [regen] {4} a second for {3 s}. It stops no shove, no pull and no control.",
+      details: [
+        "[guard] cuts everything: burns, zones and the damage of a *Wall slam* too.",
+        "Under a [stun], [silence] or [fear] he cannot press it.",
+      ],
       icon: "blubber",
       cooldown: 10,
       radius: 0,
@@ -165,6 +191,11 @@ export const haul: Champion = {
       id: "haul.tangle",
       name: "Tangle",
       description: "Throws a coil of line ({9 m}): {10 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {70%} [slow].",
+      details: [
+        "The [slow] is gone after {1.5 s}; the [ground] lasts longer.",
+        "It does not interrupt: a blink or a leap already started goes on.",
+        "It flies past his own *Anchor*.",
+      ],
       icon: "tangle",
       cooldown: 9,
       castTime: 0.35,
@@ -186,6 +217,12 @@ export const haul: Champion = {
       id: "haul.anchor",
       name: "Anchor",
       description: "Spins his anchor for {0.3 s} and throws it along the ground ({9 m}): the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback* {3 m}. Then it is cover for {6 s}.",
+      details: [
+        "It flies {3 m} at least and lies where it stopped: at the first enemy or wall. Crates are thrown out of its way.",
+        "It has {60 health}. It blocks everyone's way and the enemy's shots; shots of his side pass.",
+        "Anyone thrown into it takes a *Wall slam*, Rosmar too. Each slam costs it {20 health}.",
+        "It works during another button's wind-up. Thrown late in that of the *Harpoon*, it lands in time for the catch to hit it.",
+      ],
       icon: "anchor",
       cooldown: 12,
       energyCost: 25,
@@ -197,6 +234,13 @@ export const haul: Champion = {
       id: "haul.heaveHo",
       name: "Heave-Ho",
       description: "Grabs an enemy in front ({3.5 m}), spins it overhead for {0.9 s}, *Unstoppable*, then throws it where he aims: *Knockback* {8 m}, {24 damage}, *Wall slam* on anything hard.",
+      details: [
+        "The grab comes after {0.4 s} and takes the nearest enemy champion ahead. A miss still costs all the energy.",
+        "It cannot take an enemy in the air or an *Unstoppable* one.",
+        "He walks slowly through the spin. The throw goes where the cursor is when the spin ends.",
+        "His *Anchor* is as hard as a wall for the throw.",
+        "Both can be hurt during the spin. If he dies, the catch is let go.",
+      ],
       icon: "heave",
       cooldown: 0,
       energyCost: 100,

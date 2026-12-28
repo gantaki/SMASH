@@ -3,7 +3,7 @@
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
 import { STATUSES, STATUS_IDS, getChampion, hound, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
-import { breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
+import { addEnergy, breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
@@ -641,7 +641,7 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
     ctx.events.push({ t: "channelEnd", unit: u.id, by: source });
   }
   // A stance kept up by its champion (StatusDef.breaksOnControl) drops when its abilities are shut (an open maw closes
-  // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved lost.
+  // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved kept.
   if (blocks.abilities) {
     for (const s of STATUS_IDS) {
       if (!STATUSES[s].breaksOnControl || !u.status[s]) continue;
@@ -720,7 +720,7 @@ function canBite(ctx: Ctx, u: Unit, dog: StatusState["hound"]): boolean {
     && !blocker(ctx.state, dog, u, 0, true);
 }
 
-/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
+/** The statuses that act on a clock (`periodic`: burn, regen, surge) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
   for (const id of PERIODIC) {
@@ -746,6 +746,7 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
         if (landed && s.hound) s.hound.bites++;
         if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
       } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source, s.slot);
+      else if (STATUSES[id].periodic === "energy" && u.kind === "champion") addEnergy(u, s.amount * interval);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

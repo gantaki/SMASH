@@ -423,6 +423,7 @@ export class Game {
     // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
+      if (this.hud?.scrollKit(e.deltaY, e.deltaMode)) return;
       if (!this.isPaused) this.view.wheel(e.deltaY, e.deltaMode);
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });

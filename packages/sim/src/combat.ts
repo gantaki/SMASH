@@ -303,7 +303,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
-  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
+  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving stays (`breakVeil`).
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target);
 
   // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries

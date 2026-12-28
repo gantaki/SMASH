@@ -1,5 +1,5 @@
 // Efua, the spirit sorceress (docs/champions/efua.md): a Spirit that hangs where it is sent or sits on a fighter (a
-// weakened enemy, a steadied friend), a shell that keeps it on, a charge that leaves from the Spirit and shoves along
+// weakened enemy, a quickened friend), a shell that keeps it on, a charge that leaves from the Spirit and shoves along
 // its flight, a blink, a fear burst that goes off round the hanging Spirit too, a delayed circle that slows, and a
 // wave out of her that hurts, slows and silences the less the further it has run.
 import { describe, expect, it } from "vitest";
@@ -183,6 +183,30 @@ describe("Efua: Spirit", () => {
     s.run(cmd.sit.duration);
     expect(s.pet.dead).toBe(true);
     expect(hasStatus(b, "weaken")).toBe(false);
+  });
+
+  it("worn, it fills the bar by 5 a second for as long as it sits, hers and an ally's", () => {
+    const surge = cmd.ally.status.find((x) => x.id === "surge")!.amount!;
+    for (const who of [0, 2]) {
+      const s = scene("pyra", "grakk", "pyra");
+      place(s.a, -5, 3);
+      place(s.c[1]!, 9, -8);
+      place(s.c[3]!, 9, 8);
+      // Off the dais, which gives energy of its own.
+      place(s.c[2]!, -9, -5);
+      const host = s.c[who]!;
+      s.a.energy = rules.energy.max;
+      s.press(0, "companion", host.x, host.z);
+      for (let i = 0; i < 120 && (s.pet.dead || s.pet.mode !== "sit"); i++) s.run(TICK_DT);
+      expect(spiritHost(s.state, s.pet)).toBe(host);
+      host.energy = 0;
+      s.run(cmd.sit.duration);
+      s.run(1);
+      expect(s.pet.dead).toBe(true);
+      expect(host.energy).toBeGreaterThanOrEqual(surge * cmd.sit.duration - 1e-6);
+      expect(host.energy).toBeLessThan(surge * (cmd.sit.duration + 0.5));
+      expect(hasStatus(host, "surge")).toBe(false);
+    }
   });
 
   it("on an ally: control is thrown off at once, and a haste for as long as it sits; nothing steadies them", () => {
@@ -677,7 +701,7 @@ describe("Efua: Dread", () => {
     expect(b2.z).toBeLessThan(0.5 - 1.5);
   });
 
-  it("goes off round her alone while the Spirit sits on her own side", () => {
+  it("goes off round her alone while the Spirit sits on her: one burst, one fear", () => {
     const s = scene();
     const [a, b] = s.c as [ChampionUnit, ChampionUnit];
     place(a, 0 - dread.radius - 1.2, 3);
@@ -688,6 +712,26 @@ describe("Efua: Dread", () => {
     const ev = s.run(dread.castTime! + TICK_DT * 2);
     expect(of(ev, "nova").map((e) => e.unit)).toEqual([a.id]);
     expect(hasStatus(b, "fear")).toBe(false);
+  });
+
+  it("goes off round the ally the Spirit sits on, however far: enemies by them flee the ally", () => {
+    const s = scene("pyra", "grakk", "pyra");
+    const [a, b, ally, b2] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(a, -8, 3);
+    place(ally, 1, 3);
+    place(b, 9, -8);
+    place(b2, 9, 8);
+    send(s, ally.x, ally.z);
+    expect(spiritHost(s.state, s.pet)).toBe(ally);
+    place(b, 3, 3);
+    s.press(0, "q", 0, 0);
+    const ev = s.run(dread.castTime! + TICK_DT * 2);
+    expect(of(ev, "nova").map((e) => e.unit).sort()).toEqual([a.id, s.pet.id].sort());
+    expect(statusOf(b, "fear")?.from).toBe(s.pet.id);
+    expect(statusOf(b, "fear")?.total).toBeCloseTo(fearOf, 5);
+    expect(hasStatus(ally, "fear")).toBe(false);
+    s.run(0.5);
+    expect(b.x).toBeGreaterThan(3 + 1.5);
   });
 
   it("the enemy the Spirit sits on fears her 30% longer", () => {

@@ -62,6 +62,12 @@ export const tally: Champion = {
         id: "tally.sixShooter",
         name: "Six-Shooter",
         description: "Each of {6} shots ({9 m}) hits harder, from {3 damage} to {8 damage}. Empty drum starts [reload] for {1.2 s}. A {1.2 s} pause also reloads and resets to {3 damage}.",
+        details: [
+          "Missed shots count too: the next one still hits harder.",
+          "The pause goes on while she uses other abilities.",
+          "[reload] shuts only this button. *Kickback* fills the drum at once, *Overwind* spends it.",
+          "A bullet through her *Ticker* pushes it {1.5 m} without waking it and flies on.",
+        ],
         icon: "bullet",
         // A shot every 0.14 s: the drum is out in under a second.
         cooldown: 0.1,
@@ -78,7 +84,12 @@ export const tally: Champion = {
         id: "tally.sixShooter.ex",
         name: "Fanfire",
         range: 8.5,
-        description: "As *Six-Shooter*, but all bullets left fire at once, {6°} apart; one hits an enemy: {8 damage}, *Knockback* {4.5 m} point-blank, down to a {weak} {1.5 m} at {8.5 m}. Empties the drum.",
+        description: "As *Six-Shooter*, but all bullets left fire at once, {6°} apart, each enemy hit once: {8 damage}, *Knockback* {4.5 m} point-blank, down to a {weak} {1.5 m} at {8.5 m}. Empties the drum.",
+        details: [
+          "The more rounds are left, the wider the fan. The damage does not grow with them.",
+          "The full *Knockback* is within {2 m} of her.",
+          "It does not start on an empty drum. The whole fan pushes the *Ticker* once, {1.5 m}.",
+        ],
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
         castMoveMultiplier: 0,
@@ -99,6 +110,12 @@ export const tally: Champion = {
       id: "tally.longshot",
       name: "Longshot",
       description: "A {0.9 s} wind-up, then a shot ({17 m}, {28 damage}). Pierces up to {2} enemies, crates or wood, losing {7 damage} per hit. Detonates her *Ticker*.",
+      details: [
+        "It still hits the third thing in its way, and stops there. Stone, concrete and walls raised by abilities stop it at once.",
+        "The *Ticker* goes off even before it wakes, and the shot flies on with no loss.",
+        "The orb and an enemy's R are pierced as enemies are.",
+        "It does not push or slow.",
+      ],
       icon: "longshot",
       // The heavy hit with nothing else on it (ADR 0062): 28 and a pierce on 6 s (was 7). Its 17 m is past the budget's
       // 12–14 on purpose: a rifle, paid for with the longest wind-up, standing still.
@@ -127,6 +144,12 @@ export const tally: Champion = {
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
       description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Immaterial* midway, and reloads. Pushes *Ticker* forward on hit.",
+      details: [
+        "She jumps straight away from the cursor, always the full {7 m} unless the arena ends sooner.",
+        "The drum is full even in the middle of a [reload], and starts from {3 damage} again.",
+        "The *Ticker* in the blast flies {6 m}, already awake, and goes off on the first enemy in its way.",
+        "The jump can stretch the *Lasso* past {8 m}: the wire snaps and the enemy gets [root].",
+      ],
       icon: "kickback",
       cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.
@@ -151,6 +174,11 @@ export const tally: Champion = {
       sfx: { fire: "overwind" },
       name: "Overwind",
       description: "Removes control and debuffs from her, then spends the rounds left in the drum: [haste] {35%} for {0.4 s} per round ({2.4 s} on a full drum). The drum then reloads.",
+      details: [
+        "It takes off [slow], [root], [blind], [burn] and the like. Under a [stun], a [silence] or a [fear] it cannot be pressed.",
+        "It needs at least one round in the drum.",
+        "*Kickback* right after it fills the drum and ends the [reload], and the [haste] stays.",
+      ],
       icon: "overwind",
       cooldown: 8.9,
       radius: 0,
@@ -166,6 +194,12 @@ export const tally: Champion = {
       id: "tally.lasso",
       name: "Lasso",
       description: "A wire lasso ({9 m}). The first enemy it hits: {4 damage}, [tied] to her for {2 s} by {8 m} of wire. Further from her than that, the wire snaps: [root] for {0.75 s}.",
+      details: [
+        "The length is measured from her: her own *Kickback* or a shove on the enemy can snap the wire too.",
+        "On the wire the enemy walks, attacks and casts freely. Walls do not cut it.",
+        "The orb or an enemy's R in the way takes the damage and stops the lasso.",
+        "If the time runs out or she dies, it ends with no [root].",
+      ],
       icon: "net",
       cooldown: 9,
       castTime: 0.25,
@@ -189,6 +223,13 @@ export const tally: Champion = {
       id: "tally.ticker",
       name: "Ticker",
       description: "Thrown up to {9 m}, the *Ticker* waits {0.5 s}, then chases an enemy within {3 m}; blows up on touch or in {3 s}: {16 damage} within {2.2 m}, *Knockback* {3 m}. Bullets push it.",
+      details: [
+        "A bullet pushes it {1.5 m}, a *Drumfire* shot {2.5 m}. *Kickback* sends it {6 m}, awake. *Longshot* sets it off at once.",
+        "It has {30 health}. Destroyed in time, it does not blow up.",
+        "It chases only champions, but goes off on touching an enemy's R too.",
+        "With nobody within {3 m} it waits, and blows up when its time is over.",
+        "The blast does not hurt her or her allies. Crates and wooden walls take {40 damage}.",
+      ],
       icon: "ticker",
       cooldown: 10,
       energyCost: 25,
@@ -200,6 +241,12 @@ export const tally: Champion = {
       id: "tally.drumfire",
       name: "Drumfire",
       description: "A {0.4 s} wind-up. Re-aim each of {4} shots ({14 m}, {0.35 s} apart) for {14 damage} and fading {50%} [slow]. Last shot: {20 damage} and *Knockback* {4 m}.",
+      details: [
+        "She stands still for the whole volley. A [stun], a [silence], a strong shove or C ends it early; the energy is not returned.",
+        "Each of the first three shots starts the [slow] over, for {1 s}. The last one does not slow.",
+        "Each shot pushes her *Ticker* {2.5 m} and flies on.",
+        "The shots do not pierce: the first enemy or cover stops them.",
+      ],
       icon: "drumfire",
       cooldown: 0,
       energyCost: 100,

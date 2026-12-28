@@ -224,7 +224,7 @@ A round is fought over three things, and they pull in opposite directions.
 | **Essence** | Where a champion fell, while a team-mate of theirs still stands; lies there for the rest of the round | +20 health and the fallen's energy, rounded up to 25 (0, 25, 50, 75 or 100) (`rules.essence`) | A team-mate of the fallen who walks over it, while they can use any of it; never an enemy |
 
 - **Energy does not come with time.** Time gives energy only on the dais. Everywhere else it comes from hits, healing,
-  the orb, a companion kill, the energy shards and a fallen team-mate's essence ("Resources"). Holding the middle is
+  a `surge` (Efua's Spirit worn), the orb, a companion kill, the energy shards and a fallen team-mate's essence ("Resources"). Holding the middle is
   paid; hiding is not.
 - **Holding is being there alone.** Living champions count, by where their centre is. A companion and the training dummy
   neither hold nor contest (a summon is not a way to block a charge). One enemy champion on the dais stops the whole
@@ -289,7 +289,7 @@ Open:
 | F | Cast the champion’s EX directly (25 energy). Hold for charged abilities |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Tab (held) | The whole kit over the slots, each button's description and its details (`WRITING.md` §9); the wheel scrolls it where it does not fit; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
@@ -642,7 +642,10 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
   description that names its *Knockback* gives how far it throws; a shove under 2.25 m says `{weak}` before it (it
   cannot slam, unless Lune's light carries it past the line).
 - **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
-  abilities. The same text is the card over a hovered slot in a fight and the kit sheet on Tab: written once, for both.
+  abilities. The same text is the card over a hovered slot in a fight and the head of its row on the kit sheet.
+- **What does not fit is on the kit sheet** (`details`, up to five lines a button: [`WRITING.md`](WRITING.md) §9): every
+  interaction a player can use. Tab shows it: held in a fight, pressed in the menu, where it stands over the portrait
+  (or the "Details" button by the name; Tab or Esc closes it, Shift+Tab gives Tab back to the page's focus).
 - **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
   floor).
 - **What works with R is shown, not written.** Under a button's description the interface says what it works with
@@ -763,7 +766,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
-| Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
+| Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.

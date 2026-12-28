@@ -41,6 +41,10 @@ export const solara: Champion = {
       name: "Sun Sweep",
       icon: "solarSpark",
       description: "Sweeps a {100°} arc ({2.8 m}) for {12 damage}.",
+      details: [
+        "Hits everyone in the arc, the orb and an enemy's R too.",
+        "It heals nobody: her health comes back from *Solar Bloom* and *Sunrise*.",
+      ],
       cooldown: 0.35,
       castTime: 0.3,
       castMoveMultiplier: 0.8,
@@ -58,6 +62,13 @@ export const solara: Champion = {
       icon: "giftOfLife",
       description:
         "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {22} in {3.5 m}. Excess gives up to {7} [shield] for {2 s}.",
+      details: [
+        "It heals her only if she stands in the circle: aim it between her and an ally.",
+        "Let go early, it is the small heal, for free. At full charge it goes off by itself.",
+        "Within {4 m} of her disc, the disc pays first. The price is paid even if nobody is healed.",
+        "If the price would take her last health, a full charge gives the small heal.",
+        "The small heal's excess gives [shield] too. It never replaces a stronger [shield].",
+      ],
       cooldown: 5,
       castTime: 0.25,
       castMoveMultiplier: 0.45,
@@ -81,6 +92,11 @@ export const solara: Champion = {
         icon: "sunrise",
         description:
           "Leaps up to {7 m}, *Immaterial* midway. Landing deals {8 damage} within {2.5 m} and restores {5 health} per enemy champion hit.",
+        details: [
+          "Leaps over walls and enemies.",
+          "The orb and an enemy's R take the damage but give no health.",
+          "Landing on two champions gives back what a charged *Solar Bloom* costs.",
+        ],
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         maxRange: 7,
         duration: 0.5,
@@ -95,6 +111,9 @@ export const solara: Champion = {
         name: "Solar Wind",
         description:
           "As *Sunrise*, but within {3.5 m}. Adds *Knockback* {3.5 m} and gives her and allies a [shield] of {14} for {2 s}.",
+        details: [
+          "The [shield] comes even if the landing hits nobody. It replaces the one already on, even a stronger one.",
+        ],
         castTime: 0.1,
         castMoveMultiplier: 0.7,
         landing: {
@@ -112,8 +131,14 @@ export const solara: Champion = {
       name: "I've Got You",
       icon: "solarCover",
       cooldown: 10,
-      description:
-        "Shares {50%} of an ally's damage for {2.5 s}. Her disc pays first if nearby. Range {8 m}, breaks beyond {11 m}. On herself, a [shield] of {18} for {2 s}.",
+      description: "Takes {50%} of an ally's damage for {2.5 s}. Her disc pays first if nearby. Range {8 m}, breaks beyond {11 m}. On herself, a [shield] of {18} for {2 s}.",
+      details: [
+        "Goes to whoever is nearest the cursor: an ally in range or herself. An ally gets no [shield].",
+        "The ally's own [shield] is spent first; only the rest is shared.",
+        "Her part goes past her own [shield], but it cannot kill her: what she cannot pay stays with the ally.",
+        "The disc pays if she is within {4 m} of it when the hit lands. Where the ally stands does not matter.",
+        "A broken link does not come back when they close in again.",
+      ],
       radius: 0,
       target: { range: 8 },
       redirect: { share: 0.5, reduction: 0, range: 11, duration: 2.5 },
@@ -129,6 +154,10 @@ export const solara: Champion = {
       icon: "solarFlare",
       description:
         "Cast for {0.25 s}. After {0.5 s}, a flash up to {9 m} away deals {10 damage} within {2.5 m} and [blind] for {1.5 s} (sight {2.5 m}).",
+      details: [
+        "The spot is set when the wind-up ends: enemies have {0.5 s} to step out.",
+        "The orb and an enemy's R in the flash take the damage too.",
+      ],
       maxRange: 9,
       radius: 2.5,
       castTime: 0.25,
@@ -147,8 +176,13 @@ export const solara: Champion = {
       icon: "secondSun",
       cooldown: 13,
       energyCost: 25,
-      description:
-        "Sends her disc up to {8 m} for {7 s}. Within {4 m}, its {35 health} pays her costs and redirected damage first.",
+      description: "Sends her disc up to {8 m} for {7 s}. While she is within {4 m} of it, its {35 health} pays her costs and the damage she takes for an ally first.",
+      details: [
+        "It pays for a charged *Solar Bloom*, for *Second Dawn* and for her part of *I've Got You*. Hits on her it does not take.",
+        "With it nearby she can use them even when her own health is too low for the price.",
+        "It heals and shields nobody by itself, and does not block the way.",
+        "Enemies can destroy it: then it cannot be sent again for {15 s}. Spent on her costs, it adds no wait.",
+      ],
       color: sun,
       sfx: { fire: "sun_disc", recall: "sun_return" },
     },
@@ -162,6 +196,12 @@ export const solara: Champion = {
       energyCost: 100,
       description:
         "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {32}, gives her a [shield] of {23} for {3 s}. Enemies take {30 damage} and *Knockback* {5 m}.",
+      details: [
+        "Within {4 m} of her disc, the disc pays first.",
+        "If the price would take her last health, it does not go off and spends nothing, energy included.",
+        "The wave runs from where she stood at release and does not follow her. It reaches its edge in {0.4 s}.",
+        "It does not heal her. The orb is hurt and pushed too.",
+      ],
       castTime: 0.75,
       castMoveMultiplier: 0,
       radius: 7,

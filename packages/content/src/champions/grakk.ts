@@ -23,7 +23,12 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). Cuts *Axe Throw* cooldown by {0.5 s}, or {1 s} within {4 m} of his *Standard*.",
+      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). A hit cuts *Axe Throw*'s cooldown by {0.5 s}, or by {1 s} within {4 m} of his *Standard*.",
+      details: [
+        "Only a hit on an enemy champion brings the axe back sooner, once a chop. The orb and an enemy's R do not count.",
+        "It is Grakk who has to stand by the *Standard*, not the enemy.",
+        "The chop is narrow, but hits everyone in it and breaks wood.",
+      ],
       icon: "cleave",
       // A chop every 0.7 s: wind-up 0.3 + cooldown 0.4.
       cooldown: 0.4,
@@ -44,7 +49,12 @@ export const grakk: Champion = {
         kind: "projectile",
         id: "grakk.axeThrow",
         name: "Axe Throw",
-        description: "Throws his axe ({13 m}): {22 damage} and a fading {60%} [slow] for {1.5 s}.",
+        description: "After {0.65 s}, throws his axe ({13 m}): {22 damage} and a fading {60%} [slow] for {1.5 s}.",
+        details: [
+          "While the [slow] lasts, *Shield Bash* puts [stun] on the target.",
+          "The axe ends on the first enemy, their R, the orb or a wall. It flies past his own *Standard*.",
+          "Every *Cleave* that hits a champion brings it back sooner.",
+        ],
         icon: "axethrow",
         // The heavy hit (ADR 0062), a status row of the budget: on 5 s, and every Cleave that lands takes 0.5 s off, so
         // staying on a foe throws it every 3 s or so (Battlerite's Bakko).
@@ -68,6 +78,10 @@ export const grakk: Champion = {
         id: "grakk.axeThrow.ex",
         name: "Hooked Axe",
         description: "As *Axe Throw*, but also pulls the target {3 m} closer.",
+        details: [
+          "A wall or his *Standard* in the way turns the pull into a *Wall slam*.",
+          "The target stops against him at the latest: it is never pulled past.",
+        ],
         // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
         onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true } },
       },
@@ -79,6 +93,11 @@ export const grakk: Champion = {
       immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
       description: "Leaps up to {8 m}, *Immaterial* midway. Can leap {11 m} to land beside his *Standard*. Deals {12 damage} within {2.4 m} on landing.",
+      details: [
+        "To leap to the *Standard*, put the cursor within {2 m} of it. He lands on its near side.",
+        "He can be hit only in the first and the last {0.1 s} of the leap. Walls and enemies do not stop him.",
+        "A raised shield or a counter does not stop the landing blow. It neither slows nor shoves.",
+      ],
       icon: "leap",
       cooldown: 8,
       maxRange: 8,
@@ -98,7 +117,14 @@ export const grakk: Champion = {
       kind: "block",
       id: "grakk.shieldWall",
       name: "Shield Wall",
-      description: "Raises his shield to the cursor for {1.2 s}: hits from in front stop on it whole. A blow on it, not a shot: [stun] for {0.5 s} to its dealer.",
+      description: "Raises his shield to the cursor for {1.2 s}: hits from in front are stopped whole. Whoever strikes it with anything but a shot gets [stun] for {0.5 s}.",
+      details: [
+        "It stops any number of hits until its time is up. The [stun] reaches the striker at any distance.",
+        "Strikes on the ground, landings, pools and burns pass it. His sides and back are open.",
+        "It turns after the cursor slowly, and he walks at {40%} speed.",
+        "While it is up he can't attack or use other buttons, R included.",
+        "A [stun], [silence] or [fear] that gets past it lowers it. A shove moves him, but the shield stays up.",
+      ],
       icon: "counter",
       cooldown: 9,
       // Up at once (a defence answers), but the arm is seen going up: the stance is the warning.
@@ -122,6 +148,12 @@ export const grakk: Champion = {
       id: "grakk.shieldBash",
       name: "Shield Bash",
       description: "A {0.25 s} wind-up, then a bash ahead for {12 damage} and *Knockback* {3 m}. Targets with [slow] also get [stun] for {0.5 s}.",
+      details: [
+        "Any [slow] will do: the axe's, an ally's, or that of a bump into wood.",
+        "The *Standard* counts as a wall: an enemy thrown into it takes a *Wall slam*.",
+        "The [stun] does not add to that of a *Wall slam*: the longer one counts.",
+        "It hits everyone in front of him and throws the orb and crates too.",
+      ],
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
@@ -142,6 +174,13 @@ export const grakk: Champion = {
       id: "grakk.standard",
       name: "Standard",
       description: "Plants his legion's standard up to {9 m} away for {5 s}: solid, a wall to slam into. He and his allies within {4 m} of it have a {25%} [guard].",
+      details: [
+        "It bars everyone's way and stops enemy shots. Shots of his own side fly past it.",
+        "It has {60 health}. Each slam into it takes {20 health} off.",
+        "Broken, even by his own slam, it leaves R off for {15 s}. An enemy gets {20} energy for breaking it.",
+        "Outside the ring the [guard] is gone within {0.75 s}.",
+        "An enemy's shove can move it, and its ring goes with it.",
+      ],
       icon: "standard",
       cooldown: 12,
       energyCost: 25,
@@ -153,6 +192,12 @@ export const grakk: Champion = {
       id: "grakk.whirlwind",
       name: "Whirlwind",
       description: "Spins for {2.4 s} at {115%} speed, dealing {7 damage} every {0.3 s} within {3.2 m}. *Unstoppable*.",
+      details: [
+        "*Leap* or *Shield Wall* pressed during the spin ends it. The *Standard* can be planted without ending it.",
+        "He can't use *Cleave*, *Axe Throw* or *Shield Bash* until it ends.",
+        "Control and shoves do not take hold, but damage goes through.",
+        "The first hit lands at once. It also hits the orb and breaks wood.",
+      ],
       icon: "whirl",
       cooldown: 0,
       energyCost: 100,

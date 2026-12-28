@@ -82,7 +82,7 @@ Walk and run from Senba's build, the crossbow kept on her shoulder in them; ever
   crossbow rests;
 - **shot** (Bolt): swung off the shoulder, out to her right (never before her face), into the aim at chest height, the
   left hand on top of the fore-end, a kick as it looses;
-- **draw** and **loose** (the Windlass, and the Net Bolt): the aim set low, the right elbow drawn back on the crank,
+- **draw** and **loose** (the Windlass, and the Barbed Bolt): the aim set low, the right elbow drawn back on the crank,
   held while she draws; the loose kicks her back;
 - **bound**: the spring, the knees tucked in the air, the crossbow held up ahead, a crouch to land;
 - **chase** (Give Chase): a runner's start, the left arm flung ahead;
@@ -102,7 +102,7 @@ The clavicle and torso still follow the gait. The retargeted run had a 130° rol
 The correction runs once at model load in `render/actionClips.ts` before the reverse strides are generated.
 
 The Windlass draw follows the full 1.20 s charge and stops on cancellation or release. A whistle during
-the draw leaves the charge intact. Tap, full draw and Net Bolt have distinct releases. The Hound has
+the draw leaves the charge intact. Tap, full draw and Barbed Bolt have distinct releases. The Hound has
 separate summon, redirect, pounce and bite sounds. The third hit, moving bleed damage and a sprung
 trap use confirmed events. No voice pack yet.
 

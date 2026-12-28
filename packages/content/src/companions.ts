@@ -535,7 +535,7 @@ export const anchor: CompanionDef = {
  * Efua's Spirit: a mask on a flying length of cloth. Sent to a point, it sits on whoever it lands on or whoever touches
  * it, friend, foe or herself, and otherwise hangs there. Hanging, it is a second place her kit starts from: her Dread
  * bursts round it too, and her Spirit Rush leaves from it. Sitting, it changes its host: an enemy is weakened and
- * fears her longer, an ally is steadied and runs faster. 30 health, and it can be struck wherever it is.
+ * fears her longer, an ally runs faster and fills the energy bar. 40 health, and it can be struck wherever it is.
  */
 /** How far Efua and her Spirit can be from each other, and from where the link shows that it is about to snap. */
 export const SPIRIT_LEASH = { range: 15, strain: 11 } as const;
@@ -565,7 +565,7 @@ export const spirit: CompanionDef = {
     // Put on again every quarter second, for a little longer than that: once it is off its host, so are they.
     interval: 0.25,
     enemy: { status: [{ id: "weaken", amount: 0.3, duration: 0.4 }], fearLonger: 0.3 },
-    ally: { status: [{ id: "haste", amount: 0.25, duration: 0.4 }] },
+    ally: { status: [{ id: "haste", amount: 0.25, duration: 0.4 }, { id: "surge", amount: 5, duration: 0.4 }] },
     // Aimed fire holds the hex: half a second a hit (a shell comes every 0.8 s, so it runs out all the
     // same) and cuts Spirit Rush's cooldown. On her own side it is
     // held by a hit on anything at all, the orb and a companion too, for the half second alone.

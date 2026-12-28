@@ -4,7 +4,7 @@ Solara is a melee support with 190 health. She can stand between a friend and a 
 
 | Key | Ability | Effect |
 |---|---|---|
-| LMB | Sun Sweep | A 100° sweep reaches 2.8 m ahead after 0.3 s. Each enemy champion struck takes 12 damage. |
+| LMB | Sun Sweep | A 100° sweep reaches 2.8 m ahead after 0.3 s. Each enemy struck takes 12 damage, the orb too. |
 | RMB | Solar Bloom | Target a circle up to 9 m away. After 0.25 s heal herself and allies within 2.5 m for 11. Hold for 0.8 s to spend 10 health on release and heal for 22 within 3.5 m. Excess healing grants up to 7 shield for 2 s. Cooldown 5 s. |
 | Space | Sunrise | Leap up to 7 m. Deal 8 damage within 2.5 m on landing and recover 5 per enemy champion hit. |
 | Shift + Space | Solar Wind | Spend 25 energy. The landing reaches 3.5 m, knocks enemies back 3.5 m and shields Solara and nearby allies for 14 for 2 s. Shares the base cooldown. |

@@ -22,13 +22,16 @@ export function abilitiesOf(c: Champion): Ability[] {
   return out;
 }
 
-/** Key → the English text in the content now. Keys: `champion:<id>.role|blurb`, `ability:<id>`, `arena:<id>.name|description`, `surface:<kind>.name|description`, `status:<id>.description`. */
+/** Key → the English text in the content now. Keys: `champion:<id>.role|blurb`, `ability:<id>`, `details:<id>` (its lines), `arena:<id>.name|description`, `surface:<kind>.name|description`, `status:<id>.description`. */
 export function englishSources(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const c of playableChampions) {
     out[`champion:${c.id}.role`] = c.role;
     out[`champion:${c.id}.blurb`] = c.blurb;
-    for (const a of abilitiesOf(c)) out[`ability:${a.id}`] = a.description;
+    for (const a of abilitiesOf(c)) {
+      out[`ability:${a.id}`] = a.description;
+      if (a.details) out[`details:${a.id}`] = a.details.join("\n");
+    }
   }
   for (const id of ARENA_IDS) {
     out[`arena:${id}.name`] = arenas[id].name;
@@ -46,7 +49,7 @@ export function englishSources(): Record<string, string> {
 export function translationFile(lang: string, key: string): string {
   const [kind, rest = ""] = key.split(":");
   const owner = rest.split(".")[0];
-  if (kind === "champion" || kind === "ability") return `i18n/${lang}/champions/${owner}.ts`;
+  if (kind === "champion" || kind === "ability" || kind === "details") return `i18n/${lang}/champions/${owner}.ts`;
   if (kind === "arena") return `i18n/${lang}/arenas.ts`;
   if (kind === "status") return `i18n/${lang}/statuses.ts`;
   return `i18n/${lang}/surfaces.ts`;

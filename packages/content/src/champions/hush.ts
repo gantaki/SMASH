@@ -33,6 +33,11 @@ export const hush: Champion = {
       id: "hush.mothdust",
       name: "Mothdust",
       description: "Bolt ({11 m}, {9 damage}) deals {20 damage} if it wakes a foe from her [sleep]. Crosses allies and charges the *Lantern Moth*.",
+      details: [
+        "The bonus is for champions, and only under her own [sleep], from *Lullaby* or *Vigil*.",
+        "Each shot through the *Lantern Moth* adds {1} a second to its light, up to {7}, and flies on to the enemy.",
+        "It heals neither the ally it passes nor the lantern itself.",
+      ],
       icon: "mothdust",
       // Keep the healing cadence. A well-timed shot after Lullaby or Vigil is her heavy hit.
       cooldown: 0.25,
@@ -56,6 +61,13 @@ export const hush: Champion = {
         id: "hush.moonpollen",
         name: "Moonpollen",
         description: "Cast {0.45 s}, delay {0.2 s}. Cloud ({10 m}, radius {2.5 m}, lasts {2.5 s}). Heal self and allies {6 health}, then grant [regen] {6}/s for {2 s}. Enemies get [blind] for {1.5 s}.",
+        details: [
+          "Whoever comes into the cloud gets its effect once, and keeps it after stepping out.",
+          "With the *Lantern Moth* in the circle as the pollen settles, its light is full at once and it is healed.",
+          "It deals no damage: a sleeping enemy sleeps on.",
+          "Under [blind] an enemy sees {4 m}.",
+          "No heal goes above the heal cap: {40 health} over the lowest health of the round.",
+        ],
         // A placeholder until Moonpollen has an icon of its own.
         icon: "well",
         // Her heal on ADR 0062's support pass: a cloud whoever comes into gets it from, once, and keeps it when they step
@@ -81,6 +93,12 @@ export const hush: Champion = {
         id: "hush.moonpollen.ex",
         name: "Moonburst",
         description: "After {0.45 s} + {0.2 s}, blast up to {10 m} away. Within {2.5 m}, {16 damage} and *Knockback* {3 m} from centre. Drains the lantern inside for {2 damage} per charge.",
+        details: [
+          "The lantern has to hang in the circle as the blast goes off.",
+          "The charges are spent even on a miss, and its light is back to {3}. Its time and health stay.",
+          "It wakes a sleeper, without the bonus of *Mothdust*.",
+          "It does not heal, blinds nobody and leaves no cloud.",
+        ],
         onHit: { damage: 16, knockback: { distance: 3, duration: 0.3 } },
         spendsLight: 2,
         cratePush: 7,
@@ -97,7 +115,13 @@ export const hush: Champion = {
       // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Flit",
-      description: "A {0.2 s} wind-up, then an *Immaterial* blink up to {7 m}. Dust at both ends applies [blind] for {2 s} within {2.5 m}, limiting sight to {4 m}.",
+      description: "After {0.2 s}, *Immaterial* as she fades out, blinks up to {7 m}. Dust at both ends applies [blind] for {2 s} within {2.5 m}, limiting sight to {4 m}.",
+      details: [
+        "The dust is not a hit: it wakes nobody and does not give her away.",
+        "Past the first {0.05 s} of the wind-up nothing can hit or interrupt her.",
+        "She blinks through walls.",
+        "An enemy's R in the dust gets [blind] too.",
+      ],
       icon: "flit",
       cooldown: 7,
       castTime: 0.2,
@@ -114,6 +138,13 @@ export const hush: Champion = {
       id: "hush.wingbeat",
       name: "Wingbeat",
       description: "Gains a [shield] of {20}. Wind pushes enemies within {3 m} away for {1.5 s}. First contact applies {35%} [weaken] for {2.5 s} per foe.",
+      details: [
+        "The wind goes with her and keeps blowing while she attacks and casts.",
+        "It is no *Knockback*: no damage, no *Wall slam*. It interrupts nothing and wakes nobody.",
+        "It does not stop shots.",
+        "If the *Lantern Moth* hangs in the wind as it rises, it is blown {5 m} toward the cursor and hangs there for its remaining time.",
+        "The [shield] lasts {2.5 s}. The orb is blown away too.",
+      ],
       icon: "wingbeat",
       cooldown: 9,
       // A beat to read, short enough to answer a dive with.
@@ -141,6 +172,12 @@ export const hush: Champion = {
       id: "hush.lullaby",
       name: "Lullaby",
       description: "Cast for {0.25 s}. After another {0.8 s}, enemies within {2.4 m} of a point up to {10 m} away get [sleep] for {2 s}. Any damage wakes them.",
+      details: [
+        "*Mothdust* wakes the sleeper for {20 damage}. *Moonburst* can throw them into a wall.",
+        "An ally's hit or a tick of [burn] wakes them too.",
+        "*Moonpollen*, *Wingbeat*, *Flit* and the slow of *Vigil* do not wake.",
+        "An enemy's R falls asleep too. Parries and raised shields do not turn it.",
+      ],
       icon: "lullaby",
       cooldown: 8,
       castTime: 0.25,
@@ -159,6 +196,13 @@ export const hush: Champion = {
       id: "hush.lanternMoth",
       name: "Lantern Moth",
       description: "Flies to a point ({10 m}) and hangs there for {6 s}: she and her ally within {3.5 m} get [regen] {3} a second, {1} more for each *Mothdust* through it, up to {7}.",
+      details: [
+        "[regen] from different sources does not add up: the one with more left to give works.",
+        "*Moonpollen* over it fills the light at once. A tick of *Vigil* adds {1}. Both heal it.",
+        "*Wingbeat* blows it {5 m} on. *Moonburst* spends its light for damage.",
+        "It has {40 health} and stops enemy shots.",
+        "Under a [stun] or a [sleep] it heals nobody, while its time runs on.",
+      ],
       icon: "lanternMoth",
       cooldown: 14,
       energyCost: 25,
@@ -171,6 +215,12 @@ export const hush: Champion = {
       id: "hush.vigil",
       name: "Vigil",
       description: "A {2.5 s} channel: allies within {5 m} get [regen] {10} a second, enemies a {40%} [slow]; enemies still inside at its end get [sleep] for {1.5 s}. Every tick feeds the *Lantern Moth*.",
+      details: [
+        "She is healed too, walks at {40%} speed, and the circle goes with her.",
+        "A [stun], a [silence], a strong shove, C, *Flit* or *Wingbeat* ends it early, and nobody falls asleep.",
+        "The *Lantern Moth* is fed only inside the circle: {1} to its light and {5 health} a tick.",
+        "The [slow] does not wake sleepers.",
+      ],
       icon: "vigil",
       cooldown: 0,
       energyCost: 100,

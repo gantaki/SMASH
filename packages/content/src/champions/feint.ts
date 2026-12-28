@@ -33,6 +33,11 @@ export const feint: Champion = {
       id: "feint.quickFeather",
       name: "Quick Feather",
       description: "Throws a feather ({9 m}, {10 damage}). Her *Double* repeats the throw for {50%} damage.",
+      details: [
+        "The *Double* throws at the same cursor from where it stands: with the cursor on an enemy, both feathers fly at them.",
+        "Copies from *Hall of Mirrors* repeat the throw for {25%} damage.",
+        "Hits by the *Double* and the copies fill her energy.",
+      ],
       icon: "quickFeather",
       // A shot every 0.55 s. 10 (was 12): on a dummy it dealt 20.4 a second where the other ranged basic attacks deal
       // 13 to 17 and the melee ones 14 to 19, before the Double throws its half on top.
@@ -58,6 +63,11 @@ export const feint: Champion = {
       id: "feint.pincer",
       name: "Pincer",
       description: "A weighted feather ({12 m}): {16 damage} and *Knockback* {3 m} along its flight. Her *Double* throws one too, shoving along its own flight; a target is shoved only once.",
+      details: [
+        "The *Double*'s feather deals {50%} damage but shoves at full strength.",
+        "The first feather to arrive shoves, the other only hits. A *Double* behind the enemy throws them toward her.",
+        "Copies from *Hall of Mirrors* throw it too, for {25%} damage.",
+      ],
       icon: "pincer",
       // The heavy hit (ADR 0062), a shove row of its budget, a little under the row's damage: her Double throws one too
       // (16 each, 32 from both). 16 (was 14), wind-up 0.65 s (was 0.55), 12 m (was 10), 6.5 s (was 7).
@@ -86,6 +96,12 @@ export const feint: Champion = {
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Switch",
       description: "Fades out for {0.15 s}, *Immaterial*, then trades places with her *Double*. With none out: blinks {6 m}, leaving an image for {1 s} a hit breaks.",
+      details: [
+        "The *Double* can be at any distance and behind a wall. It stays out for the time it had left.",
+        "While *Hall of Mirrors* stands, the button is back in {1 s} and trades with the copy nearest the cursor.",
+        "An enemy under [lure] turns to the *Double*'s new place.",
+        "The image left by the blink does not repeat her throws, and *Lure* does not lead to it.",
+      ],
       icon: "switch",
       cooldown: 6.5,
       castTime: 0.15,
@@ -104,6 +120,13 @@ export const feint: Champion = {
         id: "feint.fakeOut",
         name: "Fake Out",
         description: "For {1.2 s}, the next direct hit ends her *Double* instead of her: no damage, and she stands where it stood. With none out, it misses: she blinks {3 m} under [veil] for {2 s}.",
+        details: [
+          "Enemies are not shown the stance. She cannot walk in it, but can throw and use her other buttons.",
+          "A shot or a strike that shoves breaks the stance and lands in full.",
+          "Ground strikes, zones and burns hurt her as usual, and the stance stays up.",
+          "With no *Double* but copies from *Hall of Mirrors* out, she takes the place of the copy nearest the cursor.",
+          "The blink goes toward the cursor. [veil] hides her even up close, until she uses a button or takes a direct hit.",
+        ],
         icon: "fakeOut",
         cooldown: 10,
         // Every counter: a tenth of a second to raise, rooted through it and the stance (rules.counter).
@@ -123,6 +146,10 @@ export const feint: Champion = {
         id: "feint.fakeOut.ex",
         name: "Double Bluff",
         description: "As *Fake Out*, and the hit also leaves a cloud of feathers within {3 m} where it landed: enemies in it are [blind] for {2 s}, seeing only {4 m}.",
+        details: [
+          "The cloud goes off once, at the moment of the hit: whoever walks in later is not blinded.",
+          "If nothing hits her in that time, there is no cloud, and the energy is spent.",
+        ],
         cloud: { radius: 3, status: [{ id: "blind", amount: 4, duration: 2 }] },
       },
     ),
@@ -131,6 +158,12 @@ export const feint: Champion = {
       id: "feint.lure",
       name: "Lure",
       description: "A glinting feather ({9 m}): {10 damage} and [lure] for {1.2 s}: the enemy walks toward her *Double* (toward her with none out) and can do nothing else.",
+      details: [
+        "If the *Double* breaks or runs out on the way, the enemy turns to her.",
+        "Having reached it, the enemy stands there until [lure] ends.",
+        "Copies from *Hall of Mirrors* do not lead the enemy: with no *Double* they walk to her.",
+        "The *Double* does not repeat this throw.",
+      ],
       icon: "lure",
       cooldown: 10,
       castTime: 0.35,
@@ -155,6 +188,12 @@ export const feint: Champion = {
       // Immaterial frames (ADR 0047) through the split's step, its first and last moment aside; the copy has the same.
       immaterial: { phase: "travel", skipStart: 0.02, skipEnd: 0.02 },
       description: "Splits for {0.2 s}, *Immaterial*: she and a copy each step {4 m} aside, sides at random. It stands {4 s}, repeating *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
+      details: [
+        "Enemies see it as her: her model, name and health bar. Breaking it gives them no energy.",
+        "The steps go left and right of the line to the cursor. A wall on one side shortens both.",
+        "It stops enemy shots with its body. A zone or a ground strike breaks it as well.",
+        "It does not hold the centre and cannot be healed. Under [root] she cannot split.",
+      ],
       icon: "double",
       cooldown: 12,
       energyCost: 25,
@@ -169,6 +208,12 @@ export const feint: Champion = {
       id: "feint.hallOfMirrors",
       name: "Hall of Mirrors",
       description: "Splits into {5} on a circle {5 m} in radius round a point within {9 m}, for {4 s}: she is the one nearest the cursor, the rest are copies repeating her shots at {25%} damage.",
+      details: [
+        "The point is set at the press, her place by the cursor when the wind-up ends.",
+        "*Switch* is back in {1 s} while the circle stands and takes her to the copy nearest the cursor.",
+        "Copies repeat *Quick Feather* and *Pincer*, not *Lure*. Any hit breaks a copy.",
+        "A place inside a wall or an obstacle stays empty, so there are fewer copies.",
+      ],
       icon: "mirrors",
       cooldown: 0,
       energyCost: 100,

@@ -36,6 +36,8 @@ const BURST_SPARKS = 22;
 const BURST_MS = 900;
 /** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
 const TIP_GAP = 30; // Clear the cost plates above the tallest slot.
+/** A wheel that counts in lines: what a line is on the kit sheet, in px. */
+const WHEEL_LINE_PX = 18;
 const TIP_EDGE = 12;
 /**
  * The round card comes in under the round's title once this much game time of the closing delay has run: the death
@@ -199,7 +201,7 @@ export class Hud {
         <div class="hint"><span class="cancel-help" hidden>${esc(t("C cancel wind-up"))}</span>${online ? ' <span class="net-ping"></span>' : ""}</div>
       </div>
       <div class="tip" hidden></div>
-      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("HP / heal cap"))}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`;
+      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("HP / heal cap"))}</span><span><span class="ks-wheel">${esc(t("Wheel: scroll"))} · </span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4><div class="ks-cols">${[kit.slice(0, 4), kit.slice(4)].map((half) => `<div>${half.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`).join("")}</div></div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
     this.cancelHelp = this.q(".cancel-help");
@@ -295,7 +297,17 @@ export class Hud {
     if (this.sheet.hidden !== on) return;
     this.sheet.hidden = !on;
     this.root.classList.toggle("kit-open", on);
-    if (on) this.hideTip();
+    if (!on) return;
+    this.hideTip();
+    this.sheet.scrollTop = 0;
+    this.sheet.classList.toggle("scrolls", this.sheet.scrollHeight > this.sheet.clientHeight + 1);
+  }
+
+  /** The wheel turned while the sheet is up scrolls it, wherever the pointer is; returns whether the sheet took it. */
+  scrollKit(dy: number, mode: number): boolean {
+    if (this.sheet.hidden) return false;
+    this.sheet.scrollTop += mode === WheelEvent.DOM_DELTA_LINE ? dy * WHEEL_LINE_PX : dy;
+    return true;
   }
 
   /** The bar has just filled: a ring of light and a burst of sparks out of the ultimate's slot. */

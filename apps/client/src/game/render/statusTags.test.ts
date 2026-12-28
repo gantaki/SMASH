@@ -16,7 +16,7 @@ describe("the status tag over a unit", () => {
     if (spirit.command.kind !== "spirit") throw new Error("expected the Spirit");
     for (const s of spirit.command.ally.status) setStatus(efua, s.id, { time: s.duration / 2, total: s.duration, amount: s.amount ?? 0 });
     Object.assign(pet, { dead: false, mode: "sit", target: efua.id, modeTime: spirit.command.sit.duration / 2 });
-    expect(unitTag(state, efua)).toMatchObject({ key: "haste", left: 0.5 });
+    expect(unitTag(state, efua)).toMatchObject({ key: "surge", left: 0.5 });
   });
 
   it("is nothing while the unit is under nothing: its name stays", () => {

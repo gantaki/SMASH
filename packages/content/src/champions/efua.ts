@@ -11,7 +11,7 @@ const COWRIE = "#f6efe0";
 /**
  * Efua, the spirit sorceress: she decides where another's body goes. Her Spirit hangs where she sent it, and then her
  * fear and her charge both drive the enemy away from it, or sits on a fighter and changes them: a weakened enemy, a
- * steadied friend. Low damage, no heal: she wins by position.
+ * quickened friend. Low damage, no heal: she wins by position.
  */
 export const efua: Champion = {
   id: "efua",
@@ -31,6 +31,11 @@ export const efua: Champion = {
       id: "efua.cowrie",
       name: "Cowrie",
       description: "After {0.35 s}, fires a shell ({10 m}, {9 damage}). Hits on *Spirit*'s foe add {0.5 s} to it and cut *Spirit Rush* by {0.5 s}. On an ally or her, it gains from any hit.",
+      details: [
+        "With the *Spirit* on an enemy, only a hit on that enemy adds time.",
+        "With it on her or an ally, any hit does, the orb and an enemy's R too.",
+        "The time added has no limit, but one hit gives less than the wait for the next shell.",
+      ],
       icon: "cowrie",
       // A shell every 0.8 s: 11 damage a second, the low end of the ranged kits, for one that weakens as it shoots.
       cooldown: 0.45,
@@ -52,6 +57,11 @@ export const efua: Champion = {
       id: "efua.spiritRush",
       name: "Spirit Rush",
       description: "After {0.75 s} ({0.35 s} if *Spirit* is on her), a shot ({12 m}): {18 damage}, *Knockback* {2.5 m}, not to *Spirit*'s foe. A hanging *Spirit* is the shot, and sits on whom it hits.",
+      details: [
+        "A hanging *Spirit* flies from where it hangs toward the cursor, over obstacles. Hitting no one, it hangs where the flight ends.",
+        "With the *Spirit* on anyone, the shot leaves her hand and the *Spirit* stays where it is.",
+        "The enemy it sits on takes the damage and is not pushed: throwing them is R again.",
+      ],
       icon: "spiritRush",
       cooldown: 5.5,
       castTime: 0.75,
@@ -76,6 +86,11 @@ export const efua: Champion = {
       immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
       name: "Shroud",
       description: "After {0.2 s}, *Immaterial*, blinks {7.5 m} and leaves {40%} [slow] ({1.2 s}) on enemies within {2.8 m}. Aimed at the *Spirit*: blinks to it ({15 m}); if it hangs, they swap.",
+      details: [
+        "The [slow] stays where she stood, not where she lands.",
+        "The cursor counts as on the *Spirit* within {2.2 m} of it.",
+        "If it sits on an enemy or an ally, she lands beside them and it stays on them. With it on her, this is a plain blink.",
+      ],
       icon: "shroud",
       cooldown: 7,
       castTime: 0.2,
@@ -94,7 +109,13 @@ export const efua: Champion = {
         kind: "nova",
         id: "efua.dread",
         name: "Dread",
-        description: "After {0.35 s}, gets a [shield] of {25} ({2.5 s}); enemies within {3.5 m} get [fear] for {1 s}. The *Spirit* bursts too ({3.5 m}), hanging or on a foe, who fears {30%} longer.",
+        description: "After {0.35 s}, gets a [shield] of {25} ({2.5 s}); enemies within {3.5 m} get [fear] for {1 s}. The *Spirit* bursts too ({3.5 m}) unless it is on her; the foe it sits on fears {30%} longer.",
+        details: [
+          "The *Spirit* bursts while it hangs or sits on an enemy or an ally, wherever it is.",
+          "Enemies nearer the *Spirit* run from it, the rest from her. The enemy it sits on always runs from her.",
+          "In both bursts at once, an enemy is frightened once. With the *Spirit* on her, only her own burst goes off.",
+          "The [shield] is hers alone. The burst deals no damage.",
+        ],
         icon: "dread",
         // The slot's own range (9 to 10 s), as Pyra's Flame Shield, the same shield with a shove: at 8.5 it was the shortest Q
         // in the roster, on a kit whose circle takes 1.5 s off it besides.
@@ -125,6 +146,10 @@ export const efua: Champion = {
       id: "efua.maskCircle",
       name: "Mask Circle",
       description: "After {0.3 s}, circle ({11 m}) bursts in {0.7 s} ({2.8 m}): {14 damage}, {40%} [slow] ({1.5 s}), {40%} [lento] ({2.5 s}). On *Spirit*'s foe: +{10} energy, -{1.5 s} *Shroud*/*Dread*.",
+      details: [
+        "The bonus comes only if the circle catches the enemy the *Spirit* sits on. Her own R does not come back sooner.",
+        "[lento] slows every cooldown of the enemy while it lasts.",
+      ],
       icon: "maskCircle",
       cooldown: 7.5,
       castTime: 0.3,
@@ -143,7 +168,14 @@ export const efua: Champion = {
       kind: "companionCommand",
       id: "efua.spirit",
       name: "Spirit",
-      description: "Sends *Spirit* for {5 s} ({11 m}, link {15 m}). Sits {3 s}: on an ally or her, ends control, {25%} [haste]; on a foe in {3 m}, {30%} [weaken], R again ({0.5 s}): {14 damage}, *Knockback* {5 m}.",
+      description: "Sends *Spirit* for {5 s} ({11 m}). Sits {3 s}: on an ally or her, {25%} [haste], [surge] {5} a second; on a foe in {3 m}, {30%} [weaken], R again: {14 damage}, *Knockback* {5 m}.",
+      details: [
+        "It sits on whoever is nearest that point: an enemy within {3 m}, an ally or her within {1.5 m}. No one there: it hangs and waits.",
+        "However long it hung, sitting gives it a new {3 s}. Sitting on her or an ally, it ends control on them at once.",
+        "R again works for as long as it sits on an enemy: after {0.5 s} it throws them toward the cursor and is gone.",
+        "[surge] is added to the energy of the centre and works on an ally as well: a full {3 s} give back {5} a second.",
+        "It has {40 health} and can be destroyed. Further than {15 m} from her it is gone.",
+      ],
       icon: "spirit",
       cooldown: 11,
       energyCost: 25,
@@ -156,6 +188,11 @@ export const efua: Champion = {
       id: "efua.masquerade",
       name: "Masquerade",
       description: "After {1.2 s}, a wave runs {8 m} in {0.6 s}: {30 damage}, {60%} fading [slow] ({5 s}), {60%} [lento] ({5 s}), [silence] ({2.5 s}). Past {2 m} damage and times fall, to {30%} at the edge.",
+      details: [
+        "The wave strikes each enemy once, as it reaches them.",
+        "Only damage and times fall with distance: [slow] and [lento] keep their full strength.",
+        "It gives nothing to allies and does not need the *Spirit*.",
+      ],
       icon: "masquerade",
       cooldown: 0,
       energyCost: 100,

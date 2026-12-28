@@ -35,11 +35,11 @@ export function spiritOf(state: MatchState, owner: ChampionUnit): CompanionUnit 
   return c && !c.dead ? c : undefined;
 }
 
-/** The champion's spirit where its owner's burst goes off a second time: while it hangs, or sits on an enemy. */
+/** The champion's spirit where its owner's burst goes off a second time: while it hangs, or sits on anybody but her. */
 export function burstingSpirit(state: MatchState, owner: ChampionUnit): CompanionUnit | undefined {
   const c = spiritOf(state, owner);
   if (!c) return undefined;
-  return c.mode === "hang" || (spiritHost(state, c)?.team ?? c.team) !== c.team ? c : undefined;
+  return c.mode === "hang" || (c.mode === "sit" && c.target !== owner.id) ? c : undefined;
 }
 
 /** The champion's spirit while it hangs. */

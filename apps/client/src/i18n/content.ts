@@ -24,6 +24,11 @@ export function abilityDescription(a: Ability): string {
   return tr()?.champions[ownerOf(a) as ChampionId]?.abilities[a.id] || a.description;
 }
 
+/** The lines the kit sheet shows under a description, a rule each; none for an ability that has nothing to add. */
+export function abilityDetails(a: Ability): readonly string[] {
+  return tr()?.champions[ownerOf(a) as ChampionId]?.details?.[a.id] ?? a.details ?? [];
+}
+
 export const arenaName = (id: ArenaId): string => tr()?.arenas[id].name || arenas[id].name;
 
 export const arenaDescription = (id: ArenaId): string => tr()?.arenas[id].description || arenas[id].description;
