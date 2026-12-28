@@ -2340,7 +2340,7 @@ export interface MatchRules {
   bump: { damage: number; status: readonly StatusSpec[] };
   /**
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
-   * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
+   * wooden barrier, a raised wall, a companion lying as cover unless its own side did the throwing), and a crate is sent off at `crateImpulse` m/s.
    * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
    * (after a `falloff`), with the metres the target's light adds (rules.displacement; before adrift and the floor), is
    * a weak one: what it runs into only stops it. No slam, no bump, no bounce, and the thing takes nothing; nor does it

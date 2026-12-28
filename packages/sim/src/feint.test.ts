@@ -405,6 +405,26 @@ describe("Fake Out", () => {
   /** Every counter takes a tenth of a second to raise (rules.counter), then it is up. */
   const RAISE = (FAKE.castTime ?? 0) + TICK_DT;
 
+  it("in the stance no button of hers works, R included; once it is over they all do", () => {
+    const s = scene();
+    s.a.energy = rules.energy.max;
+    s.press(0, "q", 0, 0);
+    s.run(RAISE);
+    const idle = { ...s.a.cooldowns };
+    for (const slot of ["primary", "secondary", "mobility", "e", "companion", "ultimate"] as const) {
+      s.press(0, slot, 0, 0);
+      const ev = s.run(TICK_DT * 2);
+      expect(ev.filter((e) => (e.t === "castStart" || e.t === "abilityFire") && e.unit === s.a.id), slot).toHaveLength(0);
+      expect(s.a.cooldowns[slot], slot).toBe(idle[slot]);
+    }
+    expect(s.a.fakeOut).not.toBeNull();
+    expect(s.a.energy).toBe(rules.energy.max);
+    s.run(FAKE.duration);
+    expect(s.a.fakeOut).toBeNull();
+    s.press(0, "primary", 0, 0);
+    expect(of(s.run(0.1), "castStart")).toHaveLength(1);
+  });
+
   it("with a Double out, the hit pops her: no damage, no status; she stands where the Double stood, and it is spent", () => {
     const s = scene();
     const d = stand(s, 7, -2);

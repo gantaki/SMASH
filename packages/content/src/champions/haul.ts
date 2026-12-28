@@ -220,7 +220,7 @@ export const haul: Champion = {
       details: [
         "It flies {3 m} at least and lies where it stopped: at the first enemy or wall. Crates are thrown out of its way.",
         "It has {60 health}. It blocks everyone's way and the enemy's shots; shots of his side pass.",
-        "Anyone thrown into it takes a *Wall slam*, Rosmar too. Each slam costs it {20 health}.",
+        "Anyone thrown into it takes a *Wall slam*, Rosmar too. An enemy's throw costs it {20 health}, his own nothing.",
         "It works during another button's wind-up. Thrown late in that of the *Harpoon*, it lands in time for the catch to hit it.",
       ],
       icon: "anchor",

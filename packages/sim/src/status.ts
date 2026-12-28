@@ -97,11 +97,12 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 /**
  * What the unit's statuses make of one of its numbers (StatusDef.modifies): 1 when nothing changes it, and every
  * status that does multiplies in, at its strength right now. A new status that changes one of these is only a row.
+ * `except`: a status left out of it.
  */
-export function statFactor(u: Unit, stat: StatusStat): number {
+export function statFactor(u: Unit, stat: StatusStat, except?: StatusId): number {
   let f = 1;
   for (const id of modifying(stat)) {
-    if (!u.status[id]) continue;
+    if (!u.status[id] || id === except) continue;
     const way = STATUSES[id].modifies![stat];
     const k = strengthOf(statusOf(u, id));
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
@@ -117,6 +118,10 @@ export function statFactor(u: Unit, stat: StatusStat): number {
   }
   return f;
 }
+
+/** How fast a slot's cooldown runs (1 = as ever): `tempo` and `lento` change them all, but a lento may spare the basic attack. */
+export const cooldownRate = (u: Unit, slot: AbilitySlot): number =>
+  statFactor(u, "cooldownRate", slot === "primary" && statusOf(u, "lento")?.sparesBasic ? "lento" : undefined);
 
 /** The meters the unit's `light` adds to a shove or a tug (rules.displacement.lightPerStack a stack), anybody's. */
 export function lightReach(u: Unit): number {
@@ -426,6 +431,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (on && spec.snap) on.snap = spec.snap;
   if (on && spec.slow) on.slow = spec.slow;
   if (on && spec.damageTakenBonus) on.damageTakenBonus = spec.damageTakenBonus;
+  if (on && spec.sparesBasic) on.sparesBasic = true;
   if (def.interrupts) interrupt(ctx, u, id, source);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;

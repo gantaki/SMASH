@@ -207,10 +207,10 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.ritardando",
       name: "Ritardando",
-      description: "A {0.6 s} wind-up, then a piercing wave ({13 m}, {20 damage}). Applies {100%} [lento] for {3 s}, pausing cooldowns, and a fading {60%} [slow] for {2 s}.",
+      description: "A {0.6 s} wind-up, then a piercing wave ({13 m}, {20 damage}). Applies {100%} [lento] for {3 s}, pausing all cooldowns but the basic attack's, and a fading {60%} [slow] for {2 s}.",
       details: [
         "A ready button can still be used, but its cooldown does not start to run until the [lento] ends.",
-        "The basic attack and R stop too: after one attack the enemy waits for the [lento] to end.",
+        "R stops too. The basic attack is not slowed at all, even if *Tacet* or *Aria* had slowed it before.",
         "The wave reaches {2 m} to each side. Stone stops all of it, even touched by the edge; crates and wood do not.",
       ],
       // A placeholder until Ritardando has an icon of its own.
@@ -229,7 +229,7 @@ export const trill: Champion = {
       onHit: {
         damage: 20,
         status: [
-          { id: "lento", amount: 1, duration: 3 },
+          { id: "lento", amount: 1, duration: 3, sparesBasic: true },
           { id: "slow", amount: 0.6, duration: 2, fading: true },
         ],
       },

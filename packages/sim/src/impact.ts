@@ -107,8 +107,8 @@ export function pressStrike(ctx: Ctx, t: Unit, c: Contact): void {
 /**
  * What a thrown body does to what it is thrown into, slam or bump (rules.impact). An obstacle is hurt if it can break
  * (a crate, a wooden barrier, a raised wall), and one that moves is sent off the way the body was going, credited to
- * the shover. A unit lying as cover takes the same blow, as a wall that can break does; a jar that spills, thrown into
- * by its own side, breaks and spills instead (the roll command's `spill`). The arena wall takes nothing.
+ * the shover. A unit lying as cover takes the same blow, as a wall that can break does, unless its own side did
+ * the throwing: then it takes nothing, and a jar that spills breaks and spills (the roll command's `spill`). The arena wall takes nothing.
  */
 function strike(ctx: Ctx, c: Contact, f: Forced, source: Unit | null): void {
   const s = c.solid;
@@ -116,8 +116,9 @@ function strike(ctx: Ctx, c: Contact, f: Forced, source: Unit | null): void {
   if (s.what === "unit") {
     const owner = championById(ctx.state, s.unit.owner);
     // Its own side's throw into its own companion (not into an effigy the same champion raised).
-    const spilled = !!owner && !!source && source.team === owner.team && companionOf(ctx.state, owner) === s.unit && spillCompanion(ctx, owner);
-    if (!spilled) hurt(ctx, s.unit, rules.impact.structureDamage, source, { dot: true, blow: true });
+    // It spills if it can, and is not worn down by the throws it stands there for.
+    if (owner && source?.team === owner.team && companionOf(ctx.state, owner) === s.unit) spillCompanion(ctx, owner);
+    else hurt(ctx, s.unit, rules.impact.structureDamage, source, { dot: true, blow: true });
     return;
   }
   const o = s.obstacle;

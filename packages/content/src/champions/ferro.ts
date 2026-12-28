@@ -118,7 +118,7 @@ export const ferro: Champion = {
         "An enemy with [magnet] draws discs away from it.",
         "R again is free and works at any moment, even while the *Core* flies out.",
         "Enemies can destroy it ({30 health}): the catches are lost, and it cannot be sent again for {15 s}.",
-        "Its [shield] replaces the one he has, even a larger one. With no catches, his own stays.",
+        "If he already has a stronger [shield], that one stays in place.",
       ],
       cooldown: 12, energyCost: 25, color: FIELD, sfx: { fire: "ferro_core", recall: "ferro_recall" },
     },

@@ -176,7 +176,7 @@ export const grakk: Champion = {
       description: "Plants his legion's standard up to {9 m} away for {5 s}: solid, a wall to slam into. He and his allies within {4 m} of it have a {25%} [guard].",
       details: [
         "It bars everyone's way and stops enemy shots. Shots of his own side fly past it.",
-        "It has {60 health}. Each slam into it takes {20 health} off.",
+        "It has {60 health}. An enemy's throw into it takes {20 health} off, his own side's takes nothing.",
         "Broken, even by his own slam, it leaves R off for {15 s}. An enemy gets {20} energy for breaking it.",
         "Outside the ring the [guard] is gone within {0.75 s}.",
         "An enemy's shove can move it, and its ring goes with it.",

@@ -212,7 +212,7 @@ export const quill: Champion = {
       details: [
         "It has {40 health} and stops enemy shots. His own shots and his ally's fly through it.",
         "It is a wall only once it has curled up, not on the way there.",
-        "Each body thrown into it costs it {20 damage}.",
+        "A body thrown into it by an enemy costs it {20 damage}. His own side's throws do not hurt it.",
         "Enemies can throw him or his ally into it too, and the spikes hurt them as much.",
         "Its quills at *Quillburst*: {14 damage} and *Knockback* {3.5 m}, up to {8 m} away, one per target.",
       ],

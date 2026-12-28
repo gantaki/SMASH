@@ -130,7 +130,7 @@ describe("what is solid (solids.ts)", () => {
 });
 
 describe("what a body gets from what it meets (impact.ts)", () => {
-  it("a shove into the Anchor while it lies is a slam, and says what it was thrown into; the Anchor takes the blow", () => {
+  it("a shove into the Anchor while it lies is a slam, and says what it was thrown into; the Anchor takes nothing from its own side's throw", () => {
     const s = scene();
     lay(s, 0, 3, anchor.hp);
     place(s.a, 0, -4);
@@ -141,9 +141,19 @@ describe("what a body gets from what it meets (impact.ts)", () => {
     expect(of(ev, "bump")).toHaveLength(0);
     expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun);
     expect(s.b.hp).toBe(s.b.maxHp - rules.slam.damage);
-    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
+    expect(s.pet.hp).toBe(anchor.hp);
     // Stopped against it, not past it.
     expect(s.b.z).toBeCloseTo(3 - anchor.radius - s.b.radius, 1);
+  });
+
+  it("a throw of the other side's into the Anchor wears it down", () => {
+    const s = scene();
+    lay(s, 0, 3, anchor.hp);
+    place(s.b, 0, -4);
+    place(s.a, 0, 0.5);
+    knock(s.ctx, s.a, 0, 1, 3, 0.2, s.b);
+    expect(of(s.run(0.25), "slam")).toEqual([expect.objectContaining({ unit: s.a.id, into: { kind: "unit", id: s.pet.id } })]);
+    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
   });
 
   it("the same shove while the Anchor is not lying passes it, and the arena wall behind is what it slams into", () => {
@@ -168,7 +178,7 @@ describe("what a body gets from what it meets (impact.ts)", () => {
     expect(of(s.run(0.25), "slam")).toEqual([expect.objectContaining({ unit: s.b.id, into: { kind: "obstacle", id: concrete.id } })]);
   });
 
-  it("the outcome follows the body, not the kind of thing: something soft a kit left lying would bump, and take the blow", () => {
+  it("the outcome follows the body, not the kind of thing: something soft a kit left lying would bump", () => {
     const s = scene();
     lay(s, 0, 3, anchor.hp);
     place(s.a, 0, -4);
@@ -183,7 +193,7 @@ describe("what a body gets from what it meets (impact.ts)", () => {
     expect(statusOf(s.b, "stun")).toBeUndefined();
     expect(currentSlow(s.b)).toBeGreaterThan(0);
     expect(s.b.hp).toBe(s.b.maxHp - rules.bump.damage);
-    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
+    expect(s.pet.hp).toBe(anchor.hp);
   });
 
   it("the forecast asks the same question: it says a slam into the Anchor, where the shove then ends", () => {
@@ -254,7 +264,7 @@ describe("where the rules meet (ADR 0041)", () => {
     expect(of(ev, "bump")).toHaveLength(0);
     expect(of(ev, "slam")).toMatchObject([{ unit: s.b.id, into: { kind: "unit", id: s.pet.id } }]);
     expect(wood.hp).toBe(wood.maxHp);
-    expect(s.pet.hp).toBe(60 - rules.impact.structureDamage);
+    expect(s.pet.hp).toBe(60);
   });
 
   it("an own-side throw spills the jar it lands in, and only that: thrown into another unit of its owner's, the jar stands", () => {

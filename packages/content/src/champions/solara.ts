@@ -67,7 +67,7 @@ export const solara: Champion = {
         "Let go early, it is the small heal, for free. At full charge it goes off by itself.",
         "Within {4 m} of her disc, the disc pays first. The price is paid even if nobody is healed.",
         "If the price would take her last health, a full charge gives the small heal.",
-        "The small heal's excess gives [shield] too. It never replaces a stronger [shield].",
+        "The small heal's excess gives [shield] too. A stronger [shield] stays in place.",
       ],
       cooldown: 5,
       castTime: 0.25,
@@ -112,7 +112,7 @@ export const solara: Champion = {
         description:
           "As *Sunrise*, but within {3.5 m}. Adds *Knockback* {3.5 m} and gives her and allies a [shield] of {14} for {2 s}.",
         details: [
-          "The [shield] comes even if the landing hits nobody. It replaces the one already on, even a stronger one.",
+          "The [shield] comes even if the landing hits nobody. A stronger one already on stays in place.",
         ],
         castTime: 0.1,
         castMoveMultiplier: 0.7,

@@ -75,10 +75,13 @@ const HOLD_SLACK = 0.1;
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
 
+/** A counter is up (a Backflip, a Fake Out): the champion stands and waits for the blow, and no button of its own works, R included. */
+const inCounter = (u: ChampionUnit): boolean => !!u.fakeOut || hasStatus(u, "counter");
+
 /** Without a new press this is the ordinary idle check, also used by bots and held LMB.
  * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
 export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
-  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
+  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank || inCounter(u)) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   const active = u.cast ?? u.channel ?? u.burst;
   if (!active) return u.recovery <= 0;
@@ -328,7 +331,7 @@ const ownAction = (u: ChampionUnit): boolean =>
 /** Extra checks for a new command after slot cooldown and status checks. An open whistle is free.
  * Commands can accompany a cast, but cannot spend the energy it reserves. A split moves its owner too. */
 export function canCommand(state: MatchState, u: ChampionUnit, price: number): boolean {
-  if (state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+  if (state.phase !== "fight" || u.dead || u.forced || u.brace || inCounter(u)) return false;
   if (splitSummon(state, u) && (ownAction(u) || blocked(u, "move"))) return false;
   if (u.energy < price + reserved(u)) return false;
   const pet = companionOf(state, u);
@@ -707,9 +710,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         if (t.team !== u.team || !onField(t) || Math.hypot(t.x - p.x, t.z - p.z) >= radius + t.radius * rules.areaBodyFactor) continue;
         const healed = heal(ctx, t, amount, u);
         const overflow = Math.min(bloom.shield, available - healed);
-        if (overflow > (statusOf(t, "shield")?.amount ?? 0)) {
-          applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
-        }
+        if (overflow > 0) applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
       }
       ctx.events.push({ t: "groundBurst", owner: u.id, id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
       return;

@@ -83,11 +83,12 @@ export type StatusCategory = "control" | "debuff" | "buff" | "stance";
  * What a second application does when the status is already on:
  * - longest: the duration becomes the longer of the two (stun, root). `amount` is not used.
  * - strongest: the stronger one *at this moment* wins (a fading status counts at its current strength). An equal flat
- *   one keeps whichever lasts longer. So a light snare never replaces a heavy slow.
+ *   one keeps whichever lasts longer. So a light snare never replaces a heavy slow,
+ *   and a small shield never what is left of a big one.
  * - most: the one with more left to give stays (`amount` × seconds left), and the clock of its ticks is not reset. For
  *   what acts over time (burn, regen): a small burn never puts a big one out, a big one always takes over, and putting
  *   it on again and again (a puddle) never holds a tick back.
- * - replace: the new one replaces the old one entirely (a shield, a count of stacks).
+ * - replace: the new one replaces the old one entirely (a count of stacks).
  */
 export type StatusStacking = "longest" | "strongest" | "most" | "replace";
 
@@ -299,8 +300,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "head", description: "Restores health every half second while it lasts.", label: "regen", color: "#7dffa0", rank: 1 },
   /** Fills the energy bar by `amount` per second, as the dais does (rules.energy.center), on top of it. */
   surge: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.2, periodic: "energy", mote: "head", description: "Restores energy while it lasts.", label: "surge", color: "#ffe14d", rank: 2 },
-  /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
-  shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, description: "Takes damage in place of health until it is used up or its time runs out.", label: "shield", color: "#ffffff", rank: 0 },
+  /** Absorbs up to `amount` damage; gone when used up or when the time runs out. A smaller one never takes the place of what is left of a bigger one. */
+  shield: { category: "buff", stacking: "strongest", amount: "absorb", blocks: {}, description: "Takes damage in place of health until it is used up or its time runs out.", label: "shield", color: "#ffffff", rank: 0 },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
   empowered: { category: "buff", stacking: "replace", blocks: {}, description: "The next strike that can use it is its heavy version.", label: "power", color: "#ffe066", rank: 2 },
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
@@ -448,6 +449,8 @@ export interface StatusSpec {
    * frog's body, not a `slow` status, and only cleansing the frog ends it.
    */
   slow?: number;
+  /** A `lento` only: the basic attack's cooldown runs on as if it were not there (Ritardando, which stops all the others). */
+  sparesBasic?: boolean;
   /** Extra damage taken as a fraction, independent of the remaining break threshold. */
   damageTakenBonus?: number;
 }

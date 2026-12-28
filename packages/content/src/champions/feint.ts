@@ -121,7 +121,7 @@ export const feint: Champion = {
         name: "Fake Out",
         description: "For {1.2 s}, the next direct hit ends her *Double* instead of her: no damage, and she stands where it stood. With none out, it misses: she blinks {3 m} under [veil] for {2 s}.",
         details: [
-          "Enemies are not shown the stance. She cannot walk in it, but can throw and use her other buttons.",
+          "Enemies are not shown the stance. In it she cannot walk, attack or use her other buttons, R included.",
           "A shot or a strike that shoves breaks the stance and lands in full.",
           "Ground strikes, zones and burns hurt her as usual, and the stance stays up.",
           "With no *Double* but copies from *Hall of Mirrors* out, she takes the place of the copy nearest the cursor.",

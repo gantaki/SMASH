@@ -124,12 +124,23 @@ describe("stacking", () => {
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
   });
 
-  it("replace: a new shield replaces the old one entirely", () => {
+  it("a shield: a smaller one never takes the place of what is left of a bigger one, and takes over once it is the bigger", () => {
     const s = scene();
     const ctx = s.ctx();
     applyStatus(ctx, s.b, { id: "shield", duration: 3, amount: 40 });
-    applyStatus(ctx, s.b, { id: "shield", duration: 1, amount: 10 });
+    expect(applyStatus(ctx, s.b, { id: "shield", duration: 5, amount: 10 })).toBe(false);
+    expect(statusOf(s.b, "shield")).toMatchObject({ time: 3, amount: 40 });
+    hurt(ctx, s.b, 35, s.a);
+    expect(applyStatus(ctx, s.b, { id: "shield", duration: 1, amount: 10 })).toBe(true);
     expect(statusOf(s.b, "shield")).toMatchObject({ time: 1, amount: 10 });
+  });
+
+  it("replace: a new count of stacks replaces the old one entirely", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "light", duration: 3, amount: 4 });
+    applyStatus(ctx, s.b, { id: "light", duration: 1, amount: 1 });
+    expect(statusOf(s.b, "light")).toMatchObject({ time: 1, amount: 1 });
   });
 
   it("most: a lighter burn never puts a heavier one out; one with more left to deal takes over, with its own credit", () => {

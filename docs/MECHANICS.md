@@ -230,12 +230,12 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `weaken` | WEAK (3) | debuff | strongest | Direct damage and outgoing healing fall by the same fraction. Each heal, including self-healing and each regeneration tick, checks the healer before applying the heal cap. Arena pickups, shields, burns, zones and slams are unchanged. | Wingbeat, Unravel, Cross Stitch, the Spirit on an enemy |
 | `doom` | DOOM (2) | debuff | strongest | When its time runs out, `amount` damage, credited to whoever put it on. Cleansed in time or outlived, nothing ("The candle" above). Champions only | Hex Candle, Short Wick, Wax Seal |
 | `jinx` | JINX (3) | debuff | replace | The next ability its bearer starts (not the basic attack) does not happen: the button goes on the jinx's cooldown, the bearer is silenced, the jinx is spent. Blocks nothing itself. Champions only | Jinx |
-| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower. Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando, Mask Circle, Masquerade |
+| `lento` | LENTO (2) | debuff | strongest | Every cooldown runs `amount` slower (`sparesBasic`: not the basic attack's, Ritardando). Holds nobody, so a cleanse takes it off. Champions only | Aria, Tacet, Ritardando, Mask Circle, Masquerade |
 | `haste` | HASTE (1) | buff | strongest | Move speed × (1 + `amount`). Holds off every slow while it lasts (see Rules) | Overwind, Flutter, Allegro, Give Chase |
 | `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | the Lantern Moth's light, Vigil, Big Gulp, Blubber |
 | `surge` | SURGE (2) | buff | most | Fills the energy bar by `amount` a second, on top of what the dais gives. Champions only | Efua's Spirit on her or an ally |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
-| `shield` | none (0) | buff | replace | Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp |
+| `shield` | none (0) | buff | strongest | A smaller one never takes the place of what is left of a bigger one. Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp |
 | `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
 | `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring |
@@ -317,6 +317,8 @@ What breaks which:
   it (`breaksOnControl` on the status row; Open Wide's maw closes on the same rule).
 - **Control never ends a counter**: a counter is only spent by what it answers, or broken by a directed shove.
 - **Buffs** (guard, shield, haste) are neither: nothing here touches them.
+- **A counter shuts every button of its champion**, R included, as a bristle and a shield do (`inCounter`, `abilities.ts`):
+  it waits for the blow and does nothing else. Unlike them, it is not dropped with C.
 - **Every counter is raised the same way** (`rules.counter`, held by `content.test.ts`): a wind-up of 0.1 s, a stance
   of 0.8 to 1.2 s, and the champion walks neither in the wind-up nor in the stance (`castMoveMultiplier` and
   `moveMultiplier` 0). A counter is a commitment that both sides read at once: it is never walked about in.

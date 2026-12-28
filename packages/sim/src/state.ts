@@ -169,6 +169,8 @@ export interface StatusState {
   /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
   slow?: number;
   damageTakenBonus?: number;
+  /** A lento that leaves the basic attack's cooldown alone (StatusSpec.sparesBasic). */
+  sparesBasic?: boolean;
 }
 
 /** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */

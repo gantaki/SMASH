@@ -104,7 +104,7 @@ export const nagi: Champion = {
       description: "Throws the *Shuttle* ({9 m}, {35 health}, {6 s}), solid cover. A shot through it becomes {2} needles. While it stands, *Unravel* needles fly back after {0.5 s} for {4 damage} each.",
       details: [
         "It blocks everyone's way, hers too, and stops enemy shots. Allies' shots fly through.",
-        "An enemy pushed into it gets a *Wall slam*, and it loses {20 health}.",
+        "An enemy pushed into it gets a *Wall slam*. Her side's pushes do not hurt it, an enemy's cost it {20 health}.",
         "Needles fly back wherever it stands and stay on the floor for another {4 s}. If it is gone, those still flying back are lost.",
         "*Slip Stitch* aimed at it lands beside it.",
       ],

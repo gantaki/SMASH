@@ -35,7 +35,7 @@ The discs still pause and turn, with a lock sound on Polarity and Singularity.
 
 **Core catches.** Each disc must reach the Core. A fan can give five catches. A disc headed for a marked enemy
 cannot be caught, even if it overlaps the Core. The field stops on recall. A destroyed Core loses its stored catches.
-A return without catches leaves existing shields alone. With catches the shield follows the usual replacement rule.
+A return without catches leaves existing shields alone. With catches a stronger shield already on him stays.
 
 ## Playing the field
 

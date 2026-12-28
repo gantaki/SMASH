@@ -143,7 +143,7 @@ export const latch: Champion = {
         "The attacker takes no damage and no [stun]: the answer is the heavy *Fang* from behind.",
         "A shot or a strike that shoves breaks the stance and lands in full. A ground strike lands and leaves it up.",
         "The hop toward his aim is {3 m} and gives [empowered] too.",
-        "He cannot walk in the stance, but his other buttons work and do not end it.",
+        "In the stance he cannot walk, attack or use his other buttons, R included.",
         "Unlike in *Pounce*, he can be hit in the air.",
       ],
       icon: "backflip",

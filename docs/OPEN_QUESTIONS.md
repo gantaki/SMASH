@@ -196,12 +196,5 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 
 The kit sheet's details say what the sim does now; each of these is the owner's to keep or change (and then its line too).
 
-- **A new shield replaces a bigger one** (`shield` stacks `replace`): recalling Ferro's Core with one disc turns Plating's
-  12 into 3; Solara's Solar Wind turns 23 into 14. Solar Bloom alone guards against it.
-- **A champion's own slams break its own cover**: each body thrown into Grakk's Standard or Hystrix's Hoglet takes 20 of its
-  health, and once broken by its own side it is locked for the 15 s of a kill by an enemy.
 - **An enemy shove moves a planted Standard**, circle and all.
-- **Ritardando stops the basic attack too**: a `lento` of 100% freezes every slot, the primary and R included.
-- **Shield Wall stuns at any distance** whoever strikes it with anything but a shot.
-- **Fake Out and Backflip leave the other buttons free**: Jana and Atrax attack and cast in the stance.
 - **Senba's R answers `root` and `ground`**: it carries her, and is not a mobility.

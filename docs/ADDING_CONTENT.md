@@ -187,7 +187,7 @@ swallows the body, or lets it through). It is a decision about the rules: write 
 3. **One that lies on the field as something solid** (a `roll` or a `post` command) declares what it is to a body
    thrown into it: `cover: { body: "hard" }`, `{ body: "soft" }`, or `{ body: "hard", spiked: true }` (with `spikeDamage` for spikes of its own strength, the Hoglet's 10).
    `content.test.ts` fails on one that lies without it and on a `cover` on one that never lies. Slams into it, the
-   bots' forecast and the damage it takes (20 from a body thrown into it, `rules.impact.structureDamage`) follow.
+   bots' forecast and the damage it takes (20 from a body an enemy throws into it, nothing from its own side's throw, `rules.impact.structureDamage`) follow.
 4. A rolling companion its owner should be able to knock on while it lies: `companionPush` (metres) on the owner's
    ground smash or charge.
 
