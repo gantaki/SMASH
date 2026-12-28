@@ -175,8 +175,8 @@ export class Frog {
           this.small.put(pos, _d.set(dir.x, 0.5 * Math.cos(Math.PI * k), dir.z), { s: SMALL.s });
         } else {
           // Sitting, gathering itself for the leap.
-          const g = seg(f.t, f.delay - TO.gather, f.delay);
-          this.small.put(f.seat, dir, { s: SMALL.s, sxz: 1 + 0.1 * g, sy: 1 - 0.25 * g });
+          const g = seg(f.t, f.delay - TO.gather, f.delay) ** 2;
+          this.small.put(f.seat, dir, { s: SMALL.s, sxz: 1 + 0.32 * g, sy: 1 - 0.53 * g });
         }
       } else if (f.leap < TO.leap) {
         if (!seen) continue;

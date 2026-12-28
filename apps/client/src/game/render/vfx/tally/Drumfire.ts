@@ -89,7 +89,8 @@ export class Drumfire {
     const dz = (aimZ - p.z) / d;
     const m = muzzle(p.x, p.z, dx, dz, MUZZLE);
     // Louder with every chamber: the flash at the muzzle, and the floor lit under her by the recoil.
-    const k = v.count > 1 ? (v.shots - 1) / (v.count - 1) : 1;
+    // Save the largest muzzle flash for the shot that actually shoves.
+    const k = v.count > 1 ? ((v.shots - 1) / (v.count - 1)) ** 2 : 1;
     const flash = BLAST.muzzle[0] + (BLAST.muzzle[1] - BLAST.muzzle[0]) * k;
     flare(this.kit, m.x, m.y, m.z, flash, BLAST.time, v.tones.brass);
     flare(this.kit, m.x, m.y, m.z, flash * 0.45, BLAST.time * 0.7, v.tones.hot);

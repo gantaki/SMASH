@@ -109,7 +109,11 @@ export class FoldOver {
 
   private makePage(): Page {
     const mats = paperMaterials();
-    for (const m of mats) m.transparent = true;
+    // The paper sits above other warnings. It must never cut their pixels out of the depth buffer.
+    for (const m of mats) {
+      m.transparent = true;
+      m.depthWrite = false;
+    }
     return { sheet: new Sheet(14, 12, mats), mats };
   }
 
@@ -252,7 +256,7 @@ export class FoldOver {
     const th = Math.PI * easeIn(flip);
     const ds = before ? easeOut(seg(f.t, 0, 0.25)) : 1;
     // Landed, it lies on the near side and fades out.
-    const alpha = after > 0 ? 1 - seg(after, 0, PAGE.fade) : 1;
+    const alpha = before ? 0.28 : (0.28 + 0.57 * easeOut(flip)) * (1 - seg(after, 0, PAGE.fade));
     for (const m of f.page.mats) m.opacity = alpha;
     f.page.sheet.group.visible = seen && ds > 0.002 && alpha > 0.01;
     if (f.page.sheet.group.visible) {
@@ -273,7 +277,7 @@ export class FoldOver {
     if (!seen) return;
     if (before) {
       // Ridges lit at 1, 3, 5 m out, as high as the pleats stand; the page's rim (the fold's reach) lit; sparks.
-      for (const d of [1, 3, 5]) if (d < line.depth) this.lit.ax(at(line, 0, d, 0.035 + amp, _a), line.u, (L - PAGE.inset) * 2, 0.3 + 0.3 * k, 0.6 + 0.4 * k, 0.3 + 0.9 * k);
+      for (const d of [1, 3, 5]) if (d < line.depth) this.lit.ax(at(line, 0, d, 0.035 + amp, _a), line.u, (L - PAGE.inset) * 2, 0.18 + 0.15 * k, 0.37 + 0.25 * k, 0.2 + 0.42 * k);
       const rim = 0.35 + 0.5 * k;
       const r = PAGE.inset;
       this.p.floorLine(at(line, -L + r, line.depth - r, PAGE.over, _a), at(line, L - r, line.depth - r, PAGE.over, _b), 0.22, rim, 0.3 + 0.6 * k);

@@ -397,13 +397,16 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
   where not to stand. What goes from the caster along the aim (a skill-shot, a fan, a cone, a charge's path, a throw, a
   blink's spot) is the caster's aim and is drawn for the caster alone, as in Battlerite: the other side reads the
   champion, its cast bar and its sound, and dodges. An
-  ally's area is drawn at half the strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area's clock is its
-  closing ring alone; its edge holds still. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
+  ally's area is drawn at half the strength of the viewer's own and the other team's: nobody steps out of an ally's blow. A delayed area keeps a fixed
+  boundary. A single clock grows towards it from inside, unless the ability supplies its own countdown.
+  An opposing Solar Bloom or Flutter landing shows a dashed gold edge at the current support radius. Numbers and reasons: [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md) §6.
 - **An area that lies on the ground** (a burning trail, a puddle) says where it landed at full strength, then within
   a second settles to a faint fill and a thin edge, and nothing on it pulses: what is still to come stays the loudest
   thing on the floor.
 - **Every wind-up shows on the caster**: a cast bar under the health bar (not for the basic attack), a charge glow on the
-  weapon, the ability's slot lit.
+  weapon, the ability's slot lit. LMB has a small glint. RMB shows two arcs gathering around a brighter core.
+  The light follows the actual charge of a held ability. In flight, RMB has a broader head and a longer trail than
+  the same champion's LMB. Both stay on the projectile and leave the ground clear.
 - **A counter shows on the model, and sounds the same everywhere**: while a champion stands in one, it is a hologram:
   its body goes see-through under a glowing shell, a rim in the COUNTER colour (the same for every counter, so it reads
   at a glance) with a fill, scan lines and a slow pattern in the champion's own palette, and its own motes move round

@@ -61,6 +61,7 @@ export function billboardAxes(e: ArrayLike<number>, dx: number, dz: number): { x
 interface Instance {
   skeleton: Skeleton;
   animation: Animation;
+  opacity: number;
   t: number;
   /** Animation seconds per second: above or below 1 when the effect is stretched to a given length. */
   rate: number;
@@ -165,6 +166,7 @@ class SpineSheet {
     this.live.push({
       skeleton,
       animation,
+      opacity: def.opacity ?? 1,
       t: 0,
       rate: seconds && seconds > 0 ? animation.duration / seconds : 1,
       origin: [x + dx * def.offset, def.height, z + dz * def.offset],
@@ -245,7 +247,7 @@ class SpineSheet {
           uvs = att.uvs;
           tris = att.triangles;
         } else continue;
-        const a = sk.color.a * slot.color.a * att.color.a;
+        const a = it.opacity * sk.color.a * slot.color.a * att.color.a;
         if (a < 0.004 || nv + count > MAX_VERTICES || ni + tris.length > MAX_INDICES) continue;
         const r = sk.color.r * slot.color.r * att.color.r;
         const g = sk.color.g * slot.color.g * att.color.g;

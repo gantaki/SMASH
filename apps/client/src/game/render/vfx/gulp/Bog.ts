@@ -160,7 +160,10 @@ export class Bog {
         const p = c.pos(t);
         if (Math.hypot(p.x - b.x, p.z - b.z) > b.r) continue;
         stuck.add(t.id);
-        this.stuck(t.id, p, t.face, zone.time);
+        // Use uninterrupted time on the actual target. Leaving resets the warning, even for a late entry.
+        const held = zone.inside.find(v => v.unit === t.id)?.time ?? 0;
+        const sink = zone.sink && !zone.sunk.includes(t.id) ? clamp01(held / zone.sink.after) : 0;
+        this.stuck(t.id, p, t.face, zone.time, sink);
       }
     }
     for (const [id, st] of this.feet) {
@@ -191,13 +194,14 @@ export class Bog {
   }
 
   /** A foe stuck in the bog: jelly round its feet, strings from its feet to the floor snapping on each tick. */
-  private stuck(id: number, p: { x: number; z: number }, face: number, zoneTime: number): void {
+  private stuck(id: number, p: { x: number; z: number }, face: number, zoneTime: number, sink: number): void {
     const { e } = this;
+    const rise = sink * sink;
     const sx = Math.cos(face);
     const sz = -Math.sin(face);
     for (let i = 0; i < 2; i++) {
       const side = i ? 0.16 : -0.16;
-      e.goo.bb(_a.set(p.x + sx * side, 0.16, p.z + sz * side), 0.42, 1, 6 + i + id, 1, 0.3);
+      e.goo.bb(_a.set(p.x + sx * side, 0.16 + 0.24 * rise, p.z + sz * side), 0.42 + 0.35 * rise, 1, 6 + i + id, 1, 0.3);
     }
     let st = this.feet.get(id);
     if (!st) {
@@ -211,7 +215,7 @@ export class Bog {
       const side = i ? 0.16 : -0.16;
       const foot = _a.set(p.x + sx * side, 0.12, p.z + sz * side);
       const anchor = _b.copy(foot).addScaledVector(back, 0.25 + 0.9 * ph).add(V(sx * side * 0.6, -0.1, sz * side * 0.6));
-      lay(s, foot, anchor, { w: 0.05, sag: 0.04, neck: ph > 0.8 ? (ph - 0.8) / 0.2 : 0 });
+      lay(s, foot, anchor, { w: 0.05 + 0.09 * rise, sag: 0.04, neck: ph > 0.8 ? (ph - 0.8) / 0.2 : 0 });
     });
   }
 

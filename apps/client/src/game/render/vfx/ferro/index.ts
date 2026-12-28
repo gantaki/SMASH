@@ -45,7 +45,9 @@ const flux = /* glsl */`
     energy+=exp(-32.*abs(path-v))+.18*exp(-6.*abs(path-v));
   }
   float edge=exp(-80.*abs(abs(v)-.89));
-  gl_FragColor=vec4(tint+vec3(energy*.7),min(1.,.23+energy+.68*edge)*fade);
+  // A deeper field between the two poles keeps the hot strands legible on pale stone.
+  vec3 body = mix(tint*.13, tint, min(1.,energy+edge));
+  gl_FragColor=vec4(body+vec3(energy*.7),min(1.,.35+energy+.6*edge)*fade);
 `;
 function sheet(code:string, additive=false) {
   const uniforms={time:{value:0},tint:{value:new T.Color(ion)},fade:{value:1}};
@@ -221,8 +223,8 @@ export const ferroFx: ChampionFxFactory = kit=>{
       fx.glow.material.opacity=locked?.38:.46;
       fx.glow.scale.setScalar(size*(locked?1.96:1.32));
       fx.wake.mesh.visible=!still;
-      const len=Math.min(p.dist,back?4:3);
-      strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*.78);
+      const len=Math.min(p.dist,back?2.1:3);
+      strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*(back?1.14:.78));
       fx.wake.set(t,col);
       return true;
     },

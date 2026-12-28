@@ -128,8 +128,8 @@ export class Spit {
     const owner = e.unit(p.owner);
     if (!owner || owner.kind !== "champion" || !s.strip) return;
     const m = e.mouth(owner, _b);
-    lay(s.strip, m, head, { w: 0.2, taper: 0.4, wave: 0.04, ph: p.dist * 0.8 });
-    e.tip.bb(head, 0.26, 1, 1.3, 0.25);
+    lay(s.strip, m, head, { w: 0.26, taper: 0.4, wave: 0.04, ph: p.dist * 0.8 });
+    e.tip.bb(head, 0.45, 1, 1.6, 0.36);
     e.goo.bb(_a.copy(head).addScaledVector(dir, 0.06).addScaledVector(UP, 0.03), 0.12, 1, 5.5, 0.6);
   }
 

@@ -2,14 +2,15 @@
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import { trapGeometry } from "./trap.ts";
+import { ShotLights, shotLight } from "./vfx/ShotLights.ts";
 import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { TICK_DT, abilityOf, championById, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
-import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
-import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
+import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 /** Where a thrown stake will go in: a ring this much wider than the post, filling as it gets there. */
 const STAKE_MARK = 0.35;
@@ -60,6 +61,7 @@ interface Transient {
 }
 
 interface ProjectileView {
+  light: ReturnType<typeof shotLight>;
   returned?: ChampionFx;
   group: THREE.Group;
   /** The boiling ball of light a projectile is, with its halo. A quill has none: the shaft is what is read. */
@@ -286,6 +288,7 @@ export class Fx {
   readonly colosseum: Colosseum;
   readonly ramen: Ramen;
   private readonly transients: Transient[] = [];
+  private readonly shotLights = new ShotLights();
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly threads = new Map<number, Threads>();
   private readonly grounds = new Map<number, GroundView>();
@@ -341,7 +344,7 @@ export class Fx {
     const warmChain = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), chainMat);
     warmChain.visible = false;
     warmChain.frustumCulled = false;
-    this.group.add(warmChain);
+    this.group.add(warmChain, this.shotLights.mesh);
     this.meteor = new Meteor(this.kit);
     this.firewall = new Firewall(this.kit);
     this.blinkTrail = new BlinkTrail(this.kit);
@@ -561,7 +564,7 @@ export class Fx {
       // A quill, point first along +z (the view turns the group to the flight), from -len/2 to +len/2: mostly its
       // long tip in the glow colour, then a dark band, and a short bone root behind it (under a third of the length).
       const len = p.visual.length ?? 1;
-      const r = p.visual.size;
+      const r = p.visual.size * (p.visual.heavy ? 1.42 : 1.23);
       const shaft = new THREE.Mesh(QUILL.cone, basic(p.visual.core));
       shaft.scale.set(r, r, len * 0.83);
       shaft.position.z = -len * 0.33;
@@ -580,7 +583,7 @@ export class Fx {
       // A bullet, flying along +z (the view turns the group to the flight): a small hot point, and behind it a tracer
       // that tapers to nothing: a soft wide one in the glow colour and a thin bright one inside it.
       const len = p.visual.length ?? 1;
-      const r = p.visual.size;
+      const r = Math.max(p.visual.size, p.radius * (p.visual.heavy ? 0.37 : 0.24));
       const head = new THREE.Mesh(G.sphere, basic(p.visual.core));
       head.scale.set(r * 1.5, r * 1.5, r * 2.6);
       const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.38, true));
@@ -597,6 +600,7 @@ export class Fx {
     // (telegraph.ts seenByOthers).
     this.group.add(group);
     const view: ProjectileView = {
+      light: returned ? undefined : shotLight(p),
       returned,
       group,
       core,
@@ -628,7 +632,7 @@ export class Fx {
     const edge = rim.userData.edge as GroundView["edge"];
     const fill = new THREE.Mesh(G.circle, basic(color, 0.42, true));
     fill.position.y = 0.004;
-    // A ring that closes in on the edge: reaching it = detonation.
+    // The clock reaches the fixed edge at detonation.
     const closing = new THREE.Mesh(G.hairline, basic(0xffffff, 0.0, true));
     closing.position.y = 0.018;
     group.add(rim, fill, closing);
@@ -670,7 +674,15 @@ export class Fx {
     const quiet = a.kind === "nova" && a.wave?.falloff ? 0.35 : 1;
     const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3 * quiet, true));
     fill.position.y = 0.005;
-    group.add(this.rim(radius, this.teamColor(u.team), 0.1 * quiet), fill);
+    const rim = this.rim(radius, this.teamColor(u.team), 0.1 * quiet);
+    if ((a.kind === "nova" && a.wave?.falloff) || (a.kind === "buff" && a.blast)) {
+      // Keep the team edge distinct from the ornament even when the fill is quiet.
+      const edge = rim.userData.edge as GroundView["edge"];
+      edge.renderOrder = 5;
+      edge.material.blending = THREE.NormalBlending;
+      edge.material.opacity = 1;
+    }
+    group.add(rim, fill);
     this.group.add(group);
     return { group, abilityId: a.id, progress: fill, kind: a.kind };
   }
@@ -777,11 +789,20 @@ export class Fx {
     } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap") {
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
-      group.add(this.rim(a.radius, team, 0.1), fill);
-      if (a.kind === "groundAoe" && a.allies?.bloom) {
+      const bloom = a.kind === "groundAoe" && a.allies?.bloom;
+      if (u.team !== this.viewerTeam && isSupportArea(a)) {
+        // Solar Bloom only affects the caster's side. Keep the cast readable for an interrupt.
+        fill.material.opacity = 0.13;
+        // The dashed edge follows the actual charge, just like the fill.
+        const edge = this.supportEdge(a.radius);
+        edge.scale.setScalar(1 / a.radius);
+        fill.add(edge);
+        group.add(fill);
+      } else group.add(this.rim(a.radius, team, 0.1), fill);
+      if (bloom && u.team === this.viewerTeam) {
         // A faint outer guide shows where the full charge will reach.
         const outer = new THREE.Mesh(G.fineRing, basic(a.color, 0.52, true));
-        outer.scale.setScalar(a.allies.bloom.radius);
+        outer.scale.setScalar(bloom.radius);
         group.add(outer);
       }
       progress = fill;
@@ -1067,12 +1088,16 @@ export class Fx {
     return group;
   }
 
-  private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean): AreaView {
+  private supportEdge(radius: number) {
+    return new THREE.Mesh(supportBand(radius), basic(0xffdf91, 0.78));
+  }
+
+  private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean, support = false): AreaView {
     const group = new THREE.Group();
-    group.add(this.rim(radius, this.teamColor(team), 0.1));
+    group.add(support ? this.supportEdge(radius) : this.rim(radius, this.teamColor(team), 0.1));
     const view: AreaView = { group };
     if (withFill) {
-      view.fill = new THREE.Mesh(G.circle, basic(color, 0.35, true));
+      view.fill = new THREE.Mesh(G.circle, basic(color, support ? 0.13 : 0.35, true));
       view.fill.position.y = 0.005;
       group.add(view.fill);
     }
@@ -1228,6 +1253,7 @@ export class Fx {
     this.ctx = this.makeCtx(state, time, pos);
 
     // Projectiles.
+    this.shotLights.reset();
     const seen = new Set<number>();
     for (const p of state.projectiles) {
       seen.add(p.id);
@@ -1251,6 +1277,9 @@ export class Fx {
       if (v.returned) {
         v.returned.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt);
         continue;
+      }
+      if (v.light && !(p.tongue && this.hidden.has(p.owner))) {
+        this.shotLights.add(v.light, p, q.x, q.z, p.vx / speed, p.vz / speed);
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
       for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;
@@ -1308,10 +1337,9 @@ export class Fx {
       if (!v) this.grounds.set(g.id, (v = this.makeGround(g, state)));
       const k = Math.min(1, g.t / g.delay);
       v.fill.scale.setScalar(Math.max(0.01, g.radius * k));
-      const cs = g.radius * (1.9 - 0.9 * k);
+      const cs = clockRadius(g.radius, k);
       v.closing.scale.set(cs, 1, cs);
-      // The closing ring is the one clock: the edge holds still (it pulsed faster and faster, and three of them at once
-      // were the loudest thing on the floor).
+      // The growing ring is the only clock unless the ability has its own countdown.
       v.closing.visible = !codeOn(abilityById(g.abilityId)?.vfx?.code, "clock");
       v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha * v.voice;
       if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
@@ -1349,7 +1377,7 @@ export class Fx {
       let v = this.zones.get(z.id);
       if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
       // Loud as it lands, then a faint mark (telegraph.ts LINGER); an ally's quieter still.
-      const look = lingerLook(z.time);
+      const look = zoneLook(z);
       v.edge.material.opacity = look.edge * v.voice;
       // A zone a champion's module draws keeps only its team edge here: the module draws the rest. A trail it draws as
       // one strip keeps none (a dash's; a cone's, which leaves zones only as the trail of the jar it throws): a ring
@@ -1594,10 +1622,14 @@ export class Fx {
       if (u.leap && !u.leap.pad) {
         const a = abilityOf(u, u.leap.slot);
         // (The second leap of a recast that lands without a blow has nothing to warn of.)
-        if (a?.kind === "leap" && !(u.leap.second && !a.recast?.blow)) {
+        if (a?.kind === "leap" && a.landing.radius > 0 && !(u.leap.second && !a.recast?.blow)) {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
-          if (!v) this.leaps.set(u.id, (v = this.voiced(this.makeArea(a.landing.radius, u.team, a.color, true), u.team, u.id)));
+          if (!v) {
+            const support = u.team !== this.viewerTeam && isSupportArea(a);
+            v = this.voiced(this.makeArea(a.landing.radius, u.team, a.color, true, support), u.team, u.id);
+            this.leaps.set(u.id, v);
+          }
           v.group.position.set(u.leap.x1, 0.035, u.leap.z1);
           v.fill?.scale.setScalar(Math.max(0.01, a.landing.radius * Math.min(1, u.leap.t / u.leap.duration)));
         }
@@ -2172,6 +2204,7 @@ export class Fx {
   }
 
   clear(): void {
+    this.shotLights.reset();
     const none = new Set<number>();
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;

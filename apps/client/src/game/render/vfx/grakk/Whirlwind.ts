@@ -12,16 +12,16 @@ import { smokeTexture } from "../light.ts";
 import { SMOKE, grakkPal, steel, wallShade, windWall, type WindWall } from "./parts.ts";
 
 /** The wall: its middle at this share of the area's radius, its thickness (m), height (m), gain. */
-const WALL = { at: 0.94, w: 0.38, h: 1.2, gain: 0.16 };
+const WALL = { at: 0.94, w: 0.33, h: 1.04, gain: 0.055 };
 /** The dark band on the floor under the wall: its strength, how much wider than the wall. */
 const SHADE = { a: 0.35, wide: 1.6 };
 /** Seconds the wall takes to come up; seconds it takes to open and die at the end, and how fast it opens (m/s). */
 const RISE = 0.15;
-const OPEN = { dur: 0.4, speed: 2 };
+const OPEN = { dur: 0.22, speed: 1.55 };
 /** Sparks a second torn off the wall. */
-const SPARK_RATE = 120;
+const SPARK_RATE = 60;
 /** A tick's ring: from and to (shares of the radius), seconds, alpha. */
-const TICK = { r0: 0.84, r1: 1.03, dur: 0.2, a: 0.45 };
+const TICK = { r0: 0.84, r1: 1.03, dur: 0.14, a: 0.39 };
 
 interface Spin {
   wall: WindWall;
@@ -102,7 +102,7 @@ export class Whirlwind {
     this.spins.delete(id);
     const r0 = s.r * WALL.at;
     kit.fade(s.wall, [s.wall.material, s.shade.material], OPEN.dur, (k) => this.set(s, r0 + k * OPEN.dur * OPEN.speed, 1 - k, kit.time), [s.wall.geometry]);
-    earthRing(kit, s.x, s.z, s.r * 0.88, s.r * 1.4, 0.4, grakkPal(s.col, s.hex), 0.3, 0.8, 0.5);
+    earthRing(kit, s.x, s.z, s.r * 0.88, s.r * 1.07, 0.19, grakkPal(s.col, s.hex), 0.2, 0.38, 0.32);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU + rand(-0.2, 0.2);
       kit.puff(s.x + Math.cos(a) * s.r * 0.8, 0.35, s.z + Math.sin(a) * s.r * 0.8, { v: new THREE.Vector3(Math.cos(a) * 3, 0.5, Math.sin(a) * 3), life: 0.9, s0: 0.8, s1: 2, tint: SMOKE, opacity: 0.26, delay: rand(0, 0.06), map: smokeTexture() });

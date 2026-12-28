@@ -10,9 +10,9 @@ import { HeldLayers, layer, pose, type Palette } from "../layer.ts";
 export const FOX: Palette = ["#fff1cb", "#ff9b40", "#772911"];
 const BARB: Palette = ["#ffe3cc", "#f93649", "#6a102c"];
 export const BOLTS = {
-  borza_bolt: { size: 0.83, colour: FOX, barbs: false },
-  borza_windlass: { size: 1.08, colour: FOX, barbs: false },
-  borza_barbed: { size: 1, colour: BARB, barbs: true },
+  borza_bolt: { size: 0.95, colour: FOX, barbs: false },
+  borza_windlass: { size: 1.22, colour: FOX, barbs: false },
+  borza_barbed: { size: 1.18, colour: BARB, barbs: true },
 };
 export type Bolt = keyof typeof BOLTS;
 

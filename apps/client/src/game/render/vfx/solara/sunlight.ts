@@ -115,11 +115,11 @@ const dawnFront = /* glsl */ `
   float rays=gem(vec2(spoke,d/depth),vec2(.28,1.))*smoothstep(-.018,.014,d);
   float corona=d-.065-.048*pulse;
   float edge=band(d,.023);
-  float hot=band(d,.009)+.48*haze(corona,.012)+.55*rays;
+  float hot=band(d,.009)+.17*haze(corona,.012)+.28*rays;
   float wake=smoothstep(0.,.03,d)*haze(d,.104);
   float glow=haze(d,.04);
-  light(.26+.65*glow,hot,.42*glow+.14*rays,
-        edge+.9*rays+.76*wake+.74*band(corona,.008));
+  light(.26+.65*glow,hot,.42*glow+.07*rays,
+        edge+.62*rays+.56*wake+.32*band(corona,.008));
 `;
 
 // Arched blades of light: a pair of wings drawn with eight curved quills per side.

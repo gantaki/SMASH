@@ -7,7 +7,7 @@
 // slows, and regen on her friends in her own colours (not the team's). What is drawn on a unit hides with it in the fog.
 
 import { abilityById, championList, getChampion, type Ability, type Champion, type CompanionDef } from "@smash/content";
-import { lanternCharges, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
+import { championById, lanternCharges, statusOf, type ChampionUnit, type CompanionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
 import { rgb } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
 import type { ChampionFx, ChampionFxFactory, FxCtx } from "../kits.ts";
@@ -327,7 +327,7 @@ class HushFx implements ChampionFx {
   channel(unit: number, x: number, z: number, ability: Parameters<NonNullable<ChampionFx["channel"]>>[3], c: FxCtx, dt: number): void {
     if (ability.vfx?.code !== "hush_vigil") return;
     const l = this.lookOfUnit(c.state, unit);
-    if (l) this.vigil.hold(unit, x, z, ability.radius, l.p, l.wings(), this.frameNo, dt);
+    if (l) this.vigil.hold(unit, x, z, ability.radius, l.p, l.wings(), this.frameNo, dt, championById(c.state, unit)?.channel?.time);
   }
 
   frame(c: FxCtx, dt: number): void {

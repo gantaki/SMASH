@@ -26,12 +26,22 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 |---|---|---|
 | Grakk's Cleave, Tala's shots | Spine | Drawn moments at the caster or on a body |
 | Pyra's Firewall | Code (`Firewall.ts`) | A wall of any direction and length that opens, surges on its ticks and cools |
-| Pyra's Meteor | Code (`Meteor.ts`) | A rock seen from the side as it falls, a ball of fire, rings counting down the delay |
+| Pyra's Meteor | Code (`Meteor.ts`) | A rock seen from the side as it falls, a ball of fire, the shared ground timer |
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
 | Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
 | Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
 | Krom's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a fading jade ridge and walls of any length |
 | Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
+
+### Readability across kits
+
+- `WindUp.ts` follows the model's casting socket. Leave the glint clear at release. Check the opening frame, a half
+  hold, the last frame and a cancel. The secondary attack has two converging arcs even on melee and healing casts.
+- `ShotLights.ts` adds one batched layer under moving LMB and RMB projectiles, including EX. Keep the authored head
+  recognisable. Compare the pair on pale stone and dark ground at match zoom. Preserve the gaps in a fan.
+  The bright core fits the collision radius. A longer tail describes direction and never adds reach.
+- Use one timer inside a stationary danger edge. Register the `clock` hook when an authored animation already
+  counts down the delay. Check overlaps from both teams and let the next threat show through the recovery.
 
 ### Rules for every effect, whichever way it is made
 

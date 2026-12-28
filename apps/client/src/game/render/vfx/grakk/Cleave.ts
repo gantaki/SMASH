@@ -10,7 +10,7 @@ import { crescent, grakkPal, setU, steel } from "./parts.ts";
 /** The crescent sweeps a little past the wedge the chop hits (a share of its half angle). */
 const ARC_OVER = 1.25;
 /** The chop: inner radius (share), seconds, alpha, sparks. */
-const CHOP = { inner: 0.5, dur: 0.24, a: 0.75, sparks: 10, speed: 7 };
+const CHOP = { inner: 0.5, dur: 0.21, a: 0.55, sparks: 7, speed: 7 };
 /** How far the crescent's body trails behind its edge (radians), and its dark pass. */
 const TRAIL = 0.45;
 const DARK = 0.45;

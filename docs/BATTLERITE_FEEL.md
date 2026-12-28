@@ -139,7 +139,8 @@ the floor for anyone. Here (`render/telegraph.ts`):
   would give it if it were let go now (`chargedReach`), never at the longest it could go, and its head turns the
   ability's colour when the hold is full (`holdFull`: the sim lets a full hold go on the tick it fills, so one tick short
   counts as full). A double's copy of its champion's wind-up (Jana's) is drawn at `TELEGRAPH.double` (30%) of hers.
-- A delayed area keeps one clock, the ring closing in on its edge; the edge does not pulse.
+- A delayed area keeps a fixed edge and one clock inside it. The ring grows from 18% of the radius to the edge.
+  An ability with its own clock, such as Borza's closing teeth, skips this ring.
 - An area that lies once it has landed holds its full look for 0.4 s, then settles over 0.3 s to a third of its edge
   and a little over half its fill, with an edge 4 cm wide (`LINGER`). Its particles stay as they are.
 - A projectile has no mark on the floor, anybody's: a shot is read off the shot itself.

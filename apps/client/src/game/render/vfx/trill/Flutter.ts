@@ -8,6 +8,7 @@
 // small burst; each enemy struck flashes.
 
 import * as THREE from "three";
+import { abilityById } from "@smash/content";
 import { abilityOf, onField, type ChampionUnit, type SimEvent } from "@smash/sim";
 import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
@@ -22,7 +23,7 @@ const WINGS = { beat: 26, lag: 0.9, fold: 0.3, a: 0.95 };
 /** The trail off the wings: how long it lives (s), the spacing of its dots (m), the tips over his shoulders (m). */
 const TRAIL = { life: 0.32, step: 0.07, side: 0.95, back: -0.45, y: 1.6, mid: 1.15 };
 /** Sforzando's sound wave: how long (s), its rings (m), the waves round them. */
-const PUSH = { life: 0.26, r0: 0.4, r1: 3.3, gap: 0.45, lobes: 7 };
+const PUSH = { life: 0.26, r0: 0.4, r1: 3, gap: 0.45, lobes: 7 };
 
 interface Sample {
   t: number;
@@ -102,6 +103,9 @@ export class Flutter {
   /** Taking off (its abilityFire): a flash, a small ring of sound on the floor. */
   fire(ev: Extract<SimEvent, { t: "abilityFire" }>, c: FxCtx): void {
     if (c.hidden.has(ev.unit)) return;
+    // Sforzando already draws the shove on its nova in this same frame.
+    const leap = abilityById(ev.abilityId);
+    if (leap?.kind === "leap" && leap.takeoff) return;
     this.e.pop(_a.set(ev.x, 0.6, ev.z), 1.8, 0.2, { rosin: true });
     this.e.floor(ev.x, ev.z, { r0: 0.2, r1: 1.4, n: 1, w: 0.08, dur: 0.35, a: 1.1 });
   }
@@ -166,7 +170,7 @@ export class Flutter {
     const f = this.flights.get(ev.unit);
     if (f) f.folding = 0;
     if (c.hidden.has(ev.unit)) return;
-    e.pop(_a.set(ev.x, 0.5, ev.z), 2.2, 0.22, { rosin: true });
+    e.pop(_a.set(ev.x, 0.9, ev.z), 1.6, 0.16, { hot: 0.25 });
     const me = c.state.units.find((u) => u.id === ev.unit);
     if (!me) return;
     e.haste(me.id, 0.04);
