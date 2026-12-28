@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATUSES, championList, richToPlain, rules, type Ability } from "@smash/content";
-import { abilityCost, abilityTipHtml, kitRowHtml, richHtml } from "./abilityText.ts";
+import { abilityCost, abilityFacts, abilityTipHtml, kitRowHtml, richHtml } from "./abilityText.ts";
 
 const stripTags = (html: string): string => html.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 
@@ -41,6 +41,28 @@ describe("ability text for the fight (abilityText.ts)", () => {
         expect(cost, b.ex.id).not.toContain("energy");
         if (b.ex.cooldown === b.cooldown && !b.ex.exCooldown) expect(cost, b.ex.id).toBe("");
       }
+  });
+
+  it("shows a button's details on the sheet, an EX's beside its own text, and not on the card over a slot", () => {
+    for (const c of championList) {
+      for (const a of Object.values(c.abilities)) {
+        if (!a) continue;
+        const [row, ex] = kitRowHtml(a, "Q", "").split('<div class="ks-ex">').map(stripTags);
+        const card = stripTags(abilityTipHtml(a, "Q"));
+        for (const line of a.details ?? []) {
+          expect(row, a.id).toContain(richToPlain(line));
+          expect(card, a.id).not.toContain(richToPlain(line));
+        }
+        for (const line of a.ex?.details ?? []) expect(ex, a.id).toContain(richToPlain(line));
+      }
+    }
+  });
+
+  it("reads how a wind-up walks and how fast a shot flies off the data", () => {
+    const shot = { kind: "projectile", castTime: 0.4, castMoveMultiplier: 0.1, speed: 34 } as Ability;
+    expect(abilityFacts(shot)).toEqual(["wind-up at 10% speed", "shot 34 m/s"]);
+    expect(abilityFacts({ kind: "nova", castTime: 1, castMoveMultiplier: 0 } as Ability)).toEqual(["stands still in the wind-up"]);
+    expect(abilityFacts({ kind: "nova", castMoveMultiplier: 0.5 } as Ability)).toEqual([]);
   });
 
   it("puts every button of every kit, and its EX, on the card and the sheet's row", () => {

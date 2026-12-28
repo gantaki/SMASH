@@ -8,5 +8,6 @@ import type { Ability } from "../types.ts";
  */
 export const withEx = <A extends Ability>(base: A, changes: Partial<Omit<A, "kind" | "ex" | "energyCost">> & Pick<A, "id" | "name" | "description">): A => ({
   ...base,
-  ex: { ...base, ...changes, energyCost: rules.energy.exCost },
+  // The base's details are the base's: an EX says its own, or none.
+  ex: { ...base, details: undefined, ...changes, energyCost: rules.energy.exCost },
 });

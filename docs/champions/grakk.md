@@ -18,12 +18,12 @@ his until they were split off into Borza ([borza](borza.md)).
 |---|---|---|---|
 | LMB | Cleave | A chop straight ahead, a narrow wedge. Every chop that lands takes 0.5 s off Axe Throw's cooldown, 1 s within his Standard's ring | Wind-up 0.3 s (move ×0.8), 3 m, ±25°, 12 dmg, cd 0.4 s; 1 s off within 4 m of the Standard |
 | RMB | Axe Throw | His heavy hit: throws his axe, and the slow it leaves sets up the Bash's stun | Wind-up 0.65 s (move ×0.3), 38 m/s, 13 m, hitbox 0.45 m, 22 dmg + fading slow 60% over 1.5 s, cd 5 s |
-| Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 22 dmg, the slow, pull 3 m |
+| Shift+RMB | Hooked Axe (EX) | The same throw, and the target is dragged toward him, no further than up against him | 25 energy. 22 dmg, the slow, pull 3 m (a strong shove toward him: a wall or his Standard in the way slams) |
 | Space | Leap | An arc jump with its landing marker shown; *Immaterial* in the air but for take-off and landing. Aimed at his Standard, it reaches further and lands beside it. The landing hits around him | Up to 8 m in 0.55 s; to his Standard within 11 m when the cursor is within 2 m of it, beside it. Landing r 2.4 m: 12 dmg, nothing held. cd 8 s |
 | Q | Shield Wall | Raises his shield toward the cursor and walks behind it. Every hit from in front (±60°) stops on it whole: no damage, no status, no shove or pull; a shot ends on it, even one that passes through bodies. A blow struck on it (not a shot) stuns its dealer. Ground strikes pass under it; he can't attack or cast while it is up | Raised in 0.1 s (move ×0.4), held 1.2 s, move ×0.4, turns 180°/s. Blow on it: stun 0.5 s. cd 9 s |
 | E | Shield Bash | A shield blow straight ahead; his free shove | Wind-up 0.25 s (move ×0.6), 3 m, ±35°, 12 dmg + knockback 3 m (0.25 s); on an enemy under a `slow` also `stun` 0.5 s (`StatusSpec.ifOn`), cd 8 s |
-| R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 5 s, 60 HP. Within 4 m: `guard` 25% for him and his allies. cd 12 s |
-| X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s, move ×1.15, 7 dmg every 0.3 s within 3.2 m (9 ticks including both endpoints, 63 total) |
+| R | Standard | His legion's standard, thrown and planted: hard cover (a wall to slam into) with a ring of guard round it for his side | 25 energy, up to 9 m, stands 5 s, 60 HP (an enemy's throw into it takes 20, his own side's nothing; an enemy's shove moves it). Within 4 m: `guard` 25% for him and his allies. cd 12 s |
+| X | Whirlwind | A spin he walks with; *Unstoppable* | 100 energy, 2.4 s (Leap or Shield Wall pressed during it ends it; the Standard can be planted), move ×1.15, 7 dmg every 0.3 s within 3.2 m (9 ticks including both endpoints, 63 total) |
 
 ## How it plays
 

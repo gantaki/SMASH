@@ -40,7 +40,7 @@ import {
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
-import { burstOnHit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
+import { burstOnHit, burstingSpirit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
 import type { Ctx } from "./context.ts";
 import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
@@ -75,10 +75,13 @@ const HOLD_SLACK = 0.1;
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
 
+/** A counter is up (a Backflip, a Fake Out): the champion stands and waits for the blow, and no button of its own works, R included. */
+const inCounter = (u: ChampionUnit): boolean => !!u.fakeOut || hasStatus(u, "counter");
+
 /** Without a new press this is the ordinary idle check, also used by bots and held LMB.
  * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
 export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
-  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank) return false;
+  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank || inCounter(u)) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   const active = u.cast ?? u.channel ?? u.burst;
   if (!active) return u.recovery <= 0;
@@ -328,7 +331,7 @@ const ownAction = (u: ChampionUnit): boolean =>
 /** Extra checks for a new command after slot cooldown and status checks. An open whistle is free.
  * Commands can accompany a cast, but cannot spend the energy it reserves. A split moves its owner too. */
 export function canCommand(state: MatchState, u: ChampionUnit, price: number): boolean {
-  if (state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+  if (state.phase !== "fight" || u.dead || u.forced || u.brace || inCounter(u)) return false;
   if (splitSummon(state, u) && (ownAction(u) || blocked(u, "move"))) return false;
   if (u.energy < price + reserved(u)) return false;
   const pet = companionOf(state, u);
@@ -362,7 +365,7 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
     return { reason: abilityBlocked(u, slot, a) ? "blocked" : "busy", time: 0 };
   }
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
-  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
+  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
   if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
@@ -453,7 +456,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u, replacement)) return false;
-  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return false;
+  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -531,7 +534,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   const a = abilityOf(u, slot);
   // The last pin may have expired during the wind-up. Leave the cooldown untouched.
   if (!a || emptyRecall(u, a)) return;
-  if (a.kind === "nova" && a.wave && !canSacrifice(ctx, u, a.wave.cost)) return;
+  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
   if (a.energyCost) {
     recordSpend(ctx.state, u.id, slot, Math.min(u.energy, a.energyCost));
@@ -707,9 +710,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         if (t.team !== u.team || !onField(t) || Math.hypot(t.x - p.x, t.z - p.z) >= radius + t.radius * rules.areaBodyFactor) continue;
         const healed = heal(ctx, t, amount, u);
         const overflow = Math.min(bloom.shield, available - healed);
-        if (overflow > (statusOf(t, "shield")?.amount ?? 0)) {
-          applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
-        }
+        if (overflow > 0) applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
       }
       ctx.events.push({ t: "groundBurst", owner: u.id, id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
       return;
@@ -894,15 +895,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   nova(ctx, u, a) {
     if (a.wave) {
-      sacrifice(ctx, u, a.wave.cost);
-      cleanse(ctx, u);
+      if (a.wave.cost) sacrifice(ctx, u, a.wave.cost);
+      if (a.wave.heal) cleanse(ctx, u);
       u.dawn = { x: u.x, z: u.z, elapsed: 0, touched: [] };
       ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       return;
     }
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
-    // A second burst round its own hanging spirit (NovaAbility.companionBurst): whoever is in both takes the nearer.
-    const second = a.companionBurst ? hangingSpirit(ctx.state, u) : undefined;
+    // A second burst round its own spirit (NovaAbility.companionBurst): whoever is in both takes the nearer.
+    const second = a.companionBurst ? burstingSpirit(ctx.state, u) : undefined;
+    const host = second && spiritHost(ctx.state, second);
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       const own = Math.hypot(pos.x - u.x, pos.z - u.z);
@@ -914,7 +916,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       // (What her burst lands on the enemy her spirit sits on: spirit.ts.)
       const onHit = a.companionBurst ? burstOnHit(ctx.state, u, t, a.onHit) : a.onHit;
       // From the spirit: what it carries that walks its bearer (a fear) walks it away from the spirit, not from her.
-      if (second && inSecond && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
+      // (Not the one it sits on: it rides on their back, and they would run from it wherever they look.)
+      if (second && inSecond && t !== host && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
       else applyOnHit(ctx, t, onHit, u, u.x, u.z);
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);
@@ -1569,6 +1572,17 @@ export function castProgress(state: MatchState, u: ChampionUnit): number {
   return c.total > 0 ? Math.max(0, Math.min(1, 1 - c.time / c.total)) : 1;
 }
 
+/** What is left of a wave `d` meters from its middle (NovaAbility.wave.falloff): 1 close by, `min` at its edge. */
+function waveShare(a: AbilityOf<"nova">, d: number): number {
+  const f = a.wave?.falloff;
+  if (!f) return 1;
+  return 1 - (1 - f.min) * Math.max(0, Math.min(1, (d - f.from) / Math.max(a.radius - f.from, 1e-6)));
+}
+
+/** A blow at `share` of itself: its damage, and how long each of its statuses lasts. */
+const lessened = (onHit: OnHit, share: number): OnHit =>
+  share >= 1 ? onHit : { ...onHit, damage: onHit.damage * share, ...(onHit.status ? { status: onHit.status.map((s) => ({ ...s, duration: s.duration * share })) } : {}) };
+
 /** A released wave stays where it began and crosses each target once, even if the caster moves. */
 export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
   const w = u.dawn;
@@ -1576,18 +1590,20 @@ export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
   if (!w || a?.kind !== "nova" || !a.wave) return;
   w.elapsed = Math.min(w.elapsed + ctx.dt, a.wave.duration);
   const radius = a.radius * w.elapsed / a.wave.duration;
-  for (const t of [...hittables(ctx, u.team), ...champions(ctx.state).filter(t => t !== u && t.team === u.team && onField(t))]) {
+  const friends = a.wave.heal ? champions(ctx.state).filter(t => t !== u && t.team === u.team && onField(t)) : [];
+  for (const t of [...hittables(ctx, u.team), ...friends]) {
     const id = t === "orb" ? -1 : t.id;
     const p = targetPos(ctx, t);
-    if (w.touched.includes(id) || Math.hypot(p.x - w.x, p.z - w.z) > radius + p.radius * rules.areaBodyFactor) continue;
+    const d = Math.hypot(p.x - w.x, p.z - w.z);
+    if (w.touched.includes(id) || d > radius + p.radius * rules.areaBodyFactor) continue;
     w.touched.push(id);
     if (t !== "orb" && t.team === u.team) {
       cleanse(ctx, t);
-      heal(ctx, t, a.wave.heal, u, "ultimate");
-    } else applyOnHit(ctx, t, a.onHit, u, w.x, w.z, { ability: a.id });
+      heal(ctx, t, a.wave.heal!, u, "ultimate");
+    } else applyOnHit(ctx, t, lessened(a.onHit, waveShare(a, d)), u, w.x, w.z, { ability: a.id });
   }
   if (w.elapsed >= a.wave.duration) {
-    damageStructuresInArea(ctx, w.x, w.z, a.radius, a.onHit.damage, u);
+    damageStructuresInArea(ctx, w.x, w.z, a.radius, (d) => a.onHit.damage * waveShare(a, d), u);
     if (a.cratePush) pushCrates(ctx, w.x, w.z, a.radius, a.cratePush, u);
     delete u.dawn;
   }

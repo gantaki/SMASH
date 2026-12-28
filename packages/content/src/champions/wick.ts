@@ -41,6 +41,11 @@ export const wick: Champion = {
       id: "wick.drip",
       name: "Drip",
       description: "Fires wax ({10.5 m}, {10 damage}). Hitting a foe under her *Hex Candle* adds {4 damage} to its burst, up to {3} times.",
+      details: [
+        "She heals {50%} of the added damage too.",
+        "It feeds any candle of hers, from *Hex Candle*, *Short Wick* or *Wax Seal*.",
+        "It adds no time to the candle.",
+      ],
       icon: "drip",
       // A shot every 0.7 s: 14.3 damage a second; what it is for is the candle it feeds.
       cooldown: 0.4,
@@ -65,6 +70,13 @@ export const wick: Champion = {
         id: "wick.hexCandle",
         name: "Hex Candle",
         description: "Lights a candle over the enemy it hits ({13 m}): {8 damage} and [doom] for {3 s}. Then it burns out: {14 damage}, and she heals {50%} of it.",
+        details: [
+          "Shot at the *Votives* once they draw their ring, it hits every enemy inside.",
+          "*Melt* rising beside the enemy or a crossing of the *Votives*' ring bursts the candle early, at full strength.",
+          "A cleanse puts it out. If it burns out on an [invulnerable] or *Immaterial* enemy, there is no damage and no healing.",
+          "A new candle does not replace one that is already fed.",
+          "No counter or raised shield stops the burst.",
+        ],
         icon: "hexCandle",
         // The heavy hit (ADR 0062), held back because the candle heals her (the owner's call): the burst stays 14, the
         // hit is 8 (was 6), the wind-up 0.7 s (was 0.6); it comes back a little sooner (7 s, was 7.5) and flies further.
@@ -89,6 +101,10 @@ export const wick: Champion = {
         id: "wick.hexCandle.ex",
         name: "Short Wick",
         description: "As *Hex Candle*, but faster, with *Knockback* {3 m} along its flight; [doom] lasts {1.5 s}.",
+        details: [
+          "Shot at the *Votives*, it shoves the enemies inside out over the ring: the first across gets [stun], and the candle bursts at once.",
+          "It does not shorten a candle that is already burning.",
+        ],
         // The owner's call: the EX shoves too, and flies a sixth faster, so a short wick can be put on a runner.
         speed: 46,
         onHit: { damage: 8, status: [{ ...CANDLE, duration: 1.5 }], knockback: { distance: 3, duration: 0.22 } },
@@ -101,7 +117,14 @@ export const wick: Champion = {
       id: "wick.melt",
       sfx: { fire: "melt" },
       name: "Melt",
-      description: "Sinks into wax for {1.2 s}: [invulnerable], runs under the floor; slows and roots come off. Rising: {10 damage} and [root] {1 s} within {2.5 m}; her *Hex Candle* on them bursts.",
+      description: "Sinks into wax for {1.2 s}: [invulnerable], runs under the floor; slows come off. Rising: {10 damage} and [root] {1 s} within {2.5 m}; her *Hex Candle* on them bursts.",
+      details: [
+        "The button again, after the first {0.25 s}, rises early.",
+        "With the *Votives* out within {10 m} she rises at them. They can be sent from under the floor.",
+        "[root] or [ground] keeps her from sinking.",
+        "Under the floor she passes through champions but not walls, and cannot attack.",
+        "The rise strikes from below: no counter or raised shield stops it.",
+      ],
       icon: "melt",
       // Battlerite's Burrow (Thorn's), the owner's call: a run of 10.3 m under the floor, where nothing reaches her
       // (the owner's tuning in the lab: ×1.3, a root of 1 s and 10 damage on the rise).
@@ -127,6 +150,13 @@ export const wick: Champion = {
       id: "wick.waxSeal",
       name: "Wax Seal",
       description: "Sets a seal of wax to the cursor for {1 s}: hits from in front stop in it. Whoever strikes it, shot or blow, gets her *Hex Candle*; one already burning is fed {3} times.",
+      details: [
+        "A hit does not spend the seal: everyone who strikes it gets a candle, at any distance.",
+        "She walks at {30%} of her speed, turns slowly after the cursor and cannot attack or cast.",
+        "Hits from the side or behind, ground strikes and zones get through.",
+        "A candle fed by the seal still burns out in the time it had left.",
+        "The seal stops hits by an enemy's R too, but they light no candle.",
+      ],
       icon: "waxSeal",
       cooldown: 10,
       castTime: 0.1,
@@ -145,6 +175,12 @@ export const wick: Champion = {
       id: "wick.jinx",
       name: "Jinx",
       description: "A hex ({9 m}): {10 damage} and [jinx] for {1.5 s}: the next ability they start other than the basic attack fails, its cooldown is {3 s}, and they get [silence] {2 s}.",
+      details: [
+        "The failed ability costs no energy, the ultimate included.",
+        "R counts as an ability too. A wind-up already running is not stopped.",
+        "A press that could not work anyway, on cooldown or under [silence], does not spend it.",
+        "It neither feeds nor bursts *Hex Candle*.",
+      ],
       icon: "jinx",
       cooldown: 9,
       castTime: 0.3,
@@ -164,7 +200,14 @@ export const wick: Champion = {
       kind: "companionCommand",
       id: "wick.votives",
       name: "Votives",
-      description: "Send *Votives* up to {10 m}. Ring (radius {2.8 m}) closes in {0.6 s} for {3 s}. First foe across: [stun] {1 s}, *Hex Candle* bursts. Hit one inside with *Hex Candle* to curse all inside.",
+      description: "Sends *Votives* up to {10 m}. Their ring ({2.8 m}) closes in {0.6 s} and stands {3 s}. First foe across: [stun] {1 s}, *Hex Candle* bursts. *Hex Candle* shot at them hits all inside.",
+      details: [
+        "Walking in counts as well as out, and so does being shoved over the line. Leaps and blinks do not.",
+        "The first crossing ends the ring. Walking out while it still closes is free.",
+        "Within {10 m} of them, *Melt* rises in the middle of the ring.",
+        "The ring deals no damage and stops no shots.",
+        "They have {30 health}. Destroyed, they take the ring with them and cannot be sent for {15 s}.",
+      ],
       icon: "votives",
       cooldown: 12,
       energyCost: 25,
@@ -176,6 +219,13 @@ export const wick: Champion = {
       id: "wick.effigy",
       name: "Effigy",
       description: "An effigy in front of her for {4 s}, of the nearest seen enemy within {6 m} of it. What her side does to it, they take: {75%} of damage, statuses, shoves. Enemies break it.",
+      details: [
+        "Further than {6 m} from it the enemy is free; back inside, they are taken again. A nearer enemy takes their place.",
+        "It has {50 health} and is solid: an enemy thrown into it takes a *Wall slam*.",
+        "An area that covers both the effigy and the enemy hits them twice. Zones and burns do not pass through it.",
+        "With no enemy in reach it does not rise, and the energy stays.",
+        "[veil] does not free the enemy, but losing them from sight does.",
+      ],
       icon: "effigy",
       cooldown: 0,
       energyCost: 100,

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SHOVE_WORDS, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, parseRich, playableChampions, type ArenaId, type Champion, type ChampionId, type ShoveWord, type StatusId, type SurfaceKind } from "@smash/content";
+import { DETAIL_MAX_LENGTH, SHOVE_WORDS, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, parseRich, playableChampions, type ArenaId, type Champion, type ChampionId, type ShoveWord, type StatusId, type SurfaceKind } from "@smash/content";
 import { TRANSLATIONS, type Translation } from "./languages.ts";
 import { LANGS, LangStore, initialLang } from "./locale.ts";
 import { ruPlural } from "./ru/plural.ts";
@@ -93,6 +93,7 @@ function translated(tr: Translation, key: string): string | undefined {
   const [kind, rest = ""] = key.split(":") as [string, string];
   const dot = rest.lastIndexOf(".");
   if (kind === "ability") return tr.champions[rest.split(".")[0] as ChampionId]?.abilities[rest];
+  if (kind === "details") return tr.champions[rest.split(".")[0] as ChampionId]?.details?.[rest]?.join("\n");
   const [id, field] = [rest.slice(0, dot), rest.slice(dot + 1)];
   if (kind === "champion") return tr.champions[id as ChampionId]?.[field as "role" | "blurb"];
   if (kind === "arena") return tr.arenas[id as ArenaId]?.[field as "name" | "description"];
@@ -208,7 +209,7 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
         });
 
         it("has a glossary whose every term is one of the English terms of its kit", () => {
-          const english = new Set(abilitiesOf(c).flatMap((a) => parseRich(a.description).flatMap((s) => (s.kind === "term" ? [s.text] : []))));
+          const english = new Set(abilitiesOf(c).flatMap((a) => [a.description, ...(a.details ?? [])].flatMap((d) => parseRich(d)).flatMap((s) => (s.kind === "term" ? [s.text] : []))));
           for (const [form, term] of Object.entries(text?.terms ?? {})) {
             expect(form, "a glossary form is lower case").toBe(form.toLowerCase());
             expect(english.has(term), `${form}: "${term}" is no term of ${c.name}'s descriptions`).toBe(true);
@@ -234,6 +235,24 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
             for (const w of tr.narrative) expect(d!, `${a.id}: "${w.source}" tells a story; say what happens (docs/WRITING.md)`).not.toMatch(w);
             expect(d!, `${a.id}: two values with nothing between them`).not.toMatch(/\{[^}]*\d[^}]*\}\s+\{[^}]*\d[^}]*\}/);
             expect(d!.length).toBeLessThanOrEqual(tr.fit.descriptionMaxLength);
+          });
+
+          it(`${a.id}: its details say what the English lines say, line for line`, () => {
+            const lines = text?.details?.[a.id] ?? [];
+            expect(lines.length).toBe(a.details?.length ?? 0);
+            lines.forEach((line, i) => {
+              // The numbers as they are; a term or a status once, however often either language names it.
+              const facts = (src: string, r: Reader) => [...new Set(substance(src, r))];
+              expect(facts(line, read), line).toEqual(facts(a.details![i]!, ENGLISH));
+              for (const s of parseRich(line)) {
+                if (s.kind === "value") expect(/[a-z]/i.test(s.text), `untranslated value in ${a.id}: {${s.text}}`).toBe(false);
+                if (s.kind === "text") expect(latinWords(s.text).filter((w) => !NAMES.has(w) || translatedTerms.has(w)), `${a.id}: English in the prose`).toEqual([]);
+                if (s.kind === "term") expect(translatedTerms.has(s.text), `${a.id}: *${s.text}* is said in the language (its glossary)`).toBe(false);
+              }
+              for (const w of tr.narrative) expect(line, `${a.id}: "${w.source}" tells a story`).not.toMatch(w);
+              expect(line.length, line).toBeLessThanOrEqual(DETAIL_MAX_LENGTH + 40);
+              expect(line, a.id).toMatch(/\.$/);
+            });
           });
         }
       });

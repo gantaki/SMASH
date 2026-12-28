@@ -16,14 +16,14 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
 1. It holds one thing at a time, and everyone sees what: the cheeks puff and a token over his head shows the thing.
 2. While it is full, LMB is Spit Out and the Tongue and Open Wide cannot be used. Full of a Big Gulp, only Space, E
    and R work (and X again lets everything out).
-3. What runs out of time is dropped in front of him: an ally after 1.5 s, anything else after 4 s.
+3. What runs out of time is dropped in front of him: an ally after 1.5 s, a crate after 4 s; the Tadpole, after 4 s, rides him.
 
 ## Kit
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Spitball | Projectile; spit sticks: a short fading slow (the one basic attack with a slow, the owner's call) | Wind-up 0.3 s (move ×0.1), 30 m/s, 10 m, r 0.4. 10 dmg, `slow` 40% fading over 0.3 s. cd 0.35 s (a shot every 0.65 s: 15.4 dmg/s) |
-| LMB, mouth full | Spit Out | Spits what he holds along the aim. A shot flies on as his own (several: a fan); a crate is thrown; an ally lands ahead with a shield; the Tadpole flies on as a shot | Wind-up 0.5 s (move ×0), cd 0.35 s. Fan 10° apart. Crate 14 m/s. Ally 5 m in 0.4 s, no blow on landing, `shield` 15 for 2 s. Tadpole 16 m/s, 9 m, r 0.4 |
+| LMB | Spitball | Projectile; spit sticks: a short fading slow (the one basic attack with a slow, the owner's call) | Wind-up 0.3 s (move ×0.1), 26 m/s, 10 m, r 0.8 (twice any other basic shot, and slower: a big glob, easy to land in the open, the first to catch on a corner). 10 dmg, `slow` 40% fading over 0.3 s. cd 0.35 s (a shot every 0.65 s: 15.4 dmg/s) |
+| LMB, mouth full | Spit Out | Spits what he holds along the aim (caught shots are not spat with it: they leave by themselves as Open Wide shuts). A crate is thrown; an ally lands ahead with a shield; the Tadpole flies on as a shot | Wind-up 0.5 s (move ×0), cd 0.35 s. Crate 14 m/s. Ally 5 m in 0.4 s, no blow on landing, `shield` 15 for 2 s. Tadpole 16 m/s, 9 m, r 0.4 |
 | RMB | Tongue | To the cursor. The first enemy on the way is dragged toward him (never past him; something solid on the way is a slam) and he heals. A crate, his Tadpole, or an ally within reach of its tip is swallowed | Wind-up 0.6 s (move ×0.3), up to 12 m, 40 m/s, r 0.4. 16 dmg, drag 4 m, heals him 16. Ally within 1.2 m of the tip, healed 15 at once (`tongue.allyHeal`). cd 6 s |
 | Space | Belly Flop | Leap, *Immaterial* in the air, mouth full or not (full of a Big Gulp too: everyone inside comes along). The landing shoves every enemy away from where he lands. Shoves crates | Up to 7 m in 0.55 s. Landing r 2.4 m: 10 dmg, knockback 3 m. cd 8 s |
 | Shift+Space | Hitchhiker (EX) | As Belly Flop, 1 m further. Every ally within 2 m as he takes off rides along in his mouth (none if it is full) and is set down beside him; he and they land with a shield. A dive for two | 25 energy. Up to 8 m. Hitch r 2 m. `shield` 20 for 2 s, his whether he carried anybody or not |
@@ -41,14 +41,13 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
   Belly Flop away, spit them out on the far side with a shield. An ally held in the mouth leaves early with their own mobility key.
 - **Turn a shot.** Open Wide stays open its whole second and catches everything shot into the arc, a whole volley
   included; as it shuts, it all goes back along his aim at once, a fan if there are several, each shot with its whole
-  range again. The aim at that moment is what counts: he can turn while it is open. A stun or a silence shuts it early
+  range again. The aim at that moment is what counts: he can turn while it is open, and send the Tadpole, but press nothing else. A stun or a silence shuts it early
   and the shots are lost. It has a reach (2 m from his centre, about a body's width in front of his own), so "a shot
   entering the arc" has a size.
 - **A melee blow** is any direct blow that is not a projectile and not a ground strike: a cone, a charge, a roll, a
   companion's bite, a blast around its caster. Its dealer is rooted where it stands.
 - **The drag is a tug, not a pull**: never past him, and something solid on the way is a slam.
-- **Spit Out winds up longer than a Spitball** (0.5 s, standing still): what comes out can be a slam, a stolen ultimate
-  or a petrify.
+- **Spit Out winds up longer than a Spitball** (0.5 s, standing still): what comes out can be a petrify.
 - **The Tadpole.** It rides an ally and its bubble takes all damage in the host's place, burns and zones included; a
   parry on the host does not answer a blow the bubble took. The Tongue takes it off its host into his mouth (riding him:
   aim the Tongue at his own feet). Spat at an enemy champion, its bubble closes on them (a petrify), and it is spent
@@ -134,7 +133,8 @@ a drop and a cough each have their own release. A passenger leaving voluntarily 
 
 Effects in code (`apps/client/src/game/render/vfx/gulp/`, approved in `tools/vfx-preview/kits/gulp.js` and
 `gulp_kit.js`): everything he does is his spit, a translucent cobalt jelly lit as a body with small bubbles caught in
-it, that strings, sticks to a body and slides down; his tongue is pink flesh. Nothing lies on the floor where a body
+it, that strings, sticks to a body and slides down; his tongue is pink flesh. The Spitball is bluer and
+thicker than the rest of his spit, close to his own cobalt, so it reads in flight on the pale floor. Nothing lies on the floor where a body
 lands: a landing throws up a crown of jelly whose drops are gone at the floor (only the Spitball's drips and splashes
 leave small blots that dry). The shields he gives are round shells of his jelly, marbled, dented where a hit lands,
 melting at their end. Big Gulp is a huge writhing tongue that coils round everyone in the cone. The Bog is his jelly

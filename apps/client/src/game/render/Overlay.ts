@@ -217,8 +217,8 @@ export class Overlay {
   }
 
   /** The unit's status tag, in the place of its name. The word and colour are written only when they change; the countdown every frame. */
-  private drawTag(bar: Bar, slot: TagSlot, u: Unit): void {
-    const tag = unitTag(u);
+  private drawTag(state: MatchState, bar: Bar, slot: TagSlot, u: Unit): void {
+    const tag = unitTag(state, u);
     const shown = tag ? `${tag.key}|${tag.text}` : "";
     if (shown !== slot.shown) {
       slot.el.hidden = !tag;
@@ -336,7 +336,7 @@ export class Overlay {
       // gets a block of its own after the last one, and the others get narrower with it.
       // A champion's heal cap: the faint stretch after the health is what a heal could still bring back.
       bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp), u.kind === "champion" ? u.healCap : u.hp);
-      if (bar.tag) this.drawTag(bar, bar.tag, u);
+      if (bar.tag) this.drawTag(state, bar, bar.tag, u);
       if (u.kind !== "champion") continue;
       if (bar.again) this.drawAgain(bar.again, u);
       if (bar.energy && bar.energyEl) {

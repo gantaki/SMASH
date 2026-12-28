@@ -87,7 +87,7 @@ What we have: a basic shot 26–36 m/s, a skill-shot 30–40, a big one 38–48.
 swept hit test first.
 
 Hit width: a shot hits a body when it passes within the body's radius (0.7 m) plus its own. Battlerite's radii are not
-carried over here (no data). A ranged basic shot is 0.3–0.44 m (a playtest found
+carried over here (no data). A ranged basic shot is 0.3–0.44 m, Chanchu's Spitball 0.8 (a playtest found
 thinner basic shots too hard to land; the fan of Quill Spray is thinner). A target needs ≈0.16 s of
 running to step out of a basic shot's line.
 

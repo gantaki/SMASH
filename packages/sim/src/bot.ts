@@ -217,6 +217,8 @@ const JAR_HURT = 0.5;
 /** Seconds a bot stays in its jar to heal; it comes out sooner, once a third of that is over, with the enemy this close. */
 const JAR_STAY = 1.5;
 const JAR_MEET = 3;
+/** A wave that thins out with the way (NovaAbility.wave.falloff) is let go at an enemy within this share of its radius. */
+const WAVE_NEAR = 0.65;
 /** A frenzy (a buff that shuts every other button) is started this close to the enemy, and no further. */
 const FRENZY_REACH = 4;
 /**
@@ -1981,8 +1983,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     switch (a.kind) {
       case "nova":
-        if (a.wave && b.hp > a.wave.cost && (d < a.radius - 1 || champions(state).some(t => t !== b && t.team === b.team
-          && onField(t) && t.healCap - t.hp >= a.wave!.heal * 0.6 && Math.hypot(t.x - b.x, t.z - b.z) < a.radius))) return press(slot, p);
+        if (a.wave?.falloff) {
+          // Worth most up close: at once on whoever is near, and now and then on one further out than that.
+          if (targetIsEnemy && (d < a.radius * WAVE_NEAR || (d < a.radius - 1 && rng.next() < dt * 0.4 * rate))) return press(slot, p);
+          break;
+        }
+        if (a.wave && b.hp > (a.wave.cost ?? 0) && (d < a.radius - 1 || champions(state).some(t => t !== b && t.team === b.team
+          && onField(t) && !!a.wave!.heal && t.healCap - t.hp >= a.wave!.heal * 0.6 && Math.hypot(t.x - b.x, t.z - b.z) < a.radius))) return press(slot, p);
         break;
       case "groundAoe": {
         if (a.allies) {

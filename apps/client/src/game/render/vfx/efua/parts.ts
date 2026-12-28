@@ -18,6 +18,8 @@ export const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y,
 
 /** Toward the game's camera (it never turns in a fight): what smoke is turned to, and what is in front of what. */
 export const TO_CAMERA = V(0, 26, 12.5).normalize();
+/** Where the camera was the last time any of her effects was drawn. */
+export const EYE = V(0, 26, 12.5);
 
 /** Turquoise is hers and a blow; sunflower (`gold` 1) a friend, a gain. White only at the very middle of a light. */
 export const HEAD = /* glsl */ `
@@ -74,6 +76,7 @@ export class Batch {
     m.frustumCulled = false;
     m.visible = false;
     m.renderOrder = order;
+    m.onBeforeRender = (_r, _s, camera) => void EYE.setFromMatrixPosition(camera.matrixWorld);
     this.meshes.push(m);
     this.kit.group.add(m);
     return this;
@@ -110,8 +113,9 @@ export class Batch {
 
 // ---------- floors of mist ----------
 
-/** What a patch of floor is: mist under a host, an area about to go off, a front running out, how far the Spirit sees. */
-export const FLOOR = { mist: 0, warn: 1, front: 2, sight: 3 } as const;
+/** What a patch of floor is: mist under a host, an area about to go off, a front running out, how near an enemy may come to the Spirit, how far
+ * something will reach (told quietly: a thin edge, a breath of light inside it). */
+export const FLOOR = { mist: 0, warn: 1, front: 2, sight: 3, hush: 4 } as const;
 const FLOOR_VERT = /* glsl */ `
 ${INSTANCE}
 varying vec2 vL; varying vec4 vI; varying vec2 vG;
@@ -125,9 +129,14 @@ void main() {
   float k = vI.x, al = vI.y, seed = vI.z, R = vG.x, r = length(vL), a = atan(vL.y, vL.x);
   if (r > 1.45) discard;
   vec3 teal = mix(uTeal, uSun, vG.y), deep = mix(uDeep, uUmber, vG.y);
+  if (vI.w > 3.5) {
+    float line = exp(-pow((r - 0.99) * R * 10.0, 2.0)), breath = r < 1.0 ? exp((r - 1.0) * R * 0.75) : 0.0;
+    paint(mix(teal, uHot, 0.2 * line), line * 0.62 + breath * 0.16, line * 0.1, al);
+    return;
+  }
   if (vI.w > 2.5) {
     float dash = ss(-0.15, 0.2, sin(a * 12.0 + uTime * 0.9)), w = exp(-pow((r - 0.985) * R * 11.0, 2.0)) * dash;
-    paint(teal, w * 0.32, w * 0.12, al);
+    paint(mix(teal, uHot, 0.25), w * 0.7, w * 0.25, al);
     return;
   }
   if (vI.w > 1.5) {

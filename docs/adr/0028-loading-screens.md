@@ -27,7 +27,7 @@ audio engine only made its context on the first click.
    compile, two drawn frames (they build what the fight shows from the start), and then one last `warmHidden` over the
    whole scene once all of that is in. `Game` also waits for the sounds and the champions' voices to be decoded
    (`AudioEngine.settled`). The battle track starts on the loading screen. The screen shows at least
-   `MATCH_LOAD_MIN_S` and gives up at `MATCH_LOAD_MAX_S` (what is left then finishes in the fight: a stuck file must
+   `MATCH_LOAD_MIN_S` and gives up on files at `MATCH_LOAD_MAX_S`, on this machine's own compiling and drawing `MATCH_COMPILE_MAX_S` later (what is left then finishes in the fight: a stuck file must
    not hold the match); both in `game/matchLoading.ts`.
 2. **The screen is the line-up** (`ui/MatchLoading.tsx`): the arena's name and the mode, the viewer's side on the left
    (the viewer first) against the other side (their portraits turned to face them), a bar and a tip. The App builds

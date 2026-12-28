@@ -15,7 +15,7 @@ import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
-import { feedSpirit, spiritEnemyHost } from "./spirit.ts";
+import { feedSpirit, spiritEnemyHost, spiritHolds } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
 import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -786,6 +786,7 @@ export function updateProjectiles(ctx: Ctx): void {
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
       // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
       // (Marked once the blow has landed: a shot that a parry turned shoved nobody, and leaves the shove to the next.)
+      if (onHit.knockback && credit?.kind === "champion" && spiritHolds(state, credit, t, p.abilityId)) onHit = { ...onHit, knockback: undefined };
       const shoves = p.shove >= 0 && !!onHit.knockback && !p.shoved.includes(key);
       if (p.shove >= 0 && onHit.knockback && !shoves) {
         const { knockback: _spent, ...rest } = onHit;
@@ -805,8 +806,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
-      // On the enemy its champion's spirit sits on, it keeps the spirit out longer (the `spirit` command's `feed`).
-      if (landed && t !== "orb" && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
+      // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
+      if (landed && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);

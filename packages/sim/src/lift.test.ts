@@ -212,8 +212,9 @@ describe("shots at Battlerite's pace (docs/BATTLERITE_FEEL.md §4)", () => {
   // walks, which the weakest kits paid for most (December 2026).
   const floor: Partial<Record<AbilitySlot, number>> = { primary: 30, secondary: 32, e: 34 };
   // Below the floor on purpose: Rosmar's Harpoon (26 m/s) and Tangle (28 m/s), the owner's pick (4 December 2026);
-  // Gochu's Tteokbokki (28 m/s), the owner's pick (8 December 2026).
-  const slowOnPurpose = new Set(["haul.harpoon", "haul.tangle", "gochu.tteokbokki"]);
+  // Gochu's Tteokbokki (28 m/s), the owner's pick (8 December 2026); Chanchu's Spitball (26 m/s), twice as broad
+  // as any other basic shot, the owner's pick (28 December 2026).
+  const slowOnPurpose = new Set(["haul.harpoon", "haul.tangle", "gochu.tteokbokki", "gulp.spitball"]);
   for (const [slot, min] of Object.entries(floor) as [AbilitySlot, number][]) {
     it(`no ${slot} shot flies slower than ${min} m/s`, () => {
       const slow = playableChampions.flatMap((c) => {

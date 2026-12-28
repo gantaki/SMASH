@@ -29,6 +29,13 @@ export const lune: Champion = {
       id: "lune.moonshard",
       name: "Moonshard",
       description: "Fires {3} shards ({9 m}, {5 damage} each). Each hit adds a [light] stack (max {5}, lasts {2.5 s}). Each stack extends shoves by {0.5 m}.",
+      details: [
+        "Each shard flies to where the cursor is as it leaves.",
+        "[light] lengthens anyone's shove, an ally's too. Each stack also makes the pull of the *Moon* and *Collapse* {10%} faster.",
+        "A new hit renews the time of all stacks. A shove does not spend them.",
+        "Only champions take [light]: the orb and an enemy's R do not.",
+        "A [stun] or a strong shove cuts the volley short.",
+      ],
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.7 = a volley every 0.9 s.
       cooldown: 0.7,
@@ -56,7 +63,13 @@ export const lune: Champion = {
         kind: "projectile",
         id: "lune.ebb",
         name: "Ebb",
-        description: "A moon wave ({13 m}) deals {16 damage} with *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
+        description: "After {0.7 s}, a moon wave ({13 m}): {16 damage}, *Knockback* {2.5 m}. Each stack of [light] on the target adds {0.5 m}.",
+        details: [
+          "The stacks stay on the target after the shove.",
+          "The wave ends on the first enemy, the orb or a wall.",
+          "In the field of the *Moon* it curves toward it, and throws the way it flies when it hits.",
+          "It throws crates: one that flies into an enemy hurts and slows them.",
+        ],
         icon: "ebb",
         // The heavy hit (ADR 0062): a strong shove on a 5 s cooldown, extended by light.
         cooldown: 5,
@@ -79,6 +92,9 @@ export const lune: Champion = {
         id: "lune.ebb.ex",
         name: "Undertow",
         description: "A wider, quicker *Ebb*: cast for {0.3 s}, base *Knockback* {3.5 m}. Applies {3} stacks of [light] before the shove. Each stack adds {0.5 m}.",
+        details: [
+          "The {3} stacks add to those already on the target, up to {5}, and stay for {2 s}.",
+        ],
         // The three stacks count on this hit, so an unlit champion travels 5 m and one with two stacks travels 6 m.
         // Quicker to cast than Ebb (0.3 s, not 0.7): the same damage, a wider wave and a stronger shove, sooner.
         castTime: 0.3,
@@ -91,7 +107,13 @@ export const lune: Champion = {
       kind: "blink",
       id: "lune.moonbeam",
       name: "Moonbeam",
-      description: "Fades in {0.1 s}, then *Immaterial* for {0.7 s}, including the {0.1 s} return up to {10 m} away. Both beams last {0.8 s}, adding [light] on entry and every {0.5 s}.",
+      description: "Fades in {0.1 s}, then is *Immaterial* for {0.7 s} and appears up to {10 m} away. Beams in both spots ({2 m}, {0.8 s}) give enemies [light] on entry and every {0.5 s}.",
+      details: [
+        "Only the first {0.1 s} can be interrupted. After that she can't move, attack, send the *Moon* or cancel.",
+        "She picks the landing with the cursor all the while she is gone. Walls do not stop her.",
+        "The last {0.1 s} is her return: she is seen, but still *Immaterial*.",
+        "The first beam lights as she vanishes, the second as she returns. They deal no damage and touch only enemy champions.",
+      ],
       icon: "float",
       cooldown: 8.5,
       castTime: FADE + HIDDEN,
@@ -112,6 +134,12 @@ export const lune: Champion = {
       id: "lune.repulse",
       name: "Repulse",
       description: "Cast for {0.2 s}. After {0.45 s}, a flash up to {7 m} away deals {10 damage} within {3.5 m} and applies *Knockback* {3 m} outward.",
+      details: [
+        "It throws from the centre of the circle: placed behind an enemy, it throws them toward her.",
+        "It can go under her own feet: she and her allies are not thrown.",
+        "A raised shield or a counter does not stop it.",
+        "It throws the orb and crates too.",
+      ],
       icon: "surge",
       cooldown: 9,
       // The tide going out, where she puts it (Battlerite's Lucie throws her Clarity Potion): she decides which way the
@@ -135,6 +163,12 @@ export const lune: Champion = {
       id: "lune.moonring",
       name: "Moonring",
       description: "Cast for {0.3 s}. After {0.5 s}, a circle (radius {3 m}, range {9 m}) lights up for {3 s}. Every {0.5 s}, enemies take {4 damage} and gain [light] (up to {5} stacks, {2 s}).",
+      details: [
+        "The first tick comes as the circle lights up.",
+        "It neither slows nor holds: enemies can walk out, but the stacks stay on them for {2 s}.",
+        "The stacks are the same as from *Moonshard*: they add up, {5} at most.",
+        "It hurts the orb too. Whoever leaps or is *Immaterial* is not touched.",
+      ],
       // A place that makes the enemy light (the owner's call: it slowed, now every tick leaves a stack of light, so the
       // shove that follows carries further; no wall to throw them into). Not control on its own: the one E that is a
       // setup for her shoves (content.test.ts). An area, not a shot: the circle is drawn for its delay, the pool lies
@@ -160,7 +194,14 @@ export const lune: Champion = {
       kind: "companionCommand",
       id: "lune.moon",
       name: "Moon",
-      description: "Flies up to {10 m}. Pulls enemies and crates within {4 m} for {3.5 s}. Enemy shots stay dangerous in orbit until released. Up to {9} shards orbit. Other shots bend inward.",
+      description: "Flies up to {10 m}; for {3.5 s} pulls in enemies and crates within {4 m}. Up to {9} *Moonshard* shards circle it. Enemy shots circle it too and still hurt. *Ebb* curves to it.",
+      details: [
+        "The pull is {1.5 m} a second, so an enemy can walk out of it. Each stack of [light] makes it {10%} faster.",
+        "Shards circle {2 m} from it, hit whoever they meet and fly on when it ends. It does not catch shards fired outward.",
+        "Enemy shots hurt Lune and her allies while circling. When it ends, they fly on the way they were heading.",
+        "*Undertow* curves to it too. Allies' shots fly as usual.",
+        "{35 health}. An enemy who destroys it gets {20} energy, and R is off for {15 s}.",
+      ],
       icon: "moon",
       cooldown: 13,
       energyCost: 25,
@@ -172,6 +213,13 @@ export const lune: Champion = {
       id: "lune.collapse",
       name: "Collapse",
       description: "Cast for {0.3 s}. Pulls enemies within {4 m} to a point up to {11 m} away for {1.1 s}, faster than walking speed. Then deals {30 damage} and *Knockback* {4.5 m} outward.",
+      details: [
+        "The pull does not stop attacks or casts. A leap or a blink gets out of it.",
+        "Each stack of [light] makes the pull {10%} faster and the throw {0.5 m} longer.",
+        "Once cast, it goes on even if she is under [stun].",
+        "A raised shield or a counter does not stop the blast.",
+        "The orb is pulled in and thrown too. Crates are only thrown.",
+      ],
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,

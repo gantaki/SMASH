@@ -9,7 +9,13 @@ const pinchToss: ConeAbility = {
   kind: "cone",
   id: "gochu.pinchToss",
   name: "Pinch Toss",
-  description: "Grabs a foe ahead ({2.8 m}): {14 damage}, and throws them over himself, {2.8 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
+  description: "Grabs enemies ahead ({2.8 m}): {14 damage}, and throws them over himself, {2.8 m} behind him. The *Kimchi Jar* he throws {7 m}: {12 damage} and [stun] for {0.6 s} to the first enemy hit.",
+  details: [
+    "Something hard behind him makes the throw a *Wall slam*. An enemy thrown into his *Kimchi Jar* also breaks it into brine.",
+    "The jar has to stand in front of him. It flies over him, away from the cursor, and leaves a trail for {3 s}: [slow] and [burn].",
+    "The thrown jar breaks into brine on an enemy, the orb, a wall or a crate. If it hits nothing, it is cover again for its remaining time.",
+    "The orb is thrown over him too, and so is an enemy's R that can be pushed.",
+  ],
   icon: "spicycrab",
   // At 12 damage on 8 s he lost to almost everyone in a bot batch.
   cooldown: 7,
@@ -38,6 +44,11 @@ const crabSlide: DashAbility = {
   id: "gochu.pinchToss.ex",
   name: "Crab Slide",
   description: "Slides up to {4 m} ahead. The first enemy in his way: {14 damage}, and thrown over him, {4.3 m} behind him.",
+  details: [
+    "It does not throw the *Kimchi Jar*.",
+    "The orb or an enemy's R in his way stops him and is thrown too.",
+    "With nobody in his way he only slides, and the energy is spent.",
+  ],
   icon: pinchToss.icon,
   cooldown: pinchToss.cooldown,
   energyCost: rules.energy.exCost,
@@ -75,6 +86,12 @@ export const gochu: Champion = {
       id: "gochu.searClaw",
       name: "Sear Claw",
       description: "Pinches twice within {3 m} for {7 damage} each, then hits for {14 damage}. First pinch from *Broth Steam* ambushes for {20 damage} and {45%} [slow] for {1 s}.",
+      details: [
+        "The ambush waits for the next pinch even after the veil ends. A miss spends it.",
+        "The third hit winds up for {0.45 s} instead of {0.15 s}. Misses count too; {1.2 s} without a pinch starts the run over.",
+        "An ambush is not one of the three: the run goes on after it.",
+        "Every enemy ahead is hit, and so are the orb and an enemy's R.",
+      ],
       icon: "claw",
       // A run of three after Battlerite's Jamila: right claw, left claw, then both at once on a longer wind-up (the
       // pause before it is the read). 28 a run of three in about 1.5 s, the old single pinch's rate. Every number is in
@@ -100,6 +117,12 @@ export const gochu: Champion = {
       id: "gochu.tteokbokki",
       name: "Spicy Tteokbokki",
       description: "Throws a scalding tteokbokki ({12.5 m}). Where it hits an enemy or a wall, all enemies within {2 m}: {14 damage} and [burn] for {3 s} ({4 damage} a second).",
+      details: [
+        "If it hits nothing by the end of its range, it does not burst.",
+        "Wood, crates and any cover set it off too, and the burst reaches enemies behind them.",
+        "Through his standing *Kimchi Jar* it flies on, and the jar breaks into brine ({2.5 m}, {3 s}): [slow] {30%} and [burn].",
+        "The orb takes the hit and burns as an enemy does.",
+      ],
       icon: "tteok",
       // The heavy hit (ADR 0062), and the one RMB that splashes (the owner's call): it bursts where it stops on an
       // enemy or a wall, so a group or a body against cover all burn. An area hit carries less than a single one: 14 and
@@ -129,6 +152,12 @@ export const gochu: Champion = {
       immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Side Scuttle",
       description: "Dashes {3 m} to {8 m}, slipping past fighters, *Immaterial* midway. Leaves a chili trail for {3 s}: [slow] and [burn] every {0.5 s}.",
+      details: [
+        "Running into his standing *Kimchi Jar*, he goes inside and the dash ends. Space again lets him out after {0.5 s}.",
+        "The trail is three patches: [slow] {25%} and [burn] for {3 damage} a second, no other damage.",
+        "Patches do not add up: an enemy standing in several is under one.",
+        "Walls, crates, any cover and the orb stop him, and the rest of the trail is not laid.",
+      ],
       icon: "scuttle",
       cooldown: 6,
       recovery: 0.1,
@@ -159,6 +188,12 @@ export const gochu: Champion = {
       sfx: { fire: "steam" },
       name: "Broth Steam",
       description: "[veil] for {2.5 s}: unseen by enemies however close, runs at {120%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends the veil.",
+      details: [
+        "The ambush outlives the veil: it waits for the next pinch with no time limit.",
+        "Any ability, R included, ends the veil as its wind-up starts. So do a *Wall slam* and control that shuts abilities.",
+        "Burns and zones do not end it.",
+        "Climbing out of the *Kimchi Jar* starts it for free, even on cooldown, and does not start the cooldown.",
+      ],
       icon: "steam",
       cooldown: 9,
       duration: 2.5,
@@ -172,7 +207,13 @@ export const gochu: Champion = {
       kind: "companionCommand",
       id: "gochu.kimchiJar",
       name: "Kimchi Jar",
-      description: "Throws a jar up to {8 m}: cover for {4 s}. *Side Scuttle* into it hides him untouched, healing {4} every {0.5 s}; Space again climbs out in *Broth Steam*. Broken, it spills brine.",
+      description: "Throws a jar up to {8 m}: cover for {4 s}. *Side Scuttle* into it hides him untouched, heals {4 health} every {0.5 s}; Space again climbs out in *Broth Steam*. Broken, spills brine.",
+      details: [
+        "It has {50 health}. Broken by an enemy, it leaves brine ({2.5 m}, {3 s}): [slow] {30%} and [burn]. When its time runs out, it leaves none.",
+        "If an enemy breaks it with him inside, he gets [stun] for {1 s}.",
+        "Inside, only Space works, and no sooner than {0.5 s}. When the jar's time runs out, he climbs out by himself, also in *Broth Steam*.",
+        "*Pinch Toss* throws it over him. *Spicy Tteokbokki* through it breaks it into brine at once.",
+      ],
       icon: "kimchi",
       cooldown: 12,
       energyCost: 25,
@@ -186,6 +227,12 @@ export const gochu: Champion = {
       id: "gochu.crabRamen",
       name: "Crab Ramen",
       description: "Cast for {0.3 s}. After {0.8 s}, a pot lands up to {11 m} away for {28 damage} and [burn] within {3.4 m}. Broth lasts {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
+      details: [
+        "Interrupted in the wind-up, it costs no energy. After that the pot lands even if he is stunned or dead.",
+        "The broth: [slow] {35%} and [burn] for {4 damage} a second. The pot's own [burn]: {5 damage} a second for {3 s}.",
+        "Where the broth lies over his trail or brine, only the broth works.",
+        "Walls do not stop the pot. The orb is hit by it and by the broth.",
+      ],
       icon: "ramen",
       cooldown: 0,
       energyCost: 100,

@@ -720,6 +720,22 @@ describe("Ritardando: a wave that stops the enemy's cooldowns", () => {
     expect(hasStatus(s.b, "lento")).toBe(false);
     expect(s.b.cooldowns.q).toBeLessThan(q);
   });
+
+  it("leaves the basic attack alone: its cooldown runs at its own pace, even over a Tacet's lento, while R stands still", () => {
+    const s = scene();
+    const lento = ritardando.onHit.status!.find((x) => x.id === "lento")!;
+    const slower = tacet.onHit.status!.find((x) => x.id === "lento")!;
+    const ctx = ctxOf(s.state);
+    Object.assign(s.b.cooldowns, { primary: 2, companion: 2 });
+    applyStatus(ctx, s.b, slower, { source: s.a });
+    s.run(0.5);
+    expect(s.b.cooldowns.primary).toBeCloseTo(2 - 0.5 * (1 - slower.amount!), 2);
+    applyStatus(ctx, s.b, lento, { source: s.a });
+    const { primary, companion } = s.b.cooldowns;
+    s.run(1);
+    expect(s.b.cooldowns.primary).toBeCloseTo(primary - 1, 2);
+    expect(s.b.cooldowns.companion).toBeCloseTo(companion, 5);
+  });
 });
 
 describe("a round Allegro and Presto: a purge for his whole side (shelved)", () => {

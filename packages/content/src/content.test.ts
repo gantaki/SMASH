@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_WEAK, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type ProjectileAbility, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_WEAK, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, DETAIL_MAX_LENGTH, DETAILS_MAX_LINES, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type ProjectileAbility, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -107,6 +107,8 @@ const onHits = (a: Ability): OnHit[] => {
 const COMMAND_COOLDOWN = { min: 10, max: 15 };
 
 const versions = (a: Ability): Ability[] => (a.ex ? [a, a.ex] : [a]);
+/** Every ability of a kit that has a text: the buttons, their EX versions, what a full mouth turns the basic attack into. */
+const abilitiesWithText = (c: Champion): Ability[] => [...Object.values(c.abilities).flatMap((a) => (a ? versions(a) : [])), ...(c.mouth ? [c.mouth.spit] : [])];
 
 describe("champion content", () => {
   it("has unique champion and ability ids", () => {
@@ -592,17 +594,21 @@ describe("champion content", () => {
             expect(STATUSES[st.id].category, c.companion!.id).not.toBe("buff");
             expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
           }
-          for (const st of [...cmd.ally.status, ...cmd.ally.landed]) {
+          for (const st of cmd.ally.status) {
             validStatus(st, c.companion!.id);
             expect(STATUSES[st.id].category, c.companion!.id).toBe("buff");
           }
           for (const st of cmd.ally.status) expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
           expect(cmd.enemy.fearLonger, c.companion!.id).toBeGreaterThan(0);
           expect(cmd.sit.radius, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.sit.reach, c.companion!.id).toBeGreaterThanOrEqual(cmd.sit.radius);
           expect(cmd.sit.behind, c.companion!.id).toBeLessThanOrEqual(c.stats.radius);
-          expect(cmd.feed.cap, c.companion!.id).toBeGreaterThan(cmd.duration);
+          expect(cmd.sit.duration, c.companion!.id).toBeGreaterThan(cmd.yank.windup);
           expect(cmd.feed.seconds, c.companion!.id).toBeGreaterThan(0);
-          expect(c.abilities[cmd.feed.slot]!.kind, c.companion!.id).toBe("projectile");
+          // Fed without a miss, it still runs out: a hit adds less than the time to the next one.
+          const feed = c.abilities[cmd.feed.slot]!;
+          expect(feed.kind, c.companion!.id).toBe("projectile");
+          expect(cmd.feed.seconds, c.companion!.id).toBeLessThan((feed.castTime ?? 0) + feed.cooldown);
           if (cmd.feed.cutCooldown) {
             expect(cmd.feed.cutCooldown.seconds, c.companion!.id).toBeGreaterThan(0);
             expect(c.abilities[cmd.feed.cutCooldown.slot], c.companion!.id).toBeDefined();
@@ -1152,6 +1158,34 @@ describe("ability descriptions (rich.ts)", () => {
     }
   }
 
+  // The lines of the kit sheet (AbilityCommon.details): looser than the description, as a line may be about the thing on
+  // R, another button or a rule of every fight, but a number is still the champion's own or a rule's.
+  const everyone = numbersIn(rules);
+  for (const c of playableChampions) {
+    const own = numbersIn(c, new Set(everyone));
+    for (const a of abilitiesWithText(c)) {
+      it(`${a.id}: its details are short lines whose numbers are the champion's own`, () => {
+        // Every button has something the four lines could not say; an EX version may not.
+        if (Object.values(c.abilities).includes(a)) expect(a.details?.length ?? 0, `${a.id}: no details`).toBeGreaterThan(0);
+        expect(a.details?.length ?? 0, a.id).toBeLessThanOrEqual(DETAILS_MAX_LINES);
+        for (const line of a.details ?? []) {
+          for (const s of parseRich(line)) {
+            if (s.kind === "text") expect(s.text, `${a.id}: a bare number in "${s.text}"`).not.toMatch(/\d/);
+            if (s.kind !== "value") continue;
+            if (s.number === null) expect(s.word, `${a.id}: {${s.text}} is neither a number nor a word of SHOVE_WORDS`).toBeDefined();
+            else expect([...own].some((n) => n === s.number || (s.metres !== undefined && saysDistance(s.metres, n))), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
+          }
+          const plain = richToPlain(line);
+          expect(plain, a.id).not.toMatch(OLD_DISTANCE_WORDS);
+          for (const w of NARRATIVE_WORDS) expect(plain, `${a.id}: "${w.source}" tells a story; say what happens`).not.toMatch(w);
+          expect(plain.length, `${a.id}: "${plain}"`).toBeLessThanOrEqual(DETAIL_MAX_LENGTH);
+          expect(line, a.id).toMatch(/^[[*{A-Z]/);
+          expect(line, a.id).toMatch(/\.$/);
+        }
+      });
+    }
+  }
+
   it("parses values by their unit, statuses into their tags, terms as they are", () => {
     expect(parseRich("A {0.3 s} wind-up: {11 damage}, a {25%} [slow], *Knockback* {2×}.")).toEqual([
       { kind: "text", text: "A " },
@@ -1180,7 +1214,7 @@ describe("interface text", () => {
     for (const c of championList) {
       texts.push(c.name, c.role, c.blurb);
       if (c.companion) texts.push(c.companion.name);
-      for (const a of Object.values(c.abilities)) if (a) for (const v of versions(a)) texts.push(v.name, v.description);
+      for (const a of Object.values(c.abilities)) if (a) for (const v of versions(a)) texts.push(v.name, v.description, ...(v.details ?? []));
     }
     for (const s of Object.values(surfaces)) texts.push(s.name, s.description);
     for (const l of Object.values(arenas)) texts.push(l.name, l.description);

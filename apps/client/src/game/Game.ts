@@ -32,7 +32,7 @@ import { Hud } from "./Hud.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
-import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, offlinePlayers } from "./matchLoading.ts";
+import { LOADED_RESEND_S, MATCH_COMPILE_MAX_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, offlinePlayers } from "./matchLoading.ts";
 
 /** "bots": the player against bots, with bot team-mates in a 2v2 or a 3v3 (`teamSize`). */
 export type GameMode = "bots" | "training" | "demo" | "online";
@@ -251,8 +251,8 @@ export class Game {
   /**
    * The loading screen (ADR 0028): everything the fight can show is loaded, compiled and uploaded while the match is
    * drawn but held (GameView.prepare), the sounds and voices are decoded, the screen has shown for its minimum, and
-   * online both players are done; then the fight starts. Never longer than the maximum: what is left finishes in the
-   * fight.
+   * online both players are done; then the fight starts. Never longer than the maximum for files, and another for this
+   * machine's own work once they are in: what is left then finishes in the fight.
    */
   private async load(): Promise<void> {
     const started = performance.now();
@@ -265,7 +265,7 @@ export class Game {
       }),
       this.opts.audio.settled(),
     ]).then(() => !this.disposed && this.opts.onLoadProgress?.(1));
-    await Promise.race([work, sleep(MATCH_LOAD_MAX_S)]);
+    await Promise.race([work, sleep(MATCH_LOAD_MAX_S).then(() => (this.view.filesIn ? sleep(MATCH_COMPILE_MAX_S) : undefined))]);
     const waited = (performance.now() - started) / 1000;
     if (waited < MATCH_LOAD_MIN_S) await sleep(MATCH_LOAD_MIN_S - waited);
     if (this.disposed || this.begun) return;
@@ -423,6 +423,7 @@ export class Game {
     // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
+      if (this.hud?.scrollKit(e.deltaY, e.deltaMode)) return;
       if (!this.isPaused) this.view.wheel(e.deltaY, e.deltaMode);
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });

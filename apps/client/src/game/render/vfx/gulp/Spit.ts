@@ -6,7 +6,8 @@
 // Tongue: a drop forming at his lips as it winds up; then his tongue from his mouth to its tip, narrow at the lips, its
 // tip a round wet blob; on an enemy it sticks (a blot round the tip), strings of spit hang between the tongue and his
 // mouth as it pulls the enemy in, then it snaps back; what it catches is carried in (Mouth.ts).
-// Spat back: a big glob of his spit with the light of the shot inside it, drops falling off; it bursts on what it hits.
+// The Spitball is twice as broad as any other basic shot (its radius in content), so its glob is twice their size too.
+// Spat back: a glob of his spit with the light of the shot inside it, drops falling off; it bursts on what it hits.
 
 import type { ChampionUnit, Projectile, SimEvent } from "@smash/sim";
 import { rand } from "../../gfx.ts";
@@ -19,7 +20,9 @@ const TONGUE = { drag: 0.3, back: 0.16, carry: 0.24 };
 /** How far a drop falls off a glob in flight (m between them): his spitball's, a shot spat back's. */
 const DRIP = { spit: 1.6, back: 1.2 };
 /** How far from where a shot ends a body may stand to be the one it struck (m). */
-const STRUCK = 1.6;
+const STRUCK = 2;
+/** How far from a body's middle the Spitball sticks to it (m): a wide shot ends well beside whom it caught. */
+const STICKS = 0.6;
 
 type Kind = "spit" | "tongue" | "back";
 interface Shot {
@@ -52,7 +55,7 @@ export class Spit {
     const { e } = this;
     const m = e.mouth(u, _a);
     if (kind === "spit") {
-      e.goo.bb(m.addScaledVector(UP, -0.04 * k), 0.08 + 0.16 * easeOut(k), Math.min(1, k * 5), 2.1, 1);
+      e.shot.bb(m.addScaledVector(UP, -0.08 * k), 0.1 + 0.4 * easeOut(k), Math.min(1, k * 5), 2.1, 1);
       return;
     }
     if (k < 0.2) this.dripped.delete(u.id);
@@ -104,17 +107,19 @@ export class Spit {
     const head = s.head;
     const dir = s.dir;
     if (kind === "spit" || kind === "back") {
-      const big = kind === "back";
-      e.goo.ax(head, dir, big ? 0.6 : 0.56, big ? 0.42 : 0.36, 1, big ? 3.3 : 1.7, big ? 1 : 0.9);
-      if (big) e.glow.bb(head, 0.42, 0.8, 0.5);
-      e.goo.ax(_a.copy(head).addScaledVector(dir, big ? -0.45 : -0.4), dir, big ? 0.18 : 0.19, big ? 0.12 : 0.13, 1, big ? 6.1 : 2.9, 0.6);
-      if (!big) e.goo.ax(_a.copy(head).addScaledVector(dir, -0.62), dir, 0.12, 0.08, 1, 4.1, 0.4);
-      const step = big ? DRIP.back : DRIP.spit;
+      const back = kind === "back";
+      const quads = back ? e.goo : e.shot;
+      quads.ax(head, dir, back ? 0.6 : 1.12, back ? 0.42 : 0.72, 1, back ? 3.3 : 1.7, back ? 1 : 0.9);
+      if (back) e.glow.bb(head, 0.42, 0.8, 0.5);
+      quads.ax(_a.copy(head).addScaledVector(dir, back ? -0.45 : -0.8), dir, back ? 0.18 : 0.36, back ? 0.12 : 0.25, 1, back ? 6.1 : 2.9, 0.6);
+      if (!back) quads.ax(_a.copy(head).addScaledVector(dir, -1.2), dir, 0.22, 0.15, 1, 4.1, 0.4);
+      const step = DRIP[kind];
       while (s.last + step < p.dist) {
         s.last += step;
-        const back = p.dist - s.last;
-        e.fling(_a.copy(head).addScaledVector(dir, -back), V(rand(-0.4, 0.4), -0.5, rand(-0.4, 0.4)).addScaledVector(dir, 3), big ? 0.06 : rand(0.05, 0.07), {
-          land: (at) => e.splat(at, big ? 0.24 : 0.3, { life: 1.1 }),
+        const behind = p.dist - s.last;
+        e.fling(_a.copy(head).addScaledVector(dir, -behind), V(rand(-0.4, 0.4), -0.5, rand(-0.4, 0.4)).addScaledVector(dir, 3), back ? 0.06 : rand(0.08, 0.11), {
+          of: quads,
+          land: (at) => e.splat(at, back ? 0.24 : 0.42, { life: 1.1 }),
         });
       }
       return;
@@ -141,29 +146,36 @@ export class Spit {
     if (s.kind === "tongue") return this.tongueEnd(s, at, ev.reason === "hit" ? struck : null, ev.reason === "swallowed");
     if (ev.reason === "swallowed") return;
     if (s.kind === "back") e.pop(at, 0.8, 0.18, { a: 0.6 });
-    if (struck !== null) this.hit(at, s.dir, struck);
+    if (struck !== null) this.hit(at, s.dir, struck, s.kind);
     else {
-      e.pop(at, 0.5, 0.12, { a: 0.4 });
+      e.pop(at, s.kind === "spit" ? 0.9 : 0.5, 0.12, { a: 0.4 });
       e.flecks(at, 5, { away: s.dir.clone().negate().multiplyScalar(0.6), blot: [0.2, 0.32] });
     }
   }
 
   /** The glob flattens on the body and sticks for its slow, slides down and drips; flecks fly back and land as blots. */
-  private hit(at: THREE_V, dir: THREE_V, unit: number): void {
+  private hit(at: THREE_V, dir: THREE_V, unit: number, kind: Kind): void {
     const { e } = this;
+    const quads = kind === "spit" ? e.shot : e.goo;
     const h = at.clone().addScaledVector(dir, -0.15);
-    e.pop(h, 0.7, 0.12, { a: 0.55 });
-    e.stick(unit, h, 0.55 * STYLE.drip, 0.45);
+    const body = e.unit(unit);
+    if (body) {
+      const m = e.at(body, 0, _a);
+      const off = Math.hypot(h.x - m.x, h.z - m.z);
+      if (off > STICKS) h.set(m.x + ((h.x - m.x) * STICKS) / off, h.y, m.z + ((h.z - m.z) * STICKS) / off);
+    }
+    e.pop(h, 1.1, 0.12, { a: 0.55 });
+    e.stick(unit, h, 0.55 * STYLE.drip, 0.7, quads);
     e.live(0.0001, () => {}, 0.25 * STYLE.drip, () => {
       const u = e.unit(unit);
-      if (u) e.fling(e.at(u, 0.8).add(V(h.x - u.x, 0, h.z - u.z).multiplyScalar(0.6)), V(0, -0.5, 0), 0.06, { land: (p) => e.splat(p, 0.2) });
+      if (u) e.fling(e.at(u, 0.8).add(V(h.x - u.x, 0, h.z - u.z).multiplyScalar(0.6)), V(0, -0.5, 0), 0.06, { of: quads, land: (p) => e.splat(p, 0.2) });
     });
     for (let i = 0; i < 6; i++) {
       const v = V(rand(-1, 1), rand(0.3, 1.4), rand(-1, 1))
         .normalize()
         .multiplyScalar(rand(2.2, 4))
         .addScaledVector(dir, -rand(0.5, 2));
-      e.fling(h, v, rand(0.06, 0.1), { land: (p) => e.splat(p, rand(0.26, 0.42)) });
+      e.fling(h, v, rand(0.08, 0.14), { of: quads, land: (p) => e.splat(p, rand(0.26, 0.42)) });
     }
   }
 

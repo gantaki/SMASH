@@ -47,6 +47,11 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
   fails on any other.
 - **Nothing flickers or shimmers.** No brightness that jumps from frame to frame, no bands that run across a ring or
   a crack, no grain. Motion is flames rising, a ring growing, heat breathing as a whole.
+- **Loud and quiet.** The blow is the brightest thing an ability shows, its wind-up is not. A wind-up says where and
+  when: a thin edge at the true reach, a little light inside it, and what gathers, gathered at the caster, half seen
+  through. The blow peaks at once (in the first quarter of its life), brightest on its leading edge; what fades with
+  distance in the rules fades in the drawing; and it is gone when it has done its work. The wider the area, the quieter
+  its floor (after Riot's guide for League of Legends; Efua's Masquerade is the example).
 - **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
 - **No longer than the ability's own rhythm**, and something visible on the event's own frame: the character's
   wind-up is the anticipation.

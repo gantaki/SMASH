@@ -641,6 +641,25 @@ describe("Pounce: a leap with a second press", () => {
 });
 
 describe("Backflip: a counter that vaults", () => {
+  it("in the stance no button of his works, R included, and none ends it", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 8, -8);
+    s.a.energy = rules.energy.max;
+    s.press(0, "q", 0, 4.5);
+    s.run(0.15);
+    expect(hasStatus(s.a, "counter")).toBe(true);
+    const idle = { ...s.a.cooldowns };
+    for (const slot of ["primary", "secondary", "mobility", "e", "companion", "ultimate"] as const) {
+      s.press(0, slot, 0, 4.5);
+      s.run(TICK_DT * 2);
+      expect(s.a.cast, slot).toBeNull();
+      expect(s.a.cooldowns[slot], slot).toBe(idle[slot]);
+    }
+    expect(hasStatus(s.a, "counter")).toBe(true);
+    expect(s.a.energy).toBe(rules.energy.max);
+  });
+
   it("negates a direct hit and vaults over the attacker to land behind it, empowered; the attacker takes nothing", () => {
     const s = scene();
     place(s.a, -4, 4.5);

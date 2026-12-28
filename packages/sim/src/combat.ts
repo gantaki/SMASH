@@ -303,7 +303,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
-  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
+  // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving stays (`breakVeil`).
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target);
 
   // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
@@ -1240,10 +1240,11 @@ export const targetPos = (ctx: Ctx, t: Target): { x: number; z: number; radius: 
  * Damages what can be broken within `radius` of a point: crates, barrels, wooden barriers and raised walls. `by`: who
  * is credited. `nudge`: a blow (a barrel in it is rolled away from the point); false for what only burns or ticks.
  */
-export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number, by: Unit | null, nudge = true): void {
+export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number | ((distance: number) => number), by: Unit | null, nudge = true): void {
   const blow: ObstacleBlow = nudge ? { by, x, z } : { by };
   for (const o of ctx.state.obstacles) {
-    if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage, blow);
+    const d = o.alive ? obstacleDistance(o, x, z) : Infinity;
+    if (d < radius) damageObstacle(ctx, o, typeof damage === "number" ? damage : damage(d), blow);
   }
 }
 

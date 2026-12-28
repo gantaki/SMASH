@@ -14,7 +14,8 @@ From existing mechanics:
 3. Give it an emblem and line icons in `apps/client/src/ui/icons.ts`, and a placeholder model in
    `apps/client/src/game/render/Units.ts`.
 4. Its Russian ([Translation](#translation)).
-5. Run its buttons through `node tools/perf/cast_programs.cjs <Name>` ([`PERFORMANCE.md`](PERFORMANCE.md) §1).
+5. Run its buttons through `node tools/perf/cast_programs.cjs <Name>`, and a whole fight with it through
+   `node tools/perf/fight_check.cjs http://localhost:5173/ classic:<id>,pyra` ([`PERFORMANCE.md`](PERFORMANCE.md) §1).
 6. If one of its actions can be interrupted by another kit (a field on `ChampionUnit`), end it in `endMovement` and
    `takeIn`, and add the meeting to `packages/sim/src/crossKit.test.ts` (CLAUDE.md, "Where kits meet").
 
@@ -186,7 +187,7 @@ swallows the body, or lets it through). It is a decision about the rules: write 
 3. **One that lies on the field as something solid** (a `roll` or a `post` command) declares what it is to a body
    thrown into it: `cover: { body: "hard" }`, `{ body: "soft" }`, or `{ body: "hard", spiked: true }` (with `spikeDamage` for spikes of its own strength, the Hoglet's 10).
    `content.test.ts` fails on one that lies without it and on a `cover` on one that never lies. Slams into it, the
-   bots' forecast and the damage it takes (20 from a body thrown into it, `rules.impact.structureDamage`) follow.
+   bots' forecast and the damage it takes (20 from a body an enemy throws into it, nothing from its own side's throw, `rules.impact.structureDamage`) follow.
 4. A rolling companion its owner should be able to knock on while it lies: `companionPush` (metres) on the owner's
    ground smash or charge.
 

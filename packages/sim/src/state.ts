@@ -169,6 +169,8 @@ export interface StatusState {
   /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
   slow?: number;
   damageTakenBonus?: number;
+  /** A lento that leaves the basic attack's cooldown alone (StatusSpec.sparesBasic). */
+  sparesBasic?: boolean;
 }
 
 /** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */
@@ -478,8 +480,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `hang`, `sit`, `rush`, `yank`: a spirit (the `spirit` command, spirit.ts). Hanging at (`tx`, `tz`); sitting on the
  * champion `target`, going where it goes (on the field, not inside it); flying straight for its owner's shot
  * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`); or winding up a yank on its enemy host
- * (`travel` wind-up left, `rollX`/`rollZ` direction). `modeTime` is the seconds it has left out and `out` the seconds
- * it has been out.
+ * (`travel` wind-up left, `rollX`/`rollZ` direction). `modeTime` is the seconds it has left there.
  */
 export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
 
@@ -553,8 +554,6 @@ export interface CompanionUnit extends UnitBase {
   letGo: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
-  /** A spirit (the `spirit` command): the seconds since it first hung or sat on this summons (its `feed.cap` holds it). */
-  out: number;
   /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`, `modeTime` the cover time it has left), or null. */
   flight: Flight | null;
 }
@@ -1398,7 +1397,6 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     ringed: [],
     letGo: [],
     ringLock: 0,
-    out: 0,
     flight: null,
   } satisfies Partial<CompanionUnit>);
 }

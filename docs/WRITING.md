@@ -5,7 +5,7 @@ English and in every translation. The markup itself is in `packages/content/src/
 description must hold to the data are in `docs/GAME_DESIGN.md` §5 "Descriptions". This guide is about the words.
 Decided in [ADR 0045](adr/0045-plain-descriptions-in-metres.md).
 
-The tests hold most of it (§9). What they cannot hold, the voice, is the first section, and the most important.
+The tests hold most of it (§10). What they cannot hold, the voice, is the first section, and the most important.
 
 ## 1. Voice: say what happens
 
@@ -131,7 +131,25 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 | heals {8 health} | лечится на {8 здоровья} | healing always carries its unit |
 | *Immaterial* in the air / on the way / as she fades out | в воздухе *бесплотен* / на ходу *бесплотен* / пока исчезает, *бесплотна* | immaterial frames (ADR 0047): said once, where the frames are; an EX with the same frames does not repeat it |
 
-## 9. What the tests hold
+## 9. Details: the kit sheet on Tab
+
+A kit has more rules than its descriptions have room for. A button's `details` (`AbilityCommon.details`, and the
+language's `details` by ability id) are what the description leaves out: up to `DETAILS_MAX_LINES` lines, a rule each,
+shown under the description on the kit sheet: held on Tab in a fight, opened with Tab over the portrait in the menu.
+
+- **A rule the player can use**, most useful first: what happens to R's thing, to an ally, to the orb; what it does when
+  it hits nobody, a wall, wood; what ends it, what does not; a limit; what it does *not* do where a player would guess
+  that it does.
+- **Never the description over again**, and nothing true of every fight (what a wall slam is, what a status does: the
+  words say it themselves). The walking speed through a wind-up and the shot's speed are added by the code
+  (`abilityFacts`), and what works with R by its links.
+- **Checked against the simulation**, not the data alone: read the code the field runs through.
+- A whole sentence in the voice of §1, at most `DETAIL_MAX_LENGTH` characters (40 more in Russian); numbers, statuses
+  and terms marked as in a description, every number the champion's own. Every button has at least one; an EX version
+  only when it has a rule of its own.
+- When a description strains at its length, the rarer condition moves here.
+
+## 10. What the tests hold
 
 - `packages/content/src/content.test.ts` ("ability descriptions"): every number marked and the champion's own; every
   `{… m}` one of the ability's distances; a named `*Knockback*` gives its metres, a weak one says `{weak}`; no word of

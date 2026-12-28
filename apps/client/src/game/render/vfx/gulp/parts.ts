@@ -21,6 +21,8 @@ export interface Body {
 }
 /** His spit (the owner's pick: «Кобальт»). */
 export const GOO: Body = { body: "#a9c0ff", shade: "#4468d8", rim: "#1c338f", spec: "#f4f7ff" };
+/** The Spitball's: the same spit, bluer, near his own cobalt, to be read in flight on the pale floor (the owner's call). */
+export const SHOT: Body = { body: "#6f93ff", shade: "#2f52cf", rim: "#142a80", spec: "#f4f7ff" };
 /** His tongue (content: gulp.ts, the Tongue's colour #ff8fa3): flesh, the one warm accent of his kit. */
 export const TONGUE: Body = { body: "#ff8fa3", shade: "#c24763", rim: "#7a1f36", spec: "#fff0f2" };
 /** The Bog's mud under his jelly (content: gulp.ts MUD #7c6a4a): its deep tone and its pale patches. */
@@ -40,6 +42,8 @@ export interface Look {
   wobF: number;
 }
 export const JELLY: Look = { trans: 0.6, glossP: 40, glossK: 1.25, speck: 0.8, wob: 1.25, wobF: 1.7 };
+/** The Spitball's: thick, the floor hardly shows through it. */
+export const THICK: Look = { ...JELLY, trans: 0.2, speck: 0.5 };
 export const FLESH: Look = { trans: 0.08, glossP: 18, glossK: 1.1, speck: 0, wob: 1, wobF: 1 };
 /** Big Gulp's tongue: the same flesh, its highlight a little softer over its length. */
 const ROPE_LOOK: Look = { ...FLESH, glossK: 0.9 };

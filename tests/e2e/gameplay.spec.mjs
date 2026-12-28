@@ -1079,9 +1079,9 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
   });
 });
 
-test("the team score leaves room for every base and EX description on Tab", async ({ page }) => {
+test("the team score leaves room for the kit sheet on Tab, and the wheel reaches all of it", async ({ page }) => {
   await page.addStyleTag({ url: "/src/styles.css?direct" });
-  for (const [width, height] of [[1366, 768], [1024, 768]]) {
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1024, 768]]) {
     await page.setViewportSize({ width, height });
     const clipped = await page.evaluate(async () => {
       const [{ Hud }, sim, content] = await Promise.all([
@@ -1101,7 +1101,11 @@ test("the team score leaves room for every base and EX description on Tab", asyn
           hud.update(state, me, 1 / 60, shift);
           const sheet = root.querySelector(".kit-sheet");
           const bounds = sheet.getBoundingClientRect();
-          if (sheet.scrollHeight > sheet.clientHeight + 1 || sheet.scrollWidth > sheet.clientWidth + 1 ||
+          // Too tall for the window, it says so in its head and the wheel turns it to its end.
+          const taller = sheet.scrollHeight - sheet.clientHeight;
+          hud.scrollKit(taller + 1, 0);
+          if (Math.abs(sheet.scrollTop - Math.max(0, taller)) > 1 || sheet.scrollWidth > sheet.clientWidth + 1 ||
+              (!shift && taller > 1 && !sheet.classList.contains("scrolls")) ||
               root.querySelector(".team.me .fst").getBoundingClientRect().right > bounds.left ||
               root.querySelector(".team.foe .fst").getBoundingClientRect().left < bounds.right) {
             failures.push([hero.id, shift]);

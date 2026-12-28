@@ -3,7 +3,7 @@
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
 import { STATUSES, STATUS_IDS, getChampion, hound, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
-import { breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
+import { addEnergy, breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
@@ -97,11 +97,12 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 /**
  * What the unit's statuses make of one of its numbers (StatusDef.modifies): 1 when nothing changes it, and every
  * status that does multiplies in, at its strength right now. A new status that changes one of these is only a row.
+ * `except`: a status left out of it.
  */
-export function statFactor(u: Unit, stat: StatusStat): number {
+export function statFactor(u: Unit, stat: StatusStat, except?: StatusId): number {
   let f = 1;
   for (const id of modifying(stat)) {
-    if (!u.status[id]) continue;
+    if (!u.status[id] || id === except) continue;
     const way = STATUSES[id].modifies![stat];
     const k = strengthOf(statusOf(u, id));
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
@@ -117,6 +118,10 @@ export function statFactor(u: Unit, stat: StatusStat): number {
   }
   return f;
 }
+
+/** How fast a slot's cooldown runs (1 = as ever): `tempo` and `lento` change them all, but a lento may spare the basic attack. */
+export const cooldownRate = (u: Unit, slot: AbilitySlot): number =>
+  statFactor(u, "cooldownRate", slot === "primary" && statusOf(u, "lento")?.sparesBasic ? "lento" : undefined);
 
 /** The meters the unit's `light` adds to a shove or a tug (rules.displacement.lightPerStack a stack), anybody's. */
 export function lightReach(u: Unit): number {
@@ -426,6 +431,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (on && spec.snap) on.snap = spec.snap;
   if (on && spec.slow) on.slow = spec.slow;
   if (on && spec.damageTakenBonus) on.damageTakenBonus = spec.damageTakenBonus;
+  if (on && spec.sparesBasic) on.sparesBasic = true;
   if (def.interrupts) interrupt(ctx, u, id, source);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
@@ -641,7 +647,7 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
     ctx.events.push({ t: "channelEnd", unit: u.id, by: source });
   }
   // A stance kept up by its champion (StatusDef.breaksOnControl) drops when its abilities are shut (an open maw closes
-  // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved lost.
+  // by its own rule, mouth.ts). A veil goes as a direct hit takes it: seen again, the ambush it saved kept.
   if (blocks.abilities) {
     for (const s of STATUS_IDS) {
       if (!STATUSES[s].breaksOnControl || !u.status[s]) continue;
@@ -720,7 +726,7 @@ function canBite(ctx: Ctx, u: Unit, dog: StatusState["hound"]): boolean {
     && !blocker(ctx.state, dog, u, 0, true);
 }
 
-/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
+/** The statuses that act on a clock (`periodic`: burn, regen, surge) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
   for (const id of PERIODIC) {
@@ -746,6 +752,7 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
         if (landed && s.hound) s.hound.bites++;
         if (landed && id === "bleed" && accelerated) ctx.events.push({ t: "bleedStep", unit: u.id });
       } else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source, s.slot);
+      else if (STATUSES[id].periodic === "energy" && u.kind === "champion") addEnergy(u, s.amount * interval);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

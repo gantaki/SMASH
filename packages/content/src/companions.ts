@@ -535,10 +535,10 @@ export const anchor: CompanionDef = {
  * Efua's Spirit: a mask on a flying length of cloth. Sent to a point, it sits on whoever it lands on or whoever touches
  * it, friend, foe or herself, and otherwise hangs there. Hanging, it is a second place her kit starts from: her Dread
  * bursts round it too, and her Spirit Rush leaves from it. Sitting, it changes its host: an enemy is weakened and
- * fears her longer, an ally is steadied and runs faster. 30 health, and it can be struck wherever it is.
+ * fears her longer, an ally runs faster and fills the energy bar. 40 health, and it can be struck wherever it is.
  */
 /** How far Efua and her Spirit can be from each other, and from where the link shows that it is about to snap. */
-export const SPIRIT_LEASH = { range: 13, strain: 9 } as const;
+export const SPIRIT_LEASH = { range: 15, strain: 11 } as const;
 
 export const spirit: CompanionDef = {
   id: "spirit",
@@ -557,18 +557,21 @@ export const spirit: CompanionDef = {
   command: {
     kind: "spirit",
     maxRange: 11,
-    duration: 6,
+    // Waiting on the floor; on somebody's back its time begins anew (`sit.duration`).
+    duration: 5,
     // On its host's back: the host's own shots and blows leave from in front of it, so striking it off is for the
     // host's ally, or for what the host does round its own feet.
-    sit: { radius: 1.5, behind: 0.6 },
+    sit: { radius: 1.5, reach: 3, behind: 0.6, duration: 3 },
     // Put on again every quarter second, for a little longer than that: once it is off its host, so are they.
     interval: 0.25,
     enemy: { status: [{ id: "weaken", amount: 0.3, duration: 0.4 }], fearLonger: 0.3 },
-    ally: { landed: [{ id: "unstoppable", duration: 1.5 }], status: [{ id: "haste", amount: 0.25, duration: 0.4 }] },
-    // Aimed fire holds the hex: half a second a hit (10 s max) and cuts Spirit Rush's cooldown.
-    feed: { slot: "primary", seconds: 0.5, cap: 10, cutCooldown: { slot: "secondary", seconds: 0.5 } },
+    ally: { status: [{ id: "haste", amount: 0.25, duration: 0.4 }, { id: "surge", amount: 5, duration: 0.4 }] },
+    // Aimed fire holds the hex: half a second a hit (a shell comes every 0.8 s, so it runs out all the
+    // same) and cuts Spirit Rush's cooldown. On her own side it is
+    // held by a hit on anything at all, the orb and a companion too, for the half second alone.
+    feed: { slot: "primary", seconds: 0.5, cutCooldown: { slot: "secondary", seconds: 0.5 } },
     // Second press of R while sitting on an enemy: telegraphed wind-up, then yanks the host toward the cursor and leaves.
-    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.22 } } },
+    yank: { windup: 0.5, onHit: { damage: 14, knockback: { distance: 5, duration: 0.25 } } },
     leash: SPIRIT_LEASH,
   },
   vfx: { code: "efua_spirit" },

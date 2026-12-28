@@ -59,8 +59,9 @@ that line catches the harpoon first (rule 2) and nobody is dragged through it. R
 
 - **Anchor at his feet, harpoon over it:** he has nowhere to be dragged, so the harpoon flies on over the Anchor, and
   what it catches beyond is dragged into the Anchor in front of him. This is the plain set-up.
-- **R while the harpoon flies:** the command does not wait for his action, so the Anchor comes down behind the harpoon,
-  on the line.
+- **R late in the Harpoon's wind-up:** the command does not wait for his action, so the Anchor comes down behind the
+  harpoon, on the line. Pressed in the first half of the wind-up it lies too soon (the harpoon hooks it, rule 2); pressed
+  once the harpoon is out it is mostly too late to stop the catch.
 - **A step aside** in the half second of flight: the catch is dragged to where he stands when it is hit.
 
 The slam into the Anchor is the default slam (0.7 s stun, 10 dmg; [MECHANICS.md "Knockback and the
@@ -86,7 +87,7 @@ over it). A parry held through the whole spin turns the throw's blow. Damage sti
 he is unstoppable, not invulnerable. An unstoppable, floating or leaping enemy is not caught. The throw's path is drawn
 on the ground while he holds it.
 
-**How he is beaten:** stay out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keep him at
+**How he is beaten:** stay out of the Harpoon's line (cover, a sidestep in its 0.65 s of wind-up) and keep him at
 range for its seven seconds of cooldown: his slide only nudges and his guard stops no shove. Kill the Anchor (60 HP)
 and he has no swing and no slam to drag into.
 

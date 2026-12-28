@@ -18,7 +18,7 @@ import { runHuntWindows } from "./hunt.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, spotlightBlink, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
-import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
+import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cooldownRate, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -606,8 +606,8 @@ function recharge(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   // What changes how fast its cooldowns run (tempo, lento) changes all of them, an EX's own as well.
-  const pace = dt * statFactor(u, "cooldownRate");
   for (const s of ABILITY_SLOTS) {
+    const pace = dt * cooldownRate(u, s);
     u.cooldowns[s] = dec(u.cooldowns[s], pace);
     u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
     if (u.chargeLocks?.[s]) u.chargeLocks[s] = dec(u.chargeLocks[s]!, pace);

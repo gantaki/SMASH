@@ -33,7 +33,7 @@ her ally, not a second bar.
 | Q | Wingbeat | A wind round her for 1.5 s (`gust`, Battlerite's Gust without turning shots): it goes with her, and enemies inside are blown away from her, faster than they walk. Not a shove: no damage, no slam. Each enemy champion it first catches is weakened; she gets a shield. A hanging Lantern Moth inside is blown on along her aim; crates and the orb are blown off | Wind-up 0.15 s (move ×0.5), r 3 m, 1.5 s, 9 m/s. `weaken` 35% for 2.5 s, once. Self `shield` 20 for 2.5 s. Lantern blown 5 m. cd 9 s |
 | E | Lullaby | Delayed circle on the ground; enemies inside fall asleep, companions included. Any damage wakes them | Wind-up 0.25 s (move ×0.6), up to 10 m, r 2.4 m, delay 0.8 s. 0 dmg, `sleep` 2 s. cd 8 s |
 | R | Lantern Moth | Companion, flies, HP 40. Flies to a point and hangs there. She and her ally in its light get `regen` at the light's strength, put on again every 0.5 s for 0.75 s, so it wears off shortly after stepping out. Fed by her dust; no attack; blocks enemy shots like every companion | 25 energy, cd 14 s. Up to 10 m, hangs 6 s, light r 3.5 m. Light 3/s, +1/s per Mothdust up to 7/s; +5 HP per feed from Moonpollen or Vigil up to 40 |
-| X | Vigil | Channel round her: allies inside (herself too) get `regen`, enemies are slowed, and run its whole length, the enemies still inside fall asleep (`finale`). Every tick feeds the lantern if it is in the circle. Can be stopped by a stun, a silence or a shove: then nobody sleeps | 100 energy. 2.5 s, move ×0.4, r 5 m, a tick every 0.5 s. `regen` 10/s (30 health in the range test including the regen tail), `slow` 40%, at the end `sleep` 1.5 s |
+| X | Vigil | Channel round her: allies inside (herself too) get `regen`, enemies are slowed, and run its whole length, the enemies still inside fall asleep (`finale`). Every tick feeds the lantern if it is in the circle. Can be stopped by a stun, a silence or a strong shove, or by her own Flit, Wingbeat or C: then nobody sleeps | 100 energy. 2.5 s, move ×0.4, r 5 m, a tick every 0.5 s. `regen` 10/s (30 health in the range test including the regen tail), `slow` 40%, at the end `sleep` 1.5 s |
 
 ## How it plays
 
@@ -87,8 +87,6 @@ How she is beaten: kill the lantern (40 HP, and its killer gets 20 energy); walk
 - Her first E, Eyespots (a fear shot), waits on the shelf in `packages/sim/src/testKinds.ts`. Without it she has no
   free ranged peel outside Lullaby. Check how often she can afford Moonburst.
 
-- The heal cap is not drawn. With a healer in the game, the part of the bar a heal can still bring back needs a quiet
-  tint of its own, or her ally cannot tell whether standing in the light is worth it.
 - Check whether the charge moths stay readable in a team fight and how often spending the heal secures a kill.
 - Watch on screen: her wings spread wider than her 0.7 m body from above and may hide telegraphs under her; her
   foxfire next to Krom's moss.

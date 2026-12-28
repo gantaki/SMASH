@@ -57,7 +57,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { compileInSlices, finishPrograms, keepPrograms } from "./programs.ts";
+import { compileInSlices, drawOnce, finishPrograms, keepPrograms } from "./programs.ts";
 import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRatio, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
@@ -190,6 +190,10 @@ export class GameView {
    * the warm-up (tools/perf/cast_programs.cjs) waits for this, not for the fight.
    */
   prepared = false;
+  /** Every file the fight needs is in: what is left of prepare() is this machine's own work (Game.load). */
+  filesIn = false;
+  /** What takes away the views built only to be warmed (warmAside), held until they have been drawn once; null: at once. */
+  private asides: (() => void)[] | null = null;
   /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
   private sceneCompiled = false;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
@@ -334,7 +338,7 @@ export class GameView {
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
     /** A view of the arenas' warm-up (arenaWarmup.ts): its models load without taking the match's place. */
-    warmup = false,
+    private readonly warmup = false,
   ) {
     const heroes = state.config.players.map((p) => p.champion);
     const pets = state.units.filter((u) => u.kind === "companion").map((u) => u.def);
@@ -387,7 +391,7 @@ export class GameView {
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
-    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive);
+    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive, [this.fx.warmViews(state)]);
     this.warm = warm.root;
     this.compiling.push(warm.compiled);
     const me = championOfSlot(state, viewerSlot);
@@ -475,6 +479,7 @@ export class GameView {
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
    */
   async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
+    if (this.drawn && !this.warmup) this.asides = [];
     const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
@@ -482,6 +487,7 @@ export class GameView {
     await Promise.all(steps.map((p) => p.then(tick)));
     // What came in meanwhile (a model, a picture) may have started loading more, and its views compile too.
     await loadsSettled();
+    this.filesIn = true;
     await Promise.all(this.compiling);
     tick();
     if (this.disposed) return;
@@ -505,6 +511,32 @@ export class GameView {
     if (this.disposed) return;
     // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
     finishPrograms(this.renderer);
+    // And everything drawn once, out of the void and in it; the champions see-through as well (veiled, or melting in the
+    // void). Not for the title screen's round of the arenas: that is many times over what one match shows.
+    if (this.drawn && !this.warmup) {
+      const views = [...this.champs.values(), ...this.doubles.values()];
+      const veiled = (on: boolean) => (): (() => void) => {
+        const outOfVoid = inVoid(on)();
+        const back = views.map((v) => {
+          const was = v.veil;
+          v.setVeil("ghost");
+          return () => v.setVeil(was);
+        });
+        return () => {
+          for (const f of back) f();
+          outOfVoid();
+        };
+      };
+      const everything = [this.scene, ...(this.warm ? [this.warm] : [])];
+      const bodies = views.map((v) => v.root);
+      for (const [roots, under] of [[everything, inVoid(false)], [everything, inVoid(true)], [bodies, veiled(false)], [bodies, veiled(true)]] as const) {
+        await drawOnce(this.renderer, this.scene, roots, this.camera, this.keptPrograms, { under, alive: this.alive });
+      }
+      const asides = this.asides ?? [];
+      this.asides = null;
+      for (const go of asides) go();
+      if (this.disposed) return;
+    }
     await this.nextFrames(1);
     this.prepared = true;
     tick();
@@ -657,14 +689,19 @@ export class GameView {
 
   /**
    * Compiles (compileWithVoid) a view built only to be warmed, hidden in the scene, and takes it away once its
-   * compiles are done: they go on over many frames (compileInSlices), each slice compiling what it has then.
+   * compiles are done: they go on over many frames (compileInSlices), each slice compiling what it has then. Behind a
+   * loading screen it stays until everything has been drawn once (`prepare`).
    */
   private warmAside(root: THREE.Object3D, label: string, dispose: () => void): void {
     root.visible = false;
     this.scene.add(root);
     void this.compileWithVoid(root, label).then(() => {
-      this.scene.remove(root);
-      dispose();
+      const go = (): void => {
+        this.scene.remove(root);
+        dispose();
+      };
+      if (this.asides) this.asides.push(go);
+      else go();
     });
   }
 

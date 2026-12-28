@@ -10,7 +10,7 @@
 // Tags are the status labels as they are, in capitals.
 
 import { STATUSES, STATUS_IDS, getChampion, type StatusId, type StatusRank } from "@smash/content";
-import { statusOf, type ChampionUnit, type Unit } from "@smash/sim";
+import { spiritOn, statusOf, type ChampionUnit, type MatchState, type Unit } from "@smash/sim";
 
 export interface Tag {
   /** Stays the same while the tag stays: a status id, or an action. */
@@ -49,8 +49,22 @@ function actionClock(u: ChampionUnit, id: StatusId): Clock | null {
 
 const share = (c: Clock): number => (c.total > 0 ? Math.max(0, Math.min(1, c.time / c.total)) : 1);
 
+/**
+ * What a spirit gives the champion it sits on (the `spirit` command) is put on again and again for a moment at a time:
+ * its time is the spirit's own, how long it still sits there.
+ */
+function riddenClock(state: MatchState, u: Unit): { ids: readonly StatusId[]; clock: Clock } | null {
+  const pet = u.kind === "champion" ? spiritOn(state, u) : undefined;
+  const owner = pet && state.units.find((o) => o.id === pet.owner);
+  const cmd = owner?.kind === "champion" ? getChampion(owner.champion).companion?.command : undefined;
+  if (!pet || cmd?.kind !== "spirit") return null;
+  const given = pet.team === u.team ? cmd.ally.status : cmd.enemy.status;
+  return { ids: given.map((s) => s.id), clock: { time: pet.modeTime, total: Math.max(cmd.sit.duration, pet.modeTime) } };
+}
+
 /** The tag over a living unit right now, or null when its name stays. */
-export function unitTag(u: Unit, controlOnly = false): Tag | null {
+export function unitTag(state: MatchState, u: Unit, controlOnly = false): Tag | null {
+  const ridden = riddenClock(state, u);
   let best: Tag | null = null;
   let bestTime = 0;
   for (const id of STATUS_IDS) {
@@ -58,7 +72,8 @@ export function unitTag(u: Unit, controlOnly = false): Tag | null {
     if (def.rank === 0) continue;
     // The player's fixed portrait calls out hard control even when a shorter buff wins overhead.
     if (controlOnly && (def.category !== "control" || def.rank < 3)) continue;
-    const s = statusOf(u, id);
+    const on = statusOf(u, id);
+    const s = on && ridden?.ids.includes(id) && ridden.clock.time > on.time ? { ...on, ...ridden.clock } : on;
     const action = u.kind === "champion" ? actionClock(u, id) : null;
     if (!s && !action) continue;
     // Under both the status and the action, the one that lasts longer is the one to count down.

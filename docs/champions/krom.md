@@ -6,7 +6,7 @@
 > `packages/sim/src/eSkills.test.ts` ("Krom's Fault Line") · status: art and playtested, HP 230
 
 He rebuilds the arena to suit him and drives the enemy into it: with every wall of the arena fixed, he is the one who
-changes its geometry (walls, a ring of walls, a rolling Boulder). Fault Line stuns on impact. He can use the opening to set up a wall slam.
+changes its geometry (walls, a ring of walls, a rolling Boulder). Fault Line stuns on impact. Its own shove is weak and slams nobody unless they carry Lune's light: he follows it up with Ram, the Boulder or a charged Maul.
 
 ## Kit
 
@@ -27,13 +27,13 @@ After the sideways shove (0.25 s), the ridge blocks ground movement for 3 s. A k
 
 - Hit the resting Boulder with Maul or Ram to send it rolling again. Its remaining lifetime keeps running.
 - The charged Maul roots enemies across its whole circle. Aim the centre for maximum damage.
-- Aim Fault Line along an escape route. Place a wall beside the target to catch the sideways shove.
+- Aim Fault Line along an escape route. The line runs under walls, so it reaches an enemy behind one.
 - Save Stoneskin for a heavy attack. A partial hit or an expired shield gives no POWER.
 - A slam into a Colosseum segment adds the standard spike damage, including when Krom hits it. Other walls inside the ring keep their own damage.
 
 ## Open
 
-- Does Fault Line's side shove read, or do people expect it to throw along the line? Light since its knockback went
+- Does Fault Line's side shove read, or do people expect it to throw along the line? Weak since its knockback went
   to 2 m: is it still worth the button without a slam of its own?
 - What do people do with knocking the Boulder on, beyond the cases where it happens to lie between him and the enemy?
 

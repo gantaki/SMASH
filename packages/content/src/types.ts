@@ -305,6 +305,11 @@ interface AbilityCommon {
    * It fits in four lines of the menu's ability panel (DESCRIPTION_MAX_LENGTH).
    */
   description: string;
+  /**
+   * What the description has no room for, a rule a line, in the same markup (docs/WRITING.md §9): the kit sheet on Tab
+   * shows these lines under the description, in a fight and in the menu. An EX version says only its own.
+   */
+  details?: readonly string[];
   /** Icon id resolved by the client. */
   icon: string;
   /** Seconds. 0 for ultimates, which cost energy instead. With `uses`: how long one charge takes to come back. */
@@ -544,11 +549,12 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    */
   jump?: { radius: number };
   /**
-   * With its caster's own spirit out (the `spirit` command; flying to its point, hanging or sitting on anybody), the
-   * shot does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,
+   * With its caster's own spirit out and on nobody (the `spirit` command; flying to its point or hanging), the shot
+   * does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,
    * this shot's `range` at its `speed`, over what stands on the floor. The first enemy it touches takes `onHit`,
    * thrown the way it flies, and the spirit sits on it if it is a champion; touching nobody, it hangs where its flight
-   * ends for the time it had left. With no spirit out it is a plain shot (Efua's Spirit Rush).
+   * ends for the time it had left. With no spirit out, or one that sits on somebody, it is a plain shot, and the enemy
+   * the spirit sits on is hurt by it but not shoved: throwing them is the spirit's own `yank` (Efua's Spirit Rush).
    */
   companionCharge?: boolean;
   /** Wind-up in seconds while the caster's Spirit sits on the caster herself. */
@@ -746,7 +752,13 @@ export interface LeapAbility extends AbilityCommon {
 }
 
 export interface NovaAbility extends AbilityCommon {
-  wave?: { duration: number; cost: number; heal: number };
+  /**
+   * It does not strike all at once: a front runs out from where it went off to `radius` in `duration` seconds and
+   * strikes each enemy as it reaches them, once. `cost`: health its caster pays for it. `heal`: it is for her side too:
+   * it cleanses her and every ally it reaches, and heals the ally. `falloff`: whole within `from` meters of the middle,
+   * then the damage and how long each status lasts fall evenly to `min` of themselves at `radius` (Efua's Masquerade).
+   */
+  wave?: { duration: number; cost?: number; heal?: number; falloff?: { from: number; min: number } };
   kind: "nova";
   radius: number;
   onHit: OnHit;
@@ -757,9 +769,10 @@ export interface NovaAbility extends AbilityCommon {
    */
   deflect?: { radius: number; duration: number };
   /**
-   * A second burst round its caster's own spirit while it hangs (the `spirit` command; not flying, not sitting on
-   * anybody): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that walks its
-   * bearer (a fear) walks it away from the spirit, not from the caster. An enemy in both bursts takes the one whose
+   * A second burst round its caster's own spirit while it hangs or sits on anybody but the caster (the `spirit`
+   * command; not flying): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that
+   * walks its bearer (a fear) walks it away from the spirit, not from the caster. An enemy it sits on is always in it,
+   * and runs from the caster (the spirit is on its back, and goes where it goes). An enemy in both bursts takes the one whose
    * middle is nearer (Efua's Dread).
    */
   companionBurst?: { radius: number };
@@ -1775,10 +1788,10 @@ export type CompanionCommand =
    * - On an enemy: every `interval` seconds it puts `enemy.status` on it (each lasting a little longer than the
    *   interval), and a status that walks its bearer (a fear) put on that enemy by its owner's burst lasts
    *   `enemy.fearLonger` longer (0.5: half as long again).
-   * - On an ally or its owner: control is thrown off and `ally.landed` goes on at once, and `ally.status` every
-   *   `interval` seconds while it sits.
-   * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it out `seconds` longer; it is never out more
-   *   than `cap` seconds in all. Optional `cutCooldown` reduces a button's cooldown on that hit.
+   * - On an ally or its owner: control is thrown off at once, and `ally.status` goes on every `interval` seconds while
+   *   it sits.
+   * - `feed`: a hit of its owner's `slot` on the enemy it sits on keeps it there `seconds` longer; on its own side, a
+   *   hit on anything does. Optional `cutCooldown` reduces a button's cooldown on a hit on the enemy it sits on.
    * - `yank`: pressing R again while the spirit sits on an enemy winds up `windup` seconds and throws that host along
    *   the cursor (`onHit`), leaving the spirit hanging where they stood.
    * `leash`: the link to its owner. Once it hangs, sits or flies for a shot and is further than `range` meters from
@@ -1790,12 +1803,17 @@ export type CompanionCommand =
       kind: "spirit";
       maxRange: number;
       duration: number;
-      /** `behind`: sitting, it is on its host's back, this far behind the host's middle (a shot from in front meets the host first). */
-      sit: { radius: number; behind: number };
+      /**
+       * It sits on a champion of its own side whose middle is within `radius` of where it is sent, or that touches it as
+       * it hangs; on an enemy within `reach` meters of it either way. `behind`: sitting, it is on its host's back, this far
+       * behind the host's middle (a shot from in front meets the host first). `duration`: how long it sits, from the
+       * moment it does, however long it had waited (`duration` of the command is that wait).
+       */
+      sit: { radius: number; reach: number; behind: number; duration: number };
       interval: number;
       enemy: { status: readonly StatusSpec[]; fearLonger: number };
-      ally: { landed: readonly StatusSpec[]; status: readonly StatusSpec[] };
-      feed: { slot: AbilitySlot; seconds: number; cap: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
+      ally: { status: readonly StatusSpec[] };
+      feed: { slot: AbilitySlot; seconds: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
       yank: { windup: number; onHit: OnHit };
       leash: { range: number; strain: number };
     }
@@ -2322,7 +2340,7 @@ export interface MatchRules {
   bump: { damage: number; status: readonly StatusSpec[] };
   /**
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
-   * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
+   * wooden barrier, a raised wall, a companion lying as cover unless its own side did the throwing), and a crate is sent off at `crateImpulse` m/s.
    * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
    * (after a `falloff`), with the metres the target's light adds (rules.displacement; before adrift and the floor), is
    * a weak one: what it runs into only stops it. No slam, no bump, no bounce, and the thing takes nothing; nor does it

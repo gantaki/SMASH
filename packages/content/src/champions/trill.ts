@@ -34,6 +34,11 @@ export const trill: Champion = {
       id: "trill.note",
       name: "Note",
       description: "A note ({11 m}, {11 damage}) adds {0.25 s} to active enemy cooldowns. Stops on allies and cuts theirs by {0.25 s}. Rings the *Fork* on contact.",
+      details: [
+        "It changes RMB, Space, Q and E, and only while they are on cooldown: a ready button stays ready.",
+        "It flies on through the *Fork* and can hit an enemy behind it. From right beside the *Fork*, it does not ring it.",
+        "On the orb or an enemy's R it deals only damage.",
+      ],
       icon: "note",
       // A shot every 0.7 s: 15.7 damage a second if every shot lands.
       cooldown: 0.3,
@@ -61,6 +66,12 @@ export const trill: Champion = {
       id: "trill.aria",
       name: "Aria",
       description: "A chord ({11 m}): the first champion it meets, then one of the other side within {6 m}. Enemy: {14 damage}, [lento] {30%}; ally or he: {12 health}, [tempo] {30%}. Both {1.5 s}.",
+      details: [
+        "From an enemy it goes to the ally who has lost the most health, him included. From an ally, to the nearest enemy.",
+        "The jump passes over walls. With nobody in reach, the chord works only on whom it hit.",
+        "The orb counts as an enemy both ways. On an enemy's R it only deals damage and does not jump.",
+        "It does not ring the *Fork*.",
+      ],
       // A placeholder until Aria has an icon of its own.
       icon: "encore",
       // Battlerite's Blood Kunai on a support: one shot that strikes one side and heals the other. Off an enemy it
@@ -92,6 +103,11 @@ export const trill: Champion = {
         immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         name: "Flutter",
         description: "Leaps up to {7 m}, *Immaterial* midway. Landing, he and allies within {3 m} get [haste] {25%} for {1.5 s}. Landing within {2 m} of the *Fork* rings it.",
+        details: [
+          "The landing itself hurts nobody. The *Fork* it rings does: {8 damage} and *Knockback* {3 m}.",
+          "The *Fork* thrown just before the leap, to the same point, is down before him and rings.",
+          "He gets the [haste] even alone.",
+        ],
         icon: "flutter",
         cooldown: 6,
         maxRange: 7,
@@ -121,6 +137,11 @@ export const trill: Champion = {
       sfx: { fire: "allegro" },
       name: "Allegro",
       description: "On the ally nearest the cursor within {8 m}, or on him: removes control and debuffs, then [haste] {25%} for {1.5 s} and a [shield] of {20} for {2 s}.",
+      details: [
+        "The cursor decides: it goes on him if he is nearer to it than any ally.",
+        "The {8 m} are counted from him, not from the cursor. Walls do not matter.",
+        "It frees an ally from a [stun], [silence] or [fear], but under one of them he cannot press it himself.",
+      ],
       icon: "allegro",
       cooldown: 9.5,
       radius: 0,
@@ -137,6 +158,11 @@ export const trill: Champion = {
       id: "trill.tacet",
       name: "Tacet",
       description: "A shot ({10 m}): {8 damage}, a {40%} [slow] for {2 s} and [lento] {50%} for {3 s}: their cooldowns run slower.",
+      details: [
+        "[lento] slows the basic attack and R too. An ultimate costs energy, so it is not delayed.",
+        "It does not interrupt a wind-up and forbids no button.",
+        "With the [lento] of *Aria* the stronger one counts: they do not add up.",
+      ],
       // A placeholder until Tacet has an icon of its own.
       icon: "fermata",
       cooldown: 9,
@@ -164,6 +190,13 @@ export const trill: Champion = {
       id: "trill.fork",
       name: "Fork",
       description: "Throws the *Fork* up to {9 m}; it stands {6 s}: allies within {4 m} get [tempo] {30%}. Rung, it pulses: {8 damage} and *Knockback* {3 m} within {3 m}, once per {1.5 s}.",
+      details: [
+        "Only *Note* flying through it and *Flutter* landing beside it ring it.",
+        "The pulse throws away from the *Fork*, not from him, and moves the orb too.",
+        "He gets the [tempo] too. It is gone within {0.75 s} of stepping out.",
+        "He can throw it in the middle of a leap or a wind-up.",
+        "It has {35 health} and can be destroyed. It blocks nobody's way.",
+      ],
       icon: "tuningFork",
       cooldown: 13,
       energyCost: 25,
@@ -174,7 +207,12 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.ritardando",
       name: "Ritardando",
-      description: "A {0.6 s} wind-up, then a piercing wave ({13 m}, {20 damage}). Applies {100%} [lento] for {3 s}, pausing cooldowns, and a fading {60%} [slow] for {2 s}.",
+      description: "A {0.6 s} wind-up, then a piercing wave ({13 m}, {20 damage}). Applies {100%} [lento] for {3 s}, pausing all cooldowns but the basic attack's, and a fading {60%} [slow] for {2 s}.",
+      details: [
+        "A ready button can still be used, but its cooldown does not start to run until the [lento] ends.",
+        "R stops too. The basic attack is not slowed at all, even if *Tacet* or *Aria* had slowed it before.",
+        "The wave reaches {2 m} to each side. Stone stops all of it, even touched by the edge; crates and wood do not.",
+      ],
       // A placeholder until Ritardando has an icon of its own.
       icon: "daCapo",
       cooldown: 0,
@@ -191,7 +229,7 @@ export const trill: Champion = {
       onHit: {
         damage: 20,
         status: [
-          { id: "lento", amount: 1, duration: 3 },
+          { id: "lento", amount: 1, duration: 3, sparesBasic: true },
           { id: "slow", amount: 0.6, duration: 2, fading: true },
         ],
       },
