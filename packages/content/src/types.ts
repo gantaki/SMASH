@@ -763,9 +763,10 @@ export interface NovaAbility extends AbilityCommon {
    */
   deflect?: { radius: number; duration: number };
   /**
-   * A second burst round its caster's own spirit while it hangs (the `spirit` command; not flying, not sitting on
-   * anybody): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that walks its
-   * bearer (a fear) walks it away from the spirit, not from the caster. An enemy in both bursts takes the one whose
+   * A second burst round its caster's own spirit while it hangs or sits on an enemy (the `spirit` command; not flying,
+   * not on its own side): enemies within `radius` of the spirit take the same `onHit`, from the spirit: a status that
+   * walks its bearer (a fear) walks it away from the spirit, not from the caster. The enemy it sits on is always in it,
+   * and runs from the caster (the spirit is on its back, and goes where it goes). An enemy in both bursts takes the one whose
    * middle is nearer (Efua's Dread).
    */
   companionBurst?: { radius: number };
@@ -1796,11 +1797,15 @@ export type CompanionCommand =
       kind: "spirit";
       maxRange: number;
       duration: number;
-      /** `behind`: sitting, it is on its host's back, this far behind the host's middle (a shot from in front meets the host first). */
-      sit: { radius: number; behind: number };
+      /**
+       * It sits on a champion of its own side whose middle is within `radius` of where it is sent, or that touches it as
+       * it hangs; on an enemy within `reach` meters of it either way. `behind`: sitting, it is on its host's back, this far
+       * behind the host's middle (a shot from in front meets the host first).
+       */
+      sit: { radius: number; reach: number; behind: number };
       interval: number;
       enemy: { status: readonly StatusSpec[]; fearLonger: number };
-      ally: { landed: readonly StatusSpec[]; status: readonly StatusSpec[] };
+      ally: { status: readonly StatusSpec[] };
       feed: { slot: AbilitySlot; seconds: number; cap: number; cutCooldown?: { slot: AbilitySlot; seconds: number } };
       yank: { windup: number; onHit: OnHit };
       leash: { range: number; strain: number };

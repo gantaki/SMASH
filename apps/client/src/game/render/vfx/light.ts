@@ -367,8 +367,10 @@ export function smokeTexture(): THREE.Texture {
   return (smokeTex = shareTexture(t));
 }
 
-/** A crust of dark rock with lava glowing in its cracks (the emissive map), lit like any object: no ink, no bands. */
-export function lavaRockMaterial(glow: number): THREE.MeshStandardMaterial {
+let lava: THREE.Texture | null = null;
+/** The glowing cracks of the lava rock, drawn once for the session: the warm-up's meteor uploads it for every other. */
+function lavaCracks(): THREE.Texture {
+  if (lava) return lava;
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d")!;
@@ -393,7 +395,12 @@ export function lavaRockMaterial(glow: number): THREE.MeshStandardMaterial {
   }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({ color: 0x3b2622, roughness: 0.95, emissive: 0xff6a1a, emissiveMap: map, emissiveIntensity: glow });
+  return (lava = shareTexture(map));
+}
+
+/** A crust of dark rock with lava glowing in its cracks (the emissive map), lit like any object: no ink, no bands. */
+export function lavaRockMaterial(glow: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color: 0x3b2622, roughness: 0.95, emissive: 0xff6a1a, emissiveMap: lavaCracks(), emissiveIntensity: glow });
 }
 
 /** A soft additive glow that swells and fades over `dur`. */

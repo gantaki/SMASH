@@ -7,8 +7,13 @@ import type { GameMode } from "./Game.ts";
 
 /** Shown at least this long, so that the line-up reads and does not flash by. Seconds. */
 export const MATCH_LOAD_MIN_S = 1.6;
-/** Whatever is still loading then is left to finish during the fight: a stuck file must not hold the match. Seconds. */
+/** Whatever file is still loading then is left to come in during the fight: a stuck one must not hold the match. Seconds. */
 export const MATCH_LOAD_MAX_S = 25;
+/**
+ * With every file in, the match waits on for this machine to compile and draw what the fight shows, up to this long
+ * more: started sooner, a slow machine would do it in the fight's first seconds, and freeze there. Seconds.
+ */
+export const MATCH_COMPILE_MAX_S = 45;
 /** Online host: how long it waits for the guest to load once it has itself, before starting without it. Seconds. */
 export const PEER_LOAD_WAIT_S = 20;
 /**

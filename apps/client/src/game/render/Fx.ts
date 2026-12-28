@@ -6,7 +6,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, championById, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, hangingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, championById, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -421,6 +421,35 @@ export class Fx {
   /** The context the warm-up builds the modules' effects with (vfx/warm.ts). */
   warmCtx(state: MatchState): FxCtx {
     return this.makeCtx(state, 0, (e) => e);
+  }
+
+  /**
+   * One of each thing this class builds only when it first shows, for the champions of the match: the telegraph of every
+   * button (its EX version and a full mouth's too) and a trap on the floor. Part of the
+   * effects' warm-up (vfx/warm.ts), so the first wind-up of the fight compiles nothing (docs/PERFORMANCE.md §1).
+   */
+  warmViews(state: MatchState): THREE.Object3D {
+    const root = new THREE.Group();
+    const add = (make: () => { group: THREE.Object3D } | null): void => {
+      try {
+        const v = make();
+        if (v) root.add(v.group);
+      } catch (e) {
+        console.warn("[telegraph warm-up]", e);
+      }
+    };
+    for (const u of state.units) {
+      if (u.kind !== "champion") continue;
+      const def = getChampion(u.champion);
+      for (const a of [...Object.values(def.abilities), def.mouth?.spit]) {
+        if (!a) continue;
+        add(() => this.makeCast(u, a));
+        const ex = "ex" in a ? (a.ex as Ability | undefined) : undefined;
+        if (ex) add(() => this.makeCast(u, ex));
+      }
+    }
+    add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
+    return root;
   }
 
   /** A champion's particle pair and signature colour, for its effects. */
@@ -1512,10 +1541,10 @@ export class Fx {
           }
         }
       }
-      // Her burst goes off round her hanging Spirit too (NovaAbility.companionBurst): a second circle there, shown to
+      // Her burst goes off round her Spirit too (NovaAbility.companionBurst): a second circle there, shown to
       // whoever is shown hers.
       const burst = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      const hung = burst?.kind === "nova" && burst.companionBurst ? hangingSpirit(state, u) : undefined;
+      const hung = burst?.kind === "nova" && burst.companionBurst ? burstingSpirit(state, u) : undefined;
       if (u.cast && burst?.kind === "nova" && burst.companionBurst && hung && seesWindUp(burst, u.team, u.id, this.viewerTeam, this.viewer)) {
         let w = this.casts.get(hung.id);
         if (w && w.abilityId !== burst.id) {

@@ -35,7 +35,14 @@ export function spiritOf(state: MatchState, owner: ChampionUnit): CompanionUnit 
   return c && !c.dead ? c : undefined;
 }
 
-/** The champion's spirit while it hangs: the second place its owner's burst goes off from. */
+/** The champion's spirit where its owner's burst goes off a second time: while it hangs, or sits on an enemy. */
+export function burstingSpirit(state: MatchState, owner: ChampionUnit): CompanionUnit | undefined {
+  const c = spiritOf(state, owner);
+  if (!c) return undefined;
+  return c.mode === "hang" || (spiritHost(state, c)?.team ?? c.team) !== c.team ? c : undefined;
+}
+
+/** The champion's spirit while it hangs. */
 export function hangingSpirit(state: MatchState, owner: ChampionUnit): CompanionUnit | undefined {
   const c = spiritOf(state, owner);
   return c?.mode === "hang" ? c : undefined;
@@ -99,8 +106,7 @@ function ride(c: CompanionUnit, host: ChampionUnit, cmd: SpiritCommand): void {
 }
 
 /**
- * It sits on `host` for the time it has left. On its own side (an ally, its owner): control is thrown off at once and
- * `ally.landed` goes on. What it gives while it sits is put on at once and then on its clock (`sitting`).
+ * It sits on `host` for the time it has left. On its own side (an ally, its owner) control is thrown off at once. What it gives while it sits is put on at once and then on its clock (`sitting`).
  */
 function sit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand, host: ChampionUnit): void {
   startClock(c, cmd);
@@ -117,7 +123,6 @@ function sit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand
   owner.whistle = null;
   if (ctx.state.phase !== "fight") return;
   throwOffControl(ctx, host);
-  applyStatuses(ctx, host, cmd.ally.landed, { source: owner });
 }
 
 /** The champion on the field nearest (x, z) within `reach` of it (middle to middle), whoever's side it is on. */
@@ -136,9 +141,9 @@ function championNear(state: MatchState, x: number, z: number, reach: (u: Champi
   return best;
 }
 
-/** It has arrived where it was sent: it sits on the champion nearest that point within `sit.radius`, or hangs there. */
+/** It has arrived where it was sent: it sits on the champion nearest that point within its reach (`sit`), or hangs there. */
 export function settleSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: SpiritCommand): void {
-  const host = championNear(ctx.state, c.tx, c.tz, () => cmd.sit.radius);
+  const host = championNear(ctx.state, c.tx, c.tz, (u) => (u.team === c.team ? cmd.sit.radius : cmd.sit.reach));
   if (host) sit(ctx, c, owner, cmd, host);
   else hang(ctx, c, cmd, c.tx, c.tz);
 }
@@ -174,8 +179,8 @@ export function updateSpirit(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cm
   if (c.mode === "hang") {
     c.x = c.tx;
     c.z = c.tz;
-    // The first champion to touch it: it sits on them (the nearest, of two at once).
-    const host = championNear(state, c.x, c.z, (u) => c.radius + u.radius);
+    // The first enemy to come near, or friend to touch it: it sits on them (the nearest, of two at once).
+    const host = championNear(state, c.x, c.z, (u) => (u.team === c.team ? c.radius + u.radius : cmd.sit.reach));
     if (host) sit(ctx, c, owner, cmd, host);
     return;
   }
@@ -324,17 +329,20 @@ export function burstOnHit(state: MatchState, owner: ChampionUnit, target: Targe
 }
 
 /**
- * A shot of `owner`'s landed on `target` (projectiles.ts): if it is the button the command's `feed` names and the
- * spirit sits on that enemy, the spirit stays out `seconds` longer, never more than `cap` seconds out in all.
+ * A shot of `owner`'s landed on `target` (projectiles.ts): if it is the button the command's `feed` names, the spirit
+ * stays out `seconds` longer, never more than `cap` seconds out in all. Sitting on an enemy, for a hit on that enemy
+ * (which also brings the button of `cutCooldown` back sooner); on its own side, for a hit on anything (the orb, a
+ * companion).
  */
-export function feedSpirit(state: MatchState, owner: ChampionUnit, target: Unit, abilityId: string | null): void {
+export function feedSpirit(state: MatchState, owner: ChampionUnit, target: Target, abilityId: string | null): void {
   const c = spiritOf(state, owner);
   const cmd = spiritCommand(owner);
-  if (!c || !cmd || !abilityId || target.team === owner.team || spiritHost(state, c) !== target) return;
+  const host = c && spiritHost(state, c);
+  if (!cmd || !host || !abilityId || (host.team !== owner.team && host !== target)) return;
   const fed = kitAbility(owner, cmd.feed.slot);
   if (fed?.id !== abilityId && fed?.ex?.id !== abilityId) return;
   c.modeTime = Math.max(c.modeTime, Math.min(c.modeTime + cmd.feed.seconds, cmd.feed.cap - c.out));
-  if (cmd.feed.cutCooldown) {
+  if (cmd.feed.cutCooldown && host === target) {
     owner.cooldowns[cmd.feed.cutCooldown.slot] = Math.max(0, owner.cooldowns[cmd.feed.cutCooldown.slot] - cmd.feed.cutCooldown.seconds);
   }
 }

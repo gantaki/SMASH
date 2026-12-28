@@ -14,7 +14,8 @@ From existing mechanics:
 3. Give it an emblem and line icons in `apps/client/src/ui/icons.ts`, and a placeholder model in
    `apps/client/src/game/render/Units.ts`.
 4. Its Russian ([Translation](#translation)).
-5. Run its buttons through `node tools/perf/cast_programs.cjs <Name>` ([`PERFORMANCE.md`](PERFORMANCE.md) §1).
+5. Run its buttons through `node tools/perf/cast_programs.cjs <Name>`, and a whole fight with it through
+   `node tools/perf/fight_check.cjs http://localhost:5173/ classic:<id>,pyra` ([`PERFORMANCE.md`](PERFORMANCE.md) §1).
 6. If one of its actions can be interrupted by another kit (a field on `ChampionUnit`), end it in `endMovement` and
    `takeIn`, and add the meeting to `packages/sim/src/crossKit.test.ts` (CLAUDE.md, "Where kits meet").
 

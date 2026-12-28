@@ -592,13 +592,14 @@ describe("champion content", () => {
             expect(STATUSES[st.id].category, c.companion!.id).not.toBe("buff");
             expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
           }
-          for (const st of [...cmd.ally.status, ...cmd.ally.landed]) {
+          for (const st of cmd.ally.status) {
             validStatus(st, c.companion!.id);
             expect(STATUSES[st.id].category, c.companion!.id).toBe("buff");
           }
           for (const st of cmd.ally.status) expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.interval);
           expect(cmd.enemy.fearLonger, c.companion!.id).toBeGreaterThan(0);
           expect(cmd.sit.radius, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.sit.reach, c.companion!.id).toBeGreaterThanOrEqual(cmd.sit.radius);
           expect(cmd.sit.behind, c.companion!.id).toBeLessThanOrEqual(c.stats.radius);
           expect(cmd.feed.cap, c.companion!.id).toBeGreaterThan(cmd.duration);
           expect(cmd.feed.seconds, c.companion!.id).toBeGreaterThan(0);

@@ -200,7 +200,7 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
  * Compiles every effect's shaders and uploads their textures in the background, against `scene`'s lights, and keeps
  * them alive. Returns the root to free with the view (its programs stay on the renderer, and a shader material of
  * each source as its anchor: gfx.ts `release`), and when the compile is done (the loading screen before a fight
- * waits for it).
+ * waits for it). `samples`: what else is to be warmed with them, the view's own (Fx.warmViews).
  */
 export function warmEffects(
   renderer: THREE.WebGLRenderer,
@@ -208,10 +208,11 @@ export function warmEffects(
   camera: THREE.Camera,
   ctx: FxCtx | null = null,
   alive: () => boolean = () => true,
+  samples: readonly THREE.Object3D[] = [],
 ): { root: THREE.Object3D; compiled: Promise<unknown> } {
   const { kit, extra } = build(ctx);
   const root = new THREE.Group();
-  root.add(kit.group, ...extra);
+  root.add(kit.group, ...extra, ...samples);
   // compile() skips what is not visible; nothing here is ever drawn.
   root.traverse((o) => (o.visible = true));
   // No light may count: the number of lights is part of every program's key (even a ShaderMaterial's), and one light

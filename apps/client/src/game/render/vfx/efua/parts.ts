@@ -110,7 +110,7 @@ export class Batch {
 
 // ---------- floors of mist ----------
 
-/** What a patch of floor is: mist under a host, an area about to go off, a front running out, how far the Spirit sees. */
+/** What a patch of floor is: mist under a host, an area about to go off, a front running out, how near an enemy may come to the Spirit. */
 export const FLOOR = { mist: 0, warn: 1, front: 2, sight: 3 } as const;
 const FLOOR_VERT = /* glsl */ `
 ${INSTANCE}
@@ -127,7 +127,7 @@ void main() {
   vec3 teal = mix(uTeal, uSun, vG.y), deep = mix(uDeep, uUmber, vG.y);
   if (vI.w > 2.5) {
     float dash = ss(-0.15, 0.2, sin(a * 12.0 + uTime * 0.9)), w = exp(-pow((r - 0.985) * R * 11.0, 2.0)) * dash;
-    paint(teal, w * 0.32, w * 0.12, al);
+    paint(mix(teal, uHot, 0.25), w * 0.7, w * 0.25, al);
     return;
   }
   if (vI.w > 1.5) {

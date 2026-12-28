@@ -48,7 +48,7 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
 
 | Win rate | Normal | Hard |
 |---|---:|---:|
-| Efua (since changed: 64% and 73%, below) | 93% | 97% |
+| Efua (since changed: 72% and 81%, below) | 93% | 97% |
 | Lune, Borza, Tala, Pyra, Senba | 70–79% | 66–77% |
 | Chanchu, Rosmar, Hystrix | 61–67% | 65–73% |
 | Tenebra, Trill, Ferro, Jana, Zari, Phalena | 35–48% | 37–55% |
@@ -60,10 +60,12 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   a time (380 matches each, normal), her weight was in the Cowrie (at 7 damage instead of 9: 75%) and the Spirit (without
   it: 74%). Then her whole kit was slowed by the owner's numbers (a shell every 0.8 s instead of 0.6, at 10 m instead of
   11; longer wind-ups; no haste; Dread without damage) and Masquerade made a wave. Played again against everyone, 380
-  matches a level: **64% on normal, 73% on hard**, inside the pack of strong ranged kits. She now loses to Rosmar (10%,
-  40%), Borza (20%, 30%) and, on hard, Hystrix (30%); still nobody at the bottom takes a match off her (Krom, Solara:
-  0%). Spirit Rush is a strong shove now: a slam every third round, where there were none. The bots play Masquerade once
-  in four rounds and never blink in for it, so these runs say little about it.
+  matches a level: 64% on normal, 73% on hard. Then her Spirit was given a leap of 3 m onto an enemy, Dread went off
+  round it on an enemy too and the Cowrie grew to r 0.5: **72% on normal, 81% on hard**, the top of the pack again on hard.
+  She loses to Borza (30%), Pyra, Hystrix and Rosmar (40%) on normal, to Rosmar (40%) and Hystrix (45%) on hard; Krom,
+  Jana and Solara hardly take a match off her. Spirit Rush is a strong shove now: a slam every third round, where there
+  were none. **What these runs do not measure**: a bot never puts the Spirit on itself, so `unstoppable` for as long as it
+  sits (6 to 10 s) was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
 - **Solara and Krom are at the floor.** Solara deals the least damage of the melee kits, and what she heals and shields (4 a
   second) covers half of what she takes (8); much of her kit is for a friend who is not there in a duel. Krom swings his
   Maul every four seconds or so, the other melee kits their basic attack every one and a half to three: he is seldom in

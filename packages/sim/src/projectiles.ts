@@ -805,8 +805,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
-      // On the enemy its champion's spirit sits on, it keeps the spirit out longer (the `spirit` command's `feed`).
-      if (landed && t !== "orb" && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
+      // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
+      if (landed && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);

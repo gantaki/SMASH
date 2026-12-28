@@ -12,13 +12,13 @@ Nobody else in the roster possesses; Battlerite's Poloma is the nearest referenc
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer and cuts *Spirit Rush*'s cooldown | 10 m, 9 dmg, wind-up 0.35 s (tenth of the walk), 34 m/s, cd 0.45 s (a shell every 0.8 s: 11 dmg/s). +0.5 s out (10 s max), −0.5 s RMB cooldown |
+| LMB | Cowrie | A shell thrown after a short wind-up. A hit on the enemy the Spirit sits on keeps the Spirit out longer and cuts *Spirit Rush*'s cooldown; while it sits on her or an ally, a hit on anything (an enemy, a companion, the orb) keeps it out longer | 10 m, 9 dmg, wind-up 0.35 s (tenth of the walk), 34 m/s, r 0.5, cd 0.45 s (a shell every 0.8 s: 11 dmg/s). +0.5 s out (10 s max), −0.5 s RMB cooldown |
 | RMB | Spirit Rush | Hanging or on an ally: the Spirit flies toward the cursor, shoving the first enemy along its flight and sitting on them. Faster wind-up (`0.35 s`) while Spirit sits on Efua herself. Sitting on an enemy or with no Spirit out: she shoots it from her hand | Wind-up 0.75 s (0.35 s on her), 12 m at 38 m/s, 18 dmg, knockback 2.5 m (into a wall it slams). cd 5.5 s |
 | Space | Shroud | A blink to the cursor, *Immaterial* as she fades out, slowing enemies left behind. Aimed at her Spirit (the cursor within 2.2 m of it) she blinks to it as far as the link reaches: hanging, they swap places; on another fighter, she lands beside its host, on the side she came from, and the Spirit stays on | 7.5 m (15 m to the Spirit), wind-up 0.2 s (0.15 s immaterial), departure r 2.8 m (`slow` 40% 1.2 s). cd 7 s |
-| Q | Dread | Shields her and bursts round her: enemies in it flee her, unhurt. If the Spirit hangs, a second burst goes off round it, and enemies there flee the Spirit. On the possessed host caught by her burst, `fear` lasts 30% longer | Wind-up 0.35 s (move ×0.6), `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the hanging Spirit. 0 dmg, `fear` 1 s (1.3 s on enemy host). cd 9.5 s |
-| Shift+Q | Terror (EX) | A wider burst that hurts, and a longer fear | 25 energy. r 4.5 m round her, 5 m round the hanging Spirit, 6 dmg, `fear` 1.3 s (1.69 s on enemy host) |
+| Q | Dread | Shields her and bursts round her: enemies in it flee her, unhurt. If the Spirit hangs or sits on an enemy, a second burst goes off round it, however far it is: enemies there flee the Spirit, its host flees her, for 30% longer | Wind-up 0.35 s (move ×0.6), `shield` 25 2.5 s, r 3.5 m round her, 3.5 m round the Spirit. 0 dmg, `fear` 1 s (1.3 s on enemy host). cd 9.5 s |
+| Shift+Q | Terror (EX) | A wider burst and a longer fear | 25 energy. r 4.5 m round her, 5 m round the Spirit, 0 dmg, `fear` 1.3 s (1.69 s on enemy host) |
 | E | Mask Circle | A circle at the cursor goes off after a visible delay: damage, slow and slower cooldowns (hex). Hitting the enemy carrying her Spirit cuts Shroud & Dread cooldowns by 1.5 s and grants +10 energy | Up to 11 m, r 2.8 m, wind-up 0.3 s, delay 0.7 s. 14 dmg, `slow` 40% 1.5 s, `lento` 40% 2.5 s. cd 7.5 s |
-| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point within 1.5 m, or on the first to touch it while hanging; otherwise it hangs there. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 4 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off, `unstoppable` 1.5 s, `haste` 25%. It is bound to her by a link: stretched past its length the link snaps and the Spirit is gone | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s, link 15 m. cd 10 s |
+| R | Spirit | A mask spirit sent to a point, 40 HP, revealing veiled enemies within 5 m. Sits on the fighter nearest that point (an enemy within 3 m, a friend within 1.5 m); otherwise it hangs there, and leaps onto the first enemy to come within 3 m, or sits on the first friend to touch it. Enemy: `weaken` 30%, longer fear, and pressing R again winds up 0.5 s to yank them 4 m toward the cursor (or away from Efua if aimed on them) and leave. Ally/self: control off at once, `unstoppable` and `haste` 25% for as long as it sits. It is bound to her by a link: stretched past its length the link snaps and the Spirit is gone | 25 energy, up to 11 m at 20 m/s, yank 14 dmg. Out 6 s, link 15 m. cd 10 s |
 | X | Masquerade | After a wind-up standing still, a wave runs out of her in every direction: damage, a fading slow, slower cooldowns and a silence, each enemy struck once as it reaches them. The further it has run, the less it hurts and the shorter all three last. Nothing for her allies | 100 energy, wind-up 1.2 s, r 8 m in 0.6 s. Within 2 m: 30 dmg, `slow` 60% fading over 5 s, `lento` 60% 5 s, `silence` 2.5 s; from there evenly down to 30% of it at 8 m (9 dmg, 1.5 s, 1.5 s, 0.75 s); the strengths do not change |
 
 Her effects: "Effects" below.
@@ -27,11 +27,14 @@ No new status: `fear`, `weaken`, `slow`, `lento`, `silence`, `unstoppable` and `
 
 ## How it plays
 
-- **The Spirit hangs or sits, and that is the choice.** Hanging, it gives her angles: the fear burst and the charge
-  both start from it. Sitting, it gives numbers: a weakened enemy, a steadied ally. The charge turns the first into
-  the second.
-- **One geometry for the whole kit.** The fear and the charge both drive the enemy *away from the Spirit*: put the
-  Spirit so the enemy stands between it and a wall, a spiked wall, a rift or her circle.
+- **The Spirit is on somebody, or waits for somebody.** Hanging, it is a trap 3 m wide: the first enemy to come that near
+  has it on their back. Its reach is drawn on the floor for both sides. She can walk into it to take it back on herself.
+- **On an enemy it carries her fear.** Dread goes off round the host wherever they are: the host runs from her, whoever
+  stands by them runs from the Spirit. So a Spirit on an enemy is a weakened enemy who can be feared from 15 m.
+- **On her own back it is freedom.** Nothing holds, slows or shoves her while it sits, she runs 25% faster and her Rush
+  winds up in half the time; every shell that lands on anything keeps it there, up to 10 s.
+- **One geometry for the rest.** The fear and the charge drive the enemy away from her (or from the Spirit): put a
+  wall, a spiked wall, a rift or her circle on the far side.
 - **Circle, then fear (E → Q) holds them in it.** The circle goes off 1 s after E is pressed (0.3 s of wind-up, 0.7 s
   of delay); the burst pressed right after its wind-up lands at about 0.65 s, and the enemy has run a little over 2 m by
   the blow. The circle is 5.6 m across, so the placing forgives.
@@ -46,8 +49,7 @@ No new status: `fear`, `weaken`, `slow`, `lento`, `silence`, `unstoppable` and `
 - **Weakness.** 175 HP and no heal: a 25 shield on about 10 s is all she has against damage. Every heavy button winds up
   long enough to be seen (0.35–1.2 s), and nothing speeds her walk. With the Spirit killed (40 HP) she is a plain weak
   shooter until R is back.
-- **Against her**: kill the Spirit or walk into it on purpose (it sits, weakens, and her angles are gone); stand off
-  the line from the Spirit to a wall; keep the mobility for the circle; walk away from Masquerade, it is worth less with
+- **Against her**: kill the Spirit or break the link (15 m) before her Dread is up; stay 3 m clear of a hanging one; stand off the line from her to a wall; keep the mobility for the circle; walk away from Masquerade, it is worth less with
   every step; dive her when Q and Space are both down.
 
 ## Look
@@ -162,7 +164,8 @@ drawn in to it, eyes and wood catch light. The Cowrie has none (the owner: a bas
   is real. And a Spirit on a veiled enemy is an eye of her side on its back.
 - **Her signature colour is close to the `fear` tag's** (`#39c6d6`): fitting, but to look at on the screen. Dread's
   own colour is cowrie white for now, so its icon and circles read on the dark floor.
-- **An enemy that takes the Spirit on purpose** gets `weaken` for 6 s to deny her angles: whether that trade is right.
+- **Unstoppable for as long as the Spirit sits** on her or an ally, 6 to 10 s of it: far the longest immunity to control in
+  the game (Big Gulp 2 s, Whirlwind its spin). The counters left are damage and striking the Spirit off (40 health).
 - **Q is the kit's defence and also half of its combo**: spent on the combo, she has only the blink.
 - **Masquerade's numbers** are starting values: the 2 m where it is whole, the 30% left at the edge, the strengths and
   times of its three statuses. Is the silence (2.5 s at her feet) too long, is the edge worth being hit by at all?

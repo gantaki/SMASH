@@ -72,7 +72,18 @@ export function stroke(points: readonly P[], width: number): THREE.BufferGeometr
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  return g;
+  return upright(g);
+}
+
+/**
+ * Normals for a flat shape, straight up. Nothing lights a telegraph, but whether a geometry has normals is part of its
+ * program's key: a shape without them compiled a program of its own on the first wind-up of every match
+ * (docs/PERFORMANCE.md §1).
+ */
+function upright(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const n = new Float32Array(g.attributes.position!.count * 3);
+  for (let i = 1; i < n.length; i += 3) n[i] = 1;
+  return g.setAttribute("normal", new THREE.BufferAttribute(n, 3));
 }
 
 /** A filled polygon on the floor from its points (x, z), in order round it. */
@@ -138,7 +149,7 @@ export function teeth(radius: number): THREE.BufferGeometry {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    return g;
+    return upright(g);
   });
 }
 

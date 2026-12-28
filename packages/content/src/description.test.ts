@@ -162,9 +162,9 @@ const claims: Record<string, string> = {
   "efua.spiritRush": "castTime:s selfSpiritCastTime:s range:m onHit.damage:damage onHit.knockback.distance:m",
   "efua.shroud": "castTime:s maxRange:m departure.status.0.amount:% departure.status.0.duration:s departure.radius:m swapCompanion.range:m",
   "efua.dread": "castTime:s self.0.amount self.0.duration:s radius:m onHit.status.0.duration:s companionBurst.radius:m hero.companion.command.enemy.fearLonger:%",
-  "efua.dread.ex": "radius:m companionBurst.radius:m onHit.damage:damage onHit.status.0.duration:s",
+  "efua.dread.ex": "radius:m companionBurst.radius:m onHit.status.0.duration:s",
   "efua.maskCircle": "castTime:s maxRange:m delay:s radius:m onHit.damage:damage onHit.status.0.amount:% onHit.status.0.duration:s onHit.status.1.amount:% onHit.status.1.duration:s spiritResonance.energy spiritResonance.cutCooldown:s",
-  "efua.spirit": "hero.companion.command.maxRange:m hero.companion.command.duration:s hero.companion.command.leash.range:m hero.companion.command.ally.landed.0.duration:s hero.companion.command.ally.status.0.amount:% hero.companion.command.enemy.status.0.amount:% hero.companion.command.yank.windup:s hero.companion.command.yank.onHit.damage:damage hero.companion.command.yank.onHit.knockback.distance:m",
+  "efua.spirit": "hero.companion.command.maxRange:m hero.companion.command.duration:s hero.companion.command.leash.range:m hero.companion.command.ally.status.1.amount:% hero.companion.command.sit.reach:m hero.companion.command.enemy.status.0.amount:% hero.companion.command.yank.windup:s hero.companion.command.yank.onHit.damage:damage hero.companion.command.yank.onHit.knockback.distance:m",
   "efua.masquerade": "castTime:s radius:m wave.duration:s onHit.damage:damage onHit.status.0.amount:% onHit.status.0.duration:s onHit.status.1.amount:% onHit.status.1.duration:s onHit.status.2.duration:s wave.falloff.from:m wave.falloff.min:%",
   "gulp.spitOut": "ally.distance:m ally.status.0.amount",
 };
@@ -253,7 +253,7 @@ const statuses: Record<string, string> = {
   "efua.dread": "self.0.id:shield onHit.status.0.id:fear",
   "efua.dread.ex": "onHit.status.0.id:fear",
   "efua.maskCircle": "onHit.status.0.id:slow onHit.status.1.id:lento",
-  "efua.spirit": "hero.companion.command.ally.landed.0.id:unstoppable hero.companion.command.ally.status.0.id:haste hero.companion.command.enemy.status.0.id:weaken",
+  "efua.spirit": "hero.companion.command.ally.status.0.id:unstoppable hero.companion.command.ally.status.1.id:haste hero.companion.command.enemy.status.0.id:weaken",
   "efua.masquerade": "onHit.status.0.id:slow onHit.status.1.id:lento onHit.status.2.id:silence",
   "gulp.spitOut": "ally.status.0.id:shield",
 };

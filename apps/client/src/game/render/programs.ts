@@ -135,6 +135,124 @@ export async function compileInSlices(
   }
 }
 
+/** The layer the objects of a slice of drawOnce are put on: nothing else in the game uses it. */
+const WARM_LAYER = 30;
+
+/**
+ * Draws everything under `roots` once, hidden things included, in the light of `scene` and into a single pixel of the
+ * canvas (a root that is no part of the scene, the effects' warm-up kit, is put in it for each slice). A compiled program is not yet a finished one: many drivers (Direct3D under Chrome
+ * on Windows above all) make the last version of it, for the vertex format and the target it is drawn with, on the
+ * first draw call, and a mesh's buffers go up with its first draw too. The shadow pass has programs of its own, which
+ * no compile() reaches at all. So the fight's first draws are done here, behind the loading screen, a slice at a time,
+ * and what the GPU was handed is waited for. One object is drawn for all that are alike to the GPU (drawKey). `under` as
+ * in compileInSlices.
+ */
+export async function drawOnce(renderer: THREE.WebGLRenderer, scene: THREE.Scene, roots: readonly THREE.Object3D[], camera: THREE.Camera, kept: WeakSet<object>, opts: SliceOptions = {}): Promise<void> {
+  const drawn: THREE.Object3D[] = [];
+  const all: THREE.Object3D[] = [];
+  const guests = roots.filter((r) => r !== scene && !r.parent);
+  for (const root of [scene, ...guests]) root.traverse((o) => all.push(o));
+  const seen = new Set<string>();
+  for (const root of roots) {
+    root.traverse((o) => {
+      const key = drawKey(renderer, o);
+      if (key === null || seen.has(key)) return;
+      seen.add(key);
+      drawn.push(o);
+    });
+  }
+  const eye = camera.clone();
+  eye.layers.set(WARM_LAYER);
+  let next = 0;
+  while (next < drawn.length) {
+    if (!(await mayCompile(opts))) return;
+    const start = performance.now();
+    const undo = opts.under?.();
+    if (guests.length) scene.add(...guests);
+    // The lights that count are those that shine now: their number is part of every program's key.
+    const lights: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => (o as THREE.Light).isLight && lights.push(o));
+    for (const l of lights) l.layers.enable(WARM_LAYER);
+    const shown = all.map((o) => o.visible);
+    for (const o of all) o.visible = true;
+    const scissor = renderer.getScissorTest();
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    try {
+      while (next < drawn.length && performance.now() - start < SLICE_MS) {
+        const lot = drawn.slice(next, (next += DRAW_LOT)).map(readied);
+        try {
+          renderer.render(scene, eye);
+        } catch (e) {
+          console.warn("[draw warm-up]", e);
+        } finally {
+          for (const back of lot) back();
+        }
+      }
+    } finally {
+      renderer.setScissorTest(scissor);
+      all.forEach((o, i) => (o.visible = shown[i]!));
+      for (const l of lights) l.layers.disable(WARM_LAYER);
+      if (guests.length) scene.remove(...guests);
+      undo?.();
+    }
+    keepPrograms(renderer, kept);
+    await gpuDone(renderer);
+    await breathe();
+  }
+}
+
+/** Objects drawn in one render of drawOnce. */
+const DRAW_LOT = 32;
+/** A geometry of this many vertices goes up on its own account, whatever else is drawn like it. */
+const OWN_UPLOAD = 1000;
+
+/** What two objects share when drawing one readies the GPU for the other: program, vertex format, shadow. Null: nothing to draw. */
+function drawKey(renderer: THREE.WebGLRenderer, o: THREE.Object3D): string | null {
+  const mesh = o as THREE.Mesh;
+  if (!mesh.material) return null;
+  const properties = (renderer as unknown as { properties: { get(m: THREE.Material): { currentProgram?: { id: number } } } }).properties;
+  const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => `${properties.get(m).currentProgram?.id ?? m.uuid}:${m.side}:${m.blending}`);
+  const g = mesh.geometry as THREE.BufferGeometry | undefined;
+  const format = g?.attributes ? Object.entries(g.attributes).map(([name, a]) => `${name}${a.itemSize}${a.array.constructor.name}`).join() : "";
+  const own = (g?.attributes?.position?.count ?? 0) >= OWN_UPLOAD ? g!.uuid : "";
+  return [o.type, mats.join(), format, own, mesh.castShadow, !!(o as THREE.InstancedMesh).isInstancedMesh].join("|");
+}
+
+/** Puts one object where drawOnce draws it, with something in it to draw, and returns what puts it back. */
+function readied(o: THREE.Object3D): () => void {
+  const culled = o.frustumCulled;
+  o.layers.enable(WARM_LAYER);
+  o.frustumCulled = false;
+  // An empty batch makes no draw call at all.
+  const batch = o as THREE.InstancedMesh;
+  const count = batch.isInstancedMesh ? batch.count : -1;
+  if (count === 0 && batch.instanceMatrix.count > 0) batch.count = 1;
+  const geometry = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined;
+  const instances = geometry?.isInstancedBufferGeometry ? geometry.instanceCount : -1;
+  if (instances === 0) geometry!.instanceCount = 1;
+  return () => {
+    o.layers.disable(WARM_LAYER);
+    o.frustumCulled = culled;
+    if (count === 0) batch.count = 0;
+    if (instances === 0) geometry!.instanceCount = 0;
+  };
+}
+
+/** Resolves once the GPU has done what it was handed so far, without holding the page. */
+async function gpuDone(renderer: THREE.WebGLRenderer): Promise<void> {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  gl.flush();
+  while (!gl.isContextLost()) {
+    const s = gl.clientWaitSync(fence, 0, 0);
+    if (s !== gl.TIMEOUT_EXPIRED) break;
+    await breathe();
+  }
+  gl.deleteSync(fence);
+}
+
 /** The end of the last slice queued, by any compile of the page (takeTurn). */
 let turns: Promise<void> = Promise.resolve();
 

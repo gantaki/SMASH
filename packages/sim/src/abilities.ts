@@ -40,7 +40,7 @@ import {
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
-import { burstOnHit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
+import { burstOnHit, burstingSpirit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
 import type { Ctx } from "./context.ts";
 import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
@@ -901,8 +901,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       return;
     }
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
-    // A second burst round its own hanging spirit (NovaAbility.companionBurst): whoever is in both takes the nearer.
-    const second = a.companionBurst ? hangingSpirit(ctx.state, u) : undefined;
+    // A second burst round its own spirit (NovaAbility.companionBurst): whoever is in both takes the nearer.
+    const second = a.companionBurst ? burstingSpirit(ctx.state, u) : undefined;
+    const host = second && spiritHost(ctx.state, second);
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       const own = Math.hypot(pos.x - u.x, pos.z - u.z);
@@ -914,7 +915,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       // (What her burst lands on the enemy her spirit sits on: spirit.ts.)
       const onHit = a.companionBurst ? burstOnHit(ctx.state, u, t, a.onHit) : a.onHit;
       // From the spirit: what it carries that walks its bearer (a fear) walks it away from the spirit, not from her.
-      if (second && inSecond && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
+      // (Not the one it sits on: it rides on their back, and they would run from it wherever they look.)
+      if (second && inSecond && t !== host && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
       else applyOnHit(ctx, t, onHit, u, u.x, u.z);
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);

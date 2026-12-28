@@ -6,7 +6,7 @@
 // This file: which event and which unit draws what.
 
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { championById, hangingSpirit, onField, reach, spiritCommand, spiritHost, spiritOf, statusOf, statusStrength, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type SimEvent } from "@smash/sim";
+import { championById, burstingSpirit, onField, reach, spiritCommand, spiritHost, spiritOf, statusOf, statusStrength, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type SimEvent } from "@smash/sim";
 import * as THREE from "three";
 import { TAU, rgb } from "../../gfx.ts";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
@@ -26,6 +26,8 @@ const SIT = 1.8;
 /** How long it takes from her hand to its full size, and back into her hand once it is dismissed (s). */
 const GROW = 0.3;
 const RECALL = 0.35;
+/** How fast it closes on an enemy it leaps onto from where it hung (a share of what is left, 1/s). */
+const LEAP = 16;
 /** The longest a mark of Masquerade's lasts: her Mask Circle may put the same `lento` on again (s). */
 const MARK = 5;
 
@@ -88,6 +90,10 @@ interface Seen {
   z: number;
   size: number;
   mode: CompanionUnit["mode"];
+  /** How far from where it is it is still drawn as it leaps onto somebody from where it hung, gone in no time. */
+  lag: { x: number; z: number };
+  px: number;
+  pz: number;
   /** Where the flight it is on (a Rush) began. */
   from: { x: number; z: number };
   /** View time of the last blow it took. */
@@ -173,9 +179,15 @@ export const efuaFx: ChampionFxFactory = (kit) => {
     const owner = championById(state, u.owner);
     const p = c.pos(u);
     let s = spirits.get(u.id);
-    if (!s) spirits.set(u.id, (s = { born: time, owner: u.owner, x: p.x, y: 1.25, z: p.z, size: SIZE.hand, mode: u.mode, from: { x: p.x, z: p.z }, hurt: -9, tails: [new Tail(14, 1.5), new Tail(14, 1.15)] }));
+    if (!s) spirits.set(u.id, (s = { born: time, owner: u.owner, x: p.x, y: 1.25, z: p.z, size: SIZE.hand, mode: u.mode, lag: { x: 0, z: 0 }, px: p.x, pz: p.z, from: { x: p.x, z: p.z }, hurt: -9, tails: [new Tail(14, 1.5), new Tail(14, 1.15)] }));
     if (s.mode !== u.mode && u.mode === "rush") s.from = { x: p.x, z: p.z };
+    if (s.mode === "hang" && u.mode === "sit") s.lag = { x: s.px - p.x, z: s.pz - p.z };
     s.mode = u.mode;
+    s.px = p.x;
+    s.pz = p.z;
+    const near = Math.exp(-LEAP * dt);
+    s.lag.x *= near;
+    s.lag.z *= near;
     const seed = u.id * 3.7;
     const host = u.mode === "sit" || u.mode === "yank" ? championById(state, u.target) : undefined;
     const cmd = owner ? spiritCommand(owner) : undefined;
@@ -190,8 +202,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
     s.y += ((host ? SIT : HANG) - s.y) * (1 - Math.exp(-12 * dt));
     // Drawn back before it is thrown.
     const back = rush ? 0.6 * smooth(rush.k) : 0;
-    s.x = p.x - (rush?.dx ?? 0) * back;
-    s.z = p.z - (rush?.dz ?? 0) * back;
+    s.x = p.x + s.lag.x - (rush?.dx ?? 0) * back;
+    s.z = p.z + s.lag.z - (rush?.dz ?? 0) * back;
     const y = s.y + Math.sin(time * 3 + seed) * (host ? 0.04 : 0.08);
     const yaw = charge > 0 ? TAU * smooth(clamp01(charge * 1.25)) + 0.2 : flying ? clamp01(Math.abs(u.rollX)) * Math.sign(u.rollX) * 0.7 : Math.sin(time * 1.3 + seed) * 0.5;
     e.faces.add("spirit", s.x, y, s.z, s.size, { eyes: 1 + 0.7 * heat, heat: clamp01(heat), yaw, tilt: Math.sin(time * 2.1 + seed) * 0.09, seed });
@@ -210,8 +222,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
 
     if (u.mode === "hang") {
       e.floors.add(FLOOR.mist, p.x, p.z, u.radius + 0.5, 0.4, 0.45, seed);
-      const sees = owner && getChampion(owner.champion).companion?.revealRange;
-      if (u.team === c.viewerTeam && sees) e.floors.add(FLOOR.sight, p.x, p.z, sees, 0, 1);
+      // How near an enemy may come before it is on them: both sides are to see that.
+      if (cmd) e.floors.add(FLOOR.sight, p.x, p.z, cmd.sit.reach, 0, 1);
     } else if (shown(host, c)) {
       const h = c.pos(host);
       if (yank > 0) e.floors.add(FLOOR.warn, h.x, h.z, 1.7, yank, ss(0, 0.2, yank), seed);
@@ -269,8 +281,8 @@ export const efuaFx: ChampionFxFactory = (kit) => {
       const seed = p.id * 2.3;
       const flown = Math.hypot(x - s.x, z - s.z);
       if (k === "efua_cowrie") {
-        e.faces.add("shell", x, 1.15, z, 0.6, { eyes: 0, yaw: c.time * 14, tilt: c.time * 9, seed });
-        streak(x, 1.15, z, dx, dz, Math.min(1.2, flown), 0.36, seed);
+        e.faces.add("shell", x, 1.15, z, 0.74, { eyes: 0, yaw: c.time * 14, tilt: c.time * 9, seed });
+        streak(x, 1.15, z, dx, dz, Math.min(1.4, flown), 0.44, seed);
         return true;
       }
       // Thrown from her hand: the Spirit itself, or, while it sits on somebody, one of the small ones.
@@ -297,10 +309,10 @@ export const efuaFx: ChampionFxFactory = (kit) => {
       else if (kind === "efua_masquerade" && a.kind === "nova") e.masque(x, z, a.radius, k, seed);
       else if (a.kind === "nova") {
         e.charge(x, 1.1, z, k, a.radius * 0.48, 6, seed);
-        const pet = hangingSpirit(c.state, u);
+        const pet = burstingSpirit(c.state, u);
         if (pet && !c.hidden.has(pet.id)) {
           const q = c.pos(pet);
-          e.charge(q.x, HANG, q.z, k, 1.6, 6, seed + 4);
+          e.charge(q.x, pet.mode === "sit" ? SIT : HANG, q.z, k, 1.6, 6, seed + 4);
         }
       } else if (kind === "efua_rush") {
         const pet = spiritOf(c.state, u);
@@ -412,11 +424,12 @@ export const efuaFx: ChampionFxFactory = (kit) => {
             e.spill(ev.x, 1.1, ev.z, 26, 6);
             break;
           }
-          // A face looks out for a moment where the shell strikes; on the Spirit's host it is fed.
+          // A face looks out for a moment where the shell strikes; what keeps the Spirit out longer feeds it: a hit on
+          // its host, or on anything while it sits on her own side.
           const seed = e.seed();
           e.act(0.3, (k) => e.faces.add("small", ev.x, 1.25, ev.z + 0.25, 0.4 + 0.3 * easeOut(k), { a: 1 - k * k, seed }), ev.target);
           e.spill(ev.x, 1.15, ev.z, 12, 4.5);
-          const fed = c.state.units.some((u) => u.kind === "companion" && !u.dead && u.def === "spirit" && u.owner === ev.source && u.mode === "sit" && u.target === ev.target);
+          const fed = c.state.units.some((u) => u.kind === "companion" && !u.dead && u.def === "spirit" && u.owner === ev.source && u.mode === "sit" && (u.target === ev.target || unitById(c.state, u.target)?.team === u.team));
           if (fed) {
             e.front(ev.x, ev.z, 1.4, 0.34, { gold: true });
             e.spill(ev.x, 1.2, ev.z, 10, 3, { vy: 2 }, true);

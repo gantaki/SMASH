@@ -35,7 +35,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `smash` | A blow into the ground: a circle whose middle is `distance` ahead along the aim. Tall hard cover blocks hits. The charged strike falls off linearly from centre to edge and slows the caster during wind-up. Bats crates away from the caster. | The circle, filling | `radius`, `onHit`, `empoweredOnHit`, `empoweredRadius`, `empoweredCastTime`, `charges`, `companionPush` | Maul |
 | `blink` | A teleport up to `maxRange` after a short wind-up, over which the caster fades out. `takeoff` and `arrival`: blasts where it leaves and lands. `departure`: statuses round where it left (not a hit); `atArrival`: round where it lands too. `toCompanion`: it lands beside its companion, if out within `range`. | Where it will arrive (the blast's reach, if any) | - | Blink, Flash Fire, Flit, Slip, Moonbeam |
 | `leap` | An arc through the air for `duration`; the landing is a ground strike on `landing.radius`, and a landing knockback throws straight away from where it came down. With `hitch`, allies close by ride the leap inside the caster's mouth and are set down beside it. `toCompanion`: aimed within `snap` of its caster's own companion and within `reach`, it lands beside it, past `maxRange` (Grakk's Standard). `takeoffZone`: a zone left where it took off (Borza's caltrops). | The landing circle, filling during the flight | `maxRange`, `landing` (`allies`), `landed`, `recast`, `offWall`, `ontoTop`, `hitch`, `toCompanion`, `takeoffZone` | Leap, Belly Flop, Pounce, Flutter, Backstitch |
-| `nova` | A blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. `companionBurst`: a second blast round its caster's own hanging spirit, from the spirit ("A spirit that hangs or sits" below). `wave`: a front that runs out to `radius` in `duration` seconds from where it went off and strikes each enemy once, as it reaches them; with `heal` it cleanses and heals its side on the way; with `falloff` it is whole within `from` meters, then its damage and how long its statuses last fall evenly to `min` of themselves at `radius`. | None when it is instant; its circle (both circles) when it has a wind-up | `onHit` | Flame Shield, Dread, Second Dawn, Masquerade; the deflect is played by no one now (Lune's first Repulse, `testKinds.ts`) |
+| `nova` | A blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. `companionBurst`: a second blast round its caster's own spirit (hanging, or on an enemy), from the spirit ("A spirit that hangs or sits" below). `wave`: a front that runs out to `radius` in `duration` seconds from where it went off and strikes each enemy once, as it reaches them; with `heal` it cleanses and heals its side on the way; with `falloff` it is whole within `from` meters, then its damage and how long its statuses last fall evenly to `min` of themselves at `radius`. | None when it is instant; its circle (both circles) when it has a wind-up | `onHit` | Flame Shield, Dread, Second Dawn, Masquerade; the deflect is played by no one now (Lune's first Repulse, `testKinds.ts`) |
 | `gust` | A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on the ground within `radius` are blown away from it at `speed` m/s, faster than a walk. Not a shove: it stops at what it meets, slams nobody and breaks no wind-up. `status` on each enemy champion it first catches (not a hit). `blowsCompanion`: a hanging lantern inside goes on along the aim; `cratePush`. | The circle round the caster | `status` | Wingbeat |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). `once`: each enemy is touched once, `onTick` at the first contact. `allies` (with `once`): statuses on each allied champion, the caster too, at its first contact. `shotBoost`: its owner's shots that cross it hit for `damage` more and put on `status`, on every hit for the rest of their flight. | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall, Flux |
 | `faultLine` | The caster leaps in place after `takeoffShare` of the wind-up. Ground attacks miss until release or interruption. A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
@@ -167,8 +167,8 @@ jar's own end lets him out: its time, his side's break (no stun), an enemy's bre
 
 Efua's Spirit (the `spirit` command, `packages/sim/src/spirit.ts`;
 [ADR 0065](adr/0065-a-spirit-that-sits-without-being-inside.md)). Sent to a point, it **sits** on the champion nearest
-that point within `sit.radius` (1.5 m) of it, friend, foe or its owner, and otherwise **hangs** there; hanging, it sits
-on the first champion to touch it. It is out `duration` (6 s) from the first time it hangs or sits, on one clock
+that point, an enemy within `sit.reach` (3 m) of it or one of its own side within `sit.radius` (1.5 m), and otherwise
+**hangs** there; hanging, it leaps onto the first enemy to come within `sit.reach`, or sits on the first friend to touch it. It is out `duration` (6 s) from the first time it hangs or sits, on one clock
 whatever it does.
 
 - **Sitting is not being inside.** It stays on the field, on its host's back (`sit.behind`, 0.6 m behind the host's
@@ -178,10 +178,11 @@ whatever it does.
   host was. Nothing shoves it or holds it while it hangs, sits or flies.
 - **On an enemy**: `enemy.status` (a 30% `weaken`) is put on every `interval`, so it ends soon after the Spirit is off;
   a fear her burst puts on that enemy lasts `enemy.fearLonger` (30%) longer.
-- **On an ally or herself**: control is thrown off (control only, not debuffs) and `ally.landed` (`unstoppable` 1.5 s)
-  goes on at once, `ally.status` (a 25% `haste`) while it sits.
+- **On an ally or herself**: control is thrown off at once (control only, not debuffs), and `ally.status` (`unstoppable`
+  and a 25% `haste`) holds while it sits. The status tag counts down the Spirit's own time.
 - **`feed`**: a hit of the named button (her Cowrie) on the enemy it sits on keeps it out 0.5 s longer, never more
-  than `cap` (10 s) out in all.
+  than `cap` (10 s) out in all, and brings `cutCooldown`'s button back sooner. On its own side a hit on anything counts
+  (a companion, the orb), for the time alone.
 - **Her shot is the Spirit** (`ProjectileAbility.companionCharge`): from wherever it is it flies toward the cursor,
   over what stands on the floor, the shot's range at its speed; the first enemy it touches takes the shot's on-hit,
   thrown the way it flies (the orb too; a crate is sent on and does not stop it), and it sits on a champion it struck.
@@ -191,8 +192,8 @@ whatever it does.
   does: it hangs there. From `strain` (11 m) on the link is drawn redder, thinner and trembling.
 - **Her blink goes to it** (`BlinkAbility.swapCompanion`), the cursor within `snap` of it: hanging, the two swap places;
   sitting on another fighter, she lands beside its host. On herself, it is a plain blink.
-- **Her burst goes off round it too** while it hangs (`NovaAbility.companionBurst`): a status of that hit that walks
-  its bearer (a fear) walks it from the Spirit; whoever stands in both bursts takes the one whose middle is nearer.
+- **Her burst goes off round it too** while it hangs or sits on an enemy (`NovaAbility.companionBurst`): a status of that hit that walks
+  its bearer (a fear) walks it from the Spirit; whoever stands in both bursts takes the one whose middle is nearer, and its host runs from the caster.
 
 ## Status effects
 
