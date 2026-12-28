@@ -17,11 +17,11 @@ import { Sheets, UP, V, easeIn, easeOut, lerp, sideOf, tail, type Paper, type Sh
 import { SHOT_Y } from "./parts.ts";
 
 /** The sheet: half its width and its height (m), the height of its middle, how far ahead of her it opens (m). */
-const SHEET = { hw: 0.78, h: 1.0, y: 1.0, ahead: 0.7 };
+const SHEET = { hw: 0.82, h: 1.22, y: 1.0, ahead: 0.7 };
 /** How far its halves are folded back in flight (rad), when shut through a gate, and wrapped forward round a body. */
 const FOLD = { open: 0.35, shut: 1.5, wrapped: -0.95 };
 /** The crease on the floor behind it: how far back it reaches (m), its width (m), alpha, heat. */
-const TRAIL = { len: 3.2, w: 0.2, a: 0.75, heat: 0.35 };
+const TRAIL = { len: 3.2, w: 0.29, a: 0.86, heat: 0.48 };
 /** A jump between two drawn positions longer than this (m) is a gate passed. */
 const JUMP = 1.5;
 /** It folds shut over this much flight (m) before a ring takes it, and opens over as much after. */

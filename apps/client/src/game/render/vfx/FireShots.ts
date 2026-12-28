@@ -20,7 +20,7 @@ const COLLAPSE = 0.12;
 /** The Fireball in her hand: its radius at the end of the wind-up (m), and where the hand is from her middle (m). */
 const GATHER = { radius: 0.45, forward: 0.6, height: 1.35 };
 /** The blast: radius in core sizes, the seconds it lasts. */
-const BLAST = { size: 3.4, time: 0.7 };
+const BLAST = { size: 3.1, time: 0.44 };
 
 interface Flight {
   sparkPhase: number;
@@ -53,7 +53,7 @@ export class FireShots {
   /** Projectile `id` at (x, y, z), flying along (dx, dz) (a unit vector), its core `size` m. Every frame while it flies. */
   fly(id: number, x: number, y: number, z: number, dx: number, dz: number, size: number, heavy: boolean, kindled: boolean, col: [RGB, RGB], dt: number): void {
     let f = this.flights.get(id);
-    const s = size * (kindled ? KINDLED : 1);
+    const s = size * (kindled ? KINDLED : 1) * (heavy ? 1.13 : 1.08);
     if (!f) {
       const head = fireBall(col, { tail: 2.4, steps: heavy ? 22 : 16, gain: heavy ? 1.1 : 1.2, flow: heavy ? 7 : 9 });
       const trail = ribbon(col, s * WIDTH, 0.57, heavy ? 0.92 : 1.05);

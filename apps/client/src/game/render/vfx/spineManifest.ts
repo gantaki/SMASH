@@ -27,6 +27,8 @@ export interface SpineEffectDef {
   loop?: boolean;
   /** Size multiplier of this entry: one animation used at two sizes is two entries. */
   scale?: number;
+  /** Opacity at compositing, shared by normal and additive slots within this animation. */
+  opacity?: number;
   /**
    * An effect drawn around a projectile's core: the core radius, in meters, it was drawn for. The game scales the
    * effect to the core of the projectile it is played on, so a smaller shot of the same kind gets a smaller one.
@@ -136,9 +138,9 @@ const RIFLE_MUZZLE = 1.1;
 
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
-  grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
+  grakk_cleave_slash: { ...grakk("cleave_slash", "floor", 1, 0, 1.12), opacity: 0.46 },
   // The hit: on the target's chest, a little toward the attacker so that the body does not hide it.
-  grakk_cleave_hit: grakk("cleave_hit", "billboard", 1.25, -0.35, 1.3),
+  grakk_cleave_hit: { ...grakk("cleave_hit", "billboard", 1.25, -0.35, 1.3), opacity: 0.5 },
   // Axe Throw: the release at the hand, where the muzzle flash of other projectiles is, and the blow where the axe
   // lands. Still the Harpoon's two animations (a fling and a bite) until the axe's own are drawn.
   grakk_axe_throw: grakk("harpoon_throw", "floor", 1.15, 0.9),
@@ -153,9 +155,9 @@ export const SPINE_VFX = {
   grakk_hound_pin: skill("hound_pin", "billboard", 1, -0.25),
   // Whirlwind: the blades turn around Grakk at axe height for as long as he spins (3.2 m), flash on every damage
   // tick and fly apart when he stops.
-  grakk_whirlwind_loop: skill("whirlwind_loop", "floor", 1, 0, true),
-  grakk_whirlwind_tick: skill("whirlwind_tick", "floor", 1),
-  grakk_whirlwind_end: skill("whirlwind_end", "floor", 1),
+  grakk_whirlwind_loop: { ...skill("whirlwind_loop", "floor", 1, 0, true), opacity: 0.36 },
+  grakk_whirlwind_tick: { ...skill("whirlwind_tick", "floor", 1), opacity: 0.45 },
+  grakk_whirlwind_end: { ...skill("whirlwind_end", "floor", 1), opacity: 0.22 },
   // Pyra's shots: a flash at the hand, flames held on the flying projectile (around its 3D core), fire where it lands.
   // The Fireball's flash is the Fire Bolt's, bigger.
   pyra_cast: pyra("cast", "floor", SHOT_HEIGHT, { offset: 0.9 }),

@@ -138,7 +138,7 @@ export class SixShooter {
     const len = p.visual.length ?? a?.visual.length ?? 1;
     const look: ShotLook = ex
       ? { pal: "patina", width: 0.11, gain: 1.1, len, smoke: p.id % 2 ? 0 : 0.18, w0: 0.1, w1: 0.6, rise: 0.5, life: 1.2, burn: 0 }
-      : { pal: "patina", width: 0.07 + 0.12 * k, gain: 0.75 + 0.55 * k, len, smoke: 0.06 + 0.2 * k, w0: 0.08, w1: 0.35 + 0.35 * k, rise: 0.5, life: 1.1, burn: 0 };
+      : { pal: "patina", width: 0.19 + 0.1 * k, gain: 1.12 + 0.39 * k, len, smoke: 0.06 + 0.2 * k, w0: 0.08, w1: 0.35 + 0.35 * k, rise: 0.5, life: 1.1, burn: 0 };
     this.shots.fly(p, x, z, dx, dz, g.tones, look);
   }
 

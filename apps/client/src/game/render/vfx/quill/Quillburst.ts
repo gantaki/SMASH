@@ -17,7 +17,7 @@ const RINGS = { at: [0, 0.4, 0.65, 0.8, 0.9], r0: 3.4, r1: 0.7, dur: 0.3 };
 /** Motes drawn in: a frame's worth, from how far out (m), their time to reach the middle (s). */
 const PULL = { n: 2, r: 3.2, time: 0.55 };
 /** The volley's flare (m), the ring out (m, s), the streaks' strength. */
-const VOLLEY = { flare: 3.6, ring: 9, ringDur: 0.42, star: 0.18 };
+const VOLLEY = { flare: 3.6, ring: 2.3, ringDur: 0.16, star: 0.18 };
 
 interface Spin {
   whirl: FloorMesh;
@@ -53,7 +53,7 @@ export class Quillburst {
     setU(s.whirl, "uA", WHIRL.a * k * k);
     if (hidden) return;
     while (s.rings < RINGS.at.length && k >= RINGS.at[s.rings]!) {
-      ringWave(kit, pal, x, z, RINGS.r0, RINGS.r1, RINGS.dur, 0.16, 0.45 + 0.1 * s.rings);
+      ringWave(kit, pal, x, z, RINGS.r0, RINGS.r1, RINGS.dur, 0.12, 0.16 + 0.04 * s.rings);
       s.rings++;
     }
     if (dt <= 0) return;

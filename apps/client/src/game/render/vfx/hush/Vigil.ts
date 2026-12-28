@@ -31,6 +31,7 @@ interface View {
   r: number;
   /** Seconds since the channel began; seconds since it ended (−1 while it holds). */
   s: number;
+  span: number;
   end: number;
   frame: number;
   p: Pal;
@@ -52,7 +53,7 @@ export class Vigil {
   }
 
   /** Channelling at (x, z) over a circle of radius `r`: every frame. */
-  hold(unit: number, x: number, z: number, r: number, p: Pal, w: Wings, frame: number, dt: number): void {
+  hold(unit: number, x: number, z: number, r: number, p: Pal, w: Wings, frame: number, dt: number, left = Infinity): void {
     let v = this.views.get(unit);
     if (!v) {
       const pool = lightPool(p, r, { body: POOL.body });
@@ -62,9 +63,12 @@ export class Vigil {
       const column = pillar(p, COLUMN.rise);
       column.scale.set(COLUMN.r, COLUMN.h, COLUMN.r);
       this.kit.group.add(pool, wings.group, column);
-      this.views.set(unit, (v = { pool, wings, column, x, z, r, s: 0, end: -1, frame, p }));
+      this.views.set(unit, (v = { pool, wings, column, x, z, r, s: 0, span: 0, end: -1, frame, p }));
     } else v.s += dt;
     Object.assign(v, { x, z, r, frame, end: -1 });
+    // Fold towards sleep before the last pulse. Retain the last span on an interruption.
+    const closing = 1 - Math.min(1, Math.max(0, left / 0.4));
+    v.span = easeOut3(v.s / WINGS.open) * (1 - 0.78 * closing * closing);
   }
 
   /** A tick at (x, z): a quiet ring breathed out to the edge; `allies` and `foes` inside, where each is drawn. */
@@ -111,7 +115,7 @@ export class Vigil {
       setU(v.column, "uA", COLUMN.a * life);
       setU(v.column, "uTime", time);
       // The wings: opened over a moment, breathing slowly as a whole; folded at the end.
-      const open = on ? easeOut3(v.s / WINGS.open) : Math.max(0, 1 - v.end / WINGS.fold);
+      const open = v.span * (on ? 1 : Math.max(0, 1 - v.end / WINGS.fold));
       const breath = 1 + WINGS.breath * Math.sin(v.s * 2.4);
       const span = v.r * 2 * WINGS.span;
       v.wings.group.position.set(v.x, 0.05, v.z - WINGS.back);
