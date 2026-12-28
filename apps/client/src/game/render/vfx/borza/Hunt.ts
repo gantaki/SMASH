@@ -6,7 +6,7 @@ import { HeldLayers, layer, pose } from "../layer.ts";
 import { FOX } from "./Bolts.ts";
 
 // Two curved fangs and a crown of teeth. During the warning the teeth fold in.
-// The team marker and its closing ring remain the only boundary and clock.
+// Keep the roots just inside the team edge and use the closing teeth as the only clock.
 const PACK = /* glsl */ `
 uniform float uBurst;
 void main() {
@@ -15,7 +15,7 @@ void main() {
   float k = uBurst > .5 ? 1. - uAge : uAge;
   float a = atan(p.y, p.x + .00001) * 12.;
   float tooth = pow(max(0., cos(a)), 3.);
-  float edge = r - (.86 - (.05 + .12 * k) * tooth);
+  float edge = r - (.935 - (.045 + .25 * k * k) * tooth);
   float teeth = soft(edge, .043) * (.42 + .58 * tooth);
   float gold = soft(edge, .145) * .35;
   vec2 q = vec2(abs(p.x), p.y) / (.78 + .22 * k);

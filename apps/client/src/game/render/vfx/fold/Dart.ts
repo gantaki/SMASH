@@ -160,7 +160,7 @@ export class Dart {
     if (after >= 0 && after < SHUT.over) shut = 1 - after / SHUT.over;
     const before = toRing(c.state, head, f.dir);
     if (before >= 0 && before < SHUT.over) shut = Math.max(shut, 1 - before / SHUT.over);
-    this.put(f.dart, head, f.dir, { shut, scale: 1 - SHUT.scale * shut, roll: Math.sin(d * ROLL.rate) * ROLL.amp });
+    this.put(f.dart, head, f.dir, { shut, scale: 1.17 - SHUT.scale * shut, roll: Math.sin(d * ROLL.rate) * ROLL.amp });
     this.p.shadow.ax(_b.set(x, 0.03, z), f.dir, SHADOW.len, SHADOW.w, SHADOW.a);
 
     // The crease: the run it is on, and the one before a gate drawn in to the ring as the dart flies on.

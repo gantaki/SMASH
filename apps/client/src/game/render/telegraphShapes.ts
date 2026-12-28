@@ -129,6 +129,17 @@ export function ringBand(inner: number, outer: number): THREE.BufferGeometry {
   return cached(`ring:${cm(inner)}:${cm(outer)}`, () => new THREE.RingGeometry(Math.max(0, inner), outer, segments).rotateX(-Math.PI / 2));
 }
 
+/** A support area seen by the opposing team. Leave gaps even when the palette cannot be distinguished. */
+export function supportBand(radius: number): THREE.BufferGeometry {
+  return cached(`support:${cm(radius)}`, () => {
+    const ring = new THREE.RingGeometry(radius - OUTLINE.core, radius, 96);
+    const indices = ring.index!.array;
+    const dashes: number[] = [];
+    for (let i = 0; i < indices.length; i++) if (i % 48 < 30) dashes.push(indices[i]!);
+    return ring.setIndex(dashes).rotateX(-Math.PI / 2);
+  });
+}
+
 /** How many teeth a circle of `radius` has (none under `OUTLINE.plainBelow`). */
 export function toothCount(radius: number): number {
   if (radius < OUTLINE.plainBelow) return 0;

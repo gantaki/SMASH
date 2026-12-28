@@ -2,7 +2,7 @@
 // Presentation only: what the sim does with a wind-up is not touched by any of it.
 import type * as THREE from "three";
 import { rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
-import type { Team } from "@smash/sim";
+import type { HazardZone, Team } from "@smash/sim";
 import { G } from "./gfx.ts";
 
 /**
@@ -51,6 +51,26 @@ export function lingerLook(time: number): { edge: number; fill: number } {
     edge: up * (LINGER.loud.edge + (LINGER.quiet.edge - LINGER.loud.edge) * ease),
     fill: up * (LINGER.loud.fill + (LINGER.quiet.fill - LINGER.loud.fill) * ease),
   };
+}
+
+/** Simulation counts down. Keep an unbroken edge when the warning hands over to the live area. */
+export function zoneLook(z: Pick<HazardZone, "duration" | "time">): ReturnType<typeof lingerLook> {
+  const look = lingerLook(z.duration - z.time);
+  look.edge = Math.max(LINGER.quiet.edge, look.edge);
+  return look;
+}
+
+/** Only the area at the destination counts. An EX can push at takeoff and grant haste on landing.
+ * Keep the threat marker for any additional on-hit effect, including a zero-damage blind. */
+export function isSupportArea(a: Ability): boolean {
+  const area = a.kind === "leap" ? a.landing : a.kind === "groundAoe" ? a : undefined;
+  if (!area?.allies || area.onHit.damage !== 0) return false;
+  return Object.keys(area.onHit).every(key => key === "damage");
+}
+
+/** A progress ring grows towards the fixed boundary without sweeping across safe ground. */
+export function clockRadius(radius: number, k: number): number {
+  return radius * (0.18 + 0.82 * Math.min(1, Math.max(0, k)));
 }
 
 /**

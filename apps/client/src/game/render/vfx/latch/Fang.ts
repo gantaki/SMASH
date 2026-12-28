@@ -43,7 +43,7 @@ const BLOW = { y: 1.25, star: 3.2, starDur: 0.3, redStar: 1.8, redDur: 0.26, fla
 /** The heavy wind-up: the crossed hooks over his brow (m ahead, height and rise, length, width) and red drawn into them (a second). */
 const RAISE = { ahead: 0.3, y: 2.05, rise: 0.15, len: 0.9, w: 0.16, rate: 40, r: 0.9 };
 /** His hooks (m): ahead of him, out to each side, the height of the armed glow; its size and strength. */
-const HOOK = { ahead: 0.35, side: 0.42, y: 1.15, size: 0.75, a: 0.75 };
+const HOOK = { ahead: 0.58, side: 0.52, y: 1.3, size: 1.04, a: 0.96 };
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);

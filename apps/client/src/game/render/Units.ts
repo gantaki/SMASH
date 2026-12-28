@@ -17,6 +17,7 @@ import { mothMotion } from "./mothRig.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
 import { stoneSkin } from "./vfx/Stoneskin.ts";
 import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
+import { WindUp, windUpShare } from "./vfx/WindUp.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
@@ -1471,7 +1472,7 @@ export class ChampionView {
   private moving = false;
   /** Its statuses round the model: the floor's mark, signs round the head, a shell (statusMarks.ts). */
   private readonly marks: StatusMarks;
-  private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly charge: WindUp;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
   private readonly held: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
@@ -1573,10 +1574,6 @@ export class ChampionView {
     this.body.add(arrow);
     this.arrow = arrow;
 
-    this.charge = new THREE.Mesh(G.sphere, basic(this.champion.color, 0.7, true));
-    this.charge.position.copy(this.rig.focus);
-    this.charge.visible = false;
-    this.rig.arm.add(this.charge);
     this.empower = new THREE.Mesh(G.sphere, basic(0xfff0a0, 0.45, true));
     this.empower.position.copy(this.rig.focus);
     this.empower.scale.setScalar(0.5);
@@ -1591,6 +1588,9 @@ export class ChampionView {
     }
     addInk(this.body, inkMaterial());
     // After the outline: a glow has none.
+    this.charge = new WindUp();
+    this.charge.position.copy(this.rig.focus);
+    this.rig.arm.add(this.charge);
     const glowBone = this.rig.anim?.setup.glow;
     const primary = this.champion.abilities.primary;
     this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
@@ -2186,8 +2186,10 @@ export class ChampionView {
         // A model's throat pouch, set after its clips (which key it at rest every frame), eased on its own clock.
         // A stored volley grows the pouch in steps. A breath without a catch is smaller.
         const shots = u.mouth?.content.kind === "shots" ? u.mouth.content.shots.length : 0;
+        // Anticipate the automatic release without suggesting a direction for a random spit.
+        const gulp = u.mouth?.content.kind === "gulp" ? Math.max(0, 1 - u.mouth.time / 0.35) : 0;
         const puff = shots ? 1.24 + 0.11 * Math.min(3, shots)
-          : full && full !== "gulp" ? THROAT_PUFF : u.maw ? 1.14 : 1 + 0.22 * Math.sin(Math.PI * pop);
+          : full && full !== "gulp" ? THROAT_PUFF : u.maw ? 1.14 : 1 + 0.22 * Math.sin(Math.PI * pop) + 0.54 * gulp;
         this.throatPuff += (puff - this.throatPuff) * (1 - Math.exp(-dt * 17));
         rig.throat?.scale.setScalar(this.throatPuff);
         // A model's jaw, the same: turned down from where its clips keep it.
@@ -2306,21 +2308,16 @@ export class ChampionView {
     const cast = u.cast && !u.dead ? u.cast : null;
     this.charge.visible = !!cast;
     if (cast) {
-      const a = abilityOf(u, cast.slot);
-      // (A wind-up charged by a held key runs on past its time: the glow stays full.)
-      const bloom = a?.kind === "groundAoe" && a.allies?.bloom;
-      const charge = a?.kind === "dash" ? a.charge : bloom;
-      const k = charge && cast.charge ? Math.min(1, cast.charge.held / charge.time)
-        : cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
-      this.charge.material.color.set(a?.color ?? this.champion.color);
+      const a = casting;
+      const k = windUpShare(cast, a);
       const stitch = a?.kind === "groundAoe" && a.embroidery && !this.reducedMotion
         ? 0.12 * Math.max(0, Math.cos(TAU * k * a.embroidery.count)) ** 6 : 0;
-      this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02 + stitch * Math.min(1, 8 * k));
+      this.charge.show(cast.slot, a?.color ?? this.champion.color, k, stitch * Math.min(1, 8 * k));
       this.charge.getWorldPosition(this.tmp);
       if (a?.id === "hush.moonpollen" && !this.reducedMotion) {
         if (Math.random() < dt * 45) particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { n: 2, spd: 0.54, vy: -0.35, grav: 1.5,
           col: rgb("#fff4ae"), col2: rgb("#8fffea"), life: 0.35, size: 0.16, size1: 0.03, jit: 0.26 });
-      } else if (Math.random() < dt * 60) {
+      } else if (!this.reducedMotion && Math.random() < dt * (cast.slot === "secondary" ? 60 : 36)) {
         // Sparks streaming into the focus point.
         const ang = Math.random() * TAU;
         const r = 0.9;
@@ -2409,8 +2406,8 @@ const VOTIVE_SETTLE = 6;
 /** Their flames, against the size of those on her model. */
 const VOTIVE_FLAME = 0.7;
 /** How strongly an effigy's link ring is drawn while it holds nobody, and while it holds somebody. */
-const LINK_RING_IDLE = 0.25;
-const LINK_RING_HELD = 0.6;
+const LINK_RING_IDLE = 0.13;
+const LINK_RING_HELD = 0.28;
 
 /** How far the Kimchi Jar's toss goes: its arc is drawn over it. */
 const TOSS_DISTANCE = kimchiJar.command.kind === "jar" ? kimchiJar.command.toss.distance : 1;
@@ -2560,7 +2557,7 @@ export class CompanionView {
       this.thread = waxThread();
       // Its link on the floor (EffigyAbility.link): who stands inside it is the one the wax takes. Faint while it holds nobody.
       const doll = getChampion("wick").abilities.ultimate;
-      this.linkRing = new THREE.Mesh(G.ring, basic(0xf3e3b3, LINK_RING_IDLE, true));
+      this.linkRing = new THREE.Mesh(G.hairline, basic(0xf3e3b3, LINK_RING_IDLE, true));
       this.linkRing.scale.setScalar(doll?.kind === "effigy" ? doll.link : 6);
       this.linkRing.position.y = 0.045;
       root.add(this.thread.mesh, this.linkRing);

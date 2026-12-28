@@ -105,7 +105,9 @@ void braid(){
   c=mix(c,gold,sat(shine+.26*uAccent+.75*light));
   float glint=star(vec2(sin(phase)*1.1,(y-sway)*3.7))*pulse;
   float opacity=sat(a+b+.66*halo);
-  float bright=.34*halo+light*.41+glint*.93;
+  // A pair of glints travels into the end eyes as a stitch tightens.
+  float lock=smoothstep(.68,1.,tension)*glow(min(d,L-d)/.26)*glow(y/.115);
+  float bright=.34*halo+light*.41+glint*.93+.86*lock;
   float bar=1.-smoothstep(L*uK-.04,L*uK+.04,d);
   bright+=bar*glow(y/.06)*(.16+.34*uK);
   opacity=max(opacity,.35*line(y,.014));
@@ -125,7 +127,9 @@ void metal(){
   float halo=glow(length(q*vec2(1.75,3.75)));
   float shine=glow(length((q-vec2(.58,0.))*3.8));
   c=mix(c,ivory,sat(rim+tip+gleam));
-  paint(c,shaft+eye+tip,tip+.44*gleam+(.09+.43*air)*halo+.37*shine);
+  float foot=glow(length((q-vec2(.56,0.))*vec2(6.,4.)))*(1.-air);
+  c=mix(c,plum*.34,foot*(1.-sat(shaft+tip)));
+  paint(c,shaft+eye+tip+.93*foot,tip+.44*gleam+(.09+.43*air)*halo+.37*shine);
 }
 void streak(){
   float v=p.x/uSize.x+.5;

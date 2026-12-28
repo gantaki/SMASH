@@ -8,7 +8,7 @@ export const BORZA_CODES = {
   borza_bound: { on: ["kit"], module: "borza/Hunt.ts" },
   borza_chase: { on: ["kit"], module: "borza/Hunt.ts" },
   borza_snare: { on: ["kit"], module: "borza/Hunt.ts" },
-  borza_pack: { on: ["kit"], module: "borza/Hunt.ts" },
+  borza_pack: { on: ["kit", "clock"], module: "borza/Hunt.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
 
 export function borzaCode(id: string | null): keyof typeof BORZA_CODES | undefined {

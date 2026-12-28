@@ -11,7 +11,7 @@ import type { Shots } from "./shots.ts";
 /** The rifle's muzzle, metres along the aim (its Spine flash's offset). */
 const MUZZLE = 1.1;
 /** The halo's width and gain at full strength; the cooling line's gain. */
-const HALO = { width: 0.34, gain: 1.3, burn: 0.55 };
+const HALO = { width: 0.41, gain: 1.44, burn: 0.45 };
 /** Its smoke band: opacity, widths, rise, seconds. */
 const SMOKE = { op: 0.42, w0: 0.24, w1: 1.3, rise: 0.6, life: 1.4 };
 

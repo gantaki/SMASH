@@ -448,7 +448,9 @@ float field(vec3 p) {
   float r = length(p.xz);
   if (abs(r - uR) > uW * 1.4) return -1.0;
   vec2 d = p.xz / max(r, 0.001);
-  float H = uH * (0.55 + 0.6 * noise(vec3(d * 3.0, uTime * 1.5 + uSeed))) * uLife;
+  // Three moving gaps in the additive wall leave the precise team rim and crossing bodies readable.
+  float blade = d.x * (4. * d.x * d.x - 3.) * cos(7. * uTime) + d.y * (3. - 4. * d.y * d.y) * sin(7. * uTime);
+  float H = uH * (0.55 + 0.6 * noise(vec3(d * 3.0, uTime * 1.5 + uSeed))) * uLife * smoothstep(-.8, .3, blade);
   if (H < 0.03) return -1.0;
   float y = p.y / H;
   float w = abs(r - uR) / (uW * (1.15 - 0.75 * clamp(y, 0.0, 1.0)));

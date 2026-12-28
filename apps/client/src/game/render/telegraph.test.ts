@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { gulp, playableChampions, pyra, rules } from "@smash/content";
+import { abilityById, gulp, playableChampions, pyra, rules } from "@smash/content";
 import { G } from "./gfx.ts";
-import { LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, isBasicAttack, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
+import { supportBand, ringBand } from "./telegraphShapes.ts";
+import { LINGER, TELEGRAPH, clockRadius, isSupportArea, zoneLook, drawsWindUp, edgeRing, holdFull, hush, isBasicAttack, lingerLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -104,6 +105,38 @@ describe("telegraphs", () => {
     expect(lingerLook(0).edge).toBe(0);
     // Its edge is thinner than a wind-up's.
     expect(LINGER.edge).toBeLessThan(TELEGRAPH.edge);
+  });
+
+  it("uses elapsed zone time and never drops the live edge at the handoff", () => {
+    const edge = (time: number) => zoneLook({ duration: 3.5, time }).edge;
+    expect(edge(3.5)).toBeGreaterThan(0);
+    expect(edge(3.3)).toBeCloseTo(LINGER.loud.edge);
+    expect(edge(2.95)).toBeCloseTo(0.6);
+    expect(edge(0.2)).toBeCloseTo(LINGER.quiet.edge);
+    expect(edge(0.001)).toBeCloseTo(LINGER.quiet.edge);
+  });
+
+  it("keeps the countdown inside the hit area and meets the rim exactly at the burst", () => {
+    expect(clockRadius(4, 0)).toBeLessThan(clockRadius(4, 0.6));
+    expect(clockRadius(4, 0.6)).toBeLessThan(4);
+    expect(clockRadius(4, 1)).toBe(4);
+    expect(clockRadius(4, 1.01)).toBe(4);
+  });
+
+  it("distinguishes a friendly landing or heal from a hit, even a zero-damage blind", () => {
+    for (const id of ["solara.gift", "trill.flutter", "trill.flutter.ex"]) {
+      expect(isSupportArea(abilityById(id)!), id).toBe(true);
+    }
+    for (const id of ["hush.moonpollen", "grakk.leap", "gulp.bellyFlop", "solara.rise"]) {
+      expect(isSupportArea(abilityById(id)!), id).toBe(false);
+    }
+  });
+
+  it("leaves visible gaps in a heal even without colour and shares its geometry across casts", () => {
+    const heal = supportBand(2.5);
+    expect(heal).toBe(supportBand(2.5));
+    expect(heal.index!.count).toBeGreaterThan(0);
+    expect(heal.index!.count).toBeLessThan(ringBand(2.43, 2.5).index!.count);
   });
 
   it("draw a hold as full from one tick short of it, the last share the sim lets anyone see", () => {

@@ -1,8 +1,8 @@
 // Pyra's Meteor: any falling ground AoE that does not leave a zone behind. Drawn as light (docs/VFX_GUIDE.md §0).
 // Fall: a rock of dark crust with lava glowing in its cracks, lit like an object (no ink), wrapped in a ray-marched
 // comet head with a ribbon of flame behind it, diving in from the upper right so the whole fall stays in frame. The
-// floor under it warms and its cracks begin to glow, and rings of light close in on the point, faster as it comes.
-// Impact: a flash, a ball of fire that grows, rises and cools to dark red, two soft shockwaves, cracks of fire in the
+// floor under it warms and its cracks begin to glow. Only the common ground clock marks the delay.
+// Impact: a flash, a ball of fire that grows, rises and cools to dark red, a short shockwave, cracks of fire in the
 // floor that cool over their char, burning debris and soft smoke.
 
 import * as THREE from "three";
@@ -22,11 +22,9 @@ const ROCK_SIZE = 0.95;
 const HEAD = { radius: 1.25, tail: 2.6 };
 /** The ribbon of flame behind it: width, and its length at the start and end of the fall (m). */
 const TRAIL = { width: 1.5, from: 6, to: 11 };
-/** Rings closing in on the point during the fall: how many (they come faster, on the square of the fall). */
-const RINGS = 6;
 /** Seconds: the fireball, the cracks in the floor. */
-const BLAST_TIME = 1.0;
-const CRATER_TIME = 1.8;
+const BLAST_TIME = 0.65;
+const CRATER_TIME = 0.65;
 /** The fireball's radius, in impact radii. */
 const BLAST_SIZE = 0.83;
 
@@ -38,9 +36,6 @@ interface Fall {
   heat: Cracks;
   /** Local clock: advanced every frame for a smooth fall, pulled back to the sim's when it drifts. */
   t: number;
-  /** Rings sent so far. */
-  rings: number;
-  col: [RGB, RGB];
   spin: THREE.Vector3;
 }
 
@@ -71,7 +66,7 @@ export class Meteor {
   /** Draws the rock of ground effect `id` at sim time `t` of its `delay`. Fx calls it every frame while it falls. */
   fall(id: number, x: number, z: number, radius: number, t: number, delay: number, dt: number, col: [RGB, RGB]): void {
     let f = this.falls.get(id);
-    if (!f) this.falls.set(id, (f = this.makeFall(x, z, radius, col, t, delay)));
+    if (!f) this.falls.set(id, (f = this.makeFall(x, z, radius, col, t)));
     f.t += dt;
     if (Math.abs(f.t - t) > 0.1) f.t = t;
     const k = Math.min(1, f.t / delay);
@@ -92,9 +87,6 @@ export class Meteor {
     hu.uTime!.value = time;
     hu.uWarm!.value = 0.55 * k * k;
     hu.uCrack!.value = 0.45 * k ** 3;
-    // Rings of light close in on the point, more of them as it comes: a count-down to the impact.
-    const due = Math.floor(k * k * RINGS);
-    for (; f.rings < due; f.rings++) ringWave(this.kit, x, z, radius, radius * 0.12, 0.4, f.col, 0.22, 0.9);
     const pc = this.kit.particles;
     if (dt > 0) {
       pc.emit(p.x, p.y, p.z, { n: 3, spd: 1.6, dx: BACK.x, dz: BACK.z, cone: 0.6, vy: BACK.y * 7, col: [1, 0.95, 0.78], col2: col[1], life: 0.5, size: 0.6, jit: 0.6, drag: 1.5 });
@@ -104,7 +96,7 @@ export class Meteor {
     }
   }
 
-  private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number, delay: number): Fall {
+  private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number): Fall {
     const group = new THREE.Group();
     const rock = new THREE.Mesh(this.rockGeo, this.rockMat);
     rock.scale.setScalar(ROCK_SIZE);
@@ -115,9 +107,7 @@ export class Meteor {
     heat.position.set(x, 0.03, z);
     group.add(rock, head, trail, heat);
     this.kit.group.add(group);
-    // Rings already due when it is first drawn (it started before this view saw it) are skipped, not sent at once.
-    const rings = Math.floor(Math.min(1, t / delay) ** 2 * RINGS);
-    return { group, rock, head, trail, heat, t, rings, col, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
+    return { group, rock, head, trail, heat, t, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
   }
 
   /** The ground effect is gone (burst, round over, rewound): drop its rock. */
@@ -169,9 +159,7 @@ export class Meteor {
       bu.uTime!.value = kit.time;
     }, [ball.geometry]);
 
-    // Shockwaves: a quick wide one and a slow thin one.
-    ringWave(kit, x, z, r * 0.6, r * 1.8, 0.45, col, 0.4, 0.8);
-    ringWave(kit, x, z, r * 0.9, r * 2.6, 0.7, col, 0.2, 0.5);
+    ringWave(kit, x, z, r * 0.6, r * 1.12, 0.24, col, 0.28, 0.65);
     scorch(kit, x, z, r * 1.05, CRATER_TIME, col);
 
     // Debris, still glowing, shedding embers.
