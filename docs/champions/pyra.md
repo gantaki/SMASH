@@ -15,7 +15,7 @@ stun is the Meteor's. Low health; she punishes bad positioning.
 |---|---|---|---|
 | LMB | Fire Bolt | A bolt. On a foe that burns, the burn runs 1 s longer, never past the length it was put on for. On a foe that does not burn it lights nothing | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, hitbox 0.44 m, 10 dmg, cd 0.4 s |
 | RMB | Fireball | A heavy ball that burns. Through the Wisp it splits into 3 | Wind-up 0.75 s (move ×0.25), 38 m/s, 13 m, 18 dmg + burn 4/s for 3 s, cd 5 s. Shards: 9 m, 12 dmg + burn 3/s for 2 s |
-| Space | Blink | Teleport to the cursor. The arrival spot is drawn during the wind-up, which can be interrupted. *Immaterial* as she fades out | Wind-up 0.2 s (move ×0.8), up to 8 m, cd 7 s |
+| Space | Blink | Teleport to the cursor. The arrival spot is drawn during the wind-up, which can be interrupted. *Immaterial* as she fades out and for 0.1 s after she lands | Wind-up 0.2 s (move ×0.8), up to 8 m, cd 7 s |
 | Shift+Space | Flash Fire (EX) | Blink, and a blast where she lands; its reach is drawn during the wind-up. Flings crates | 25 energy. Within 2.5 m: 6 dmg + knockback 3 m away from her |
 | Q | Flame Shield | Instant nova: a short shove and a shield. Pushes crates | Within 3.4 m: 6 dmg + knockback 3 m. Shield 25 for 2.5 s. cd 9.5 s |
 | E | Firewall | A stripe of fire across the aim. Blocks nothing: bodies, shots and sight pass. Kindles her shots and charges the Wisp (below) | Wind-up 0.3 s (move ×0.6), up to 4 m away, 6 m long, 0.8 m thick, 3.5 s, cd 10 s. In it: burn 3/s for 2 s + fading slow 50% over 1 s, put on again every 0.5 s |

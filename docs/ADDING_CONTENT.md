@@ -16,7 +16,9 @@ From existing mechanics:
 4. Its Russian ([Translation](#translation)).
 5. Run its buttons through `node tools/perf/cast_programs.cjs <Name>`, and a whole fight with it through
    `node tools/perf/fight_check.cjs http://localhost:5173/ classic:<id>,pyra` ([`PERFORMANCE.md`](PERFORMANCE.md) §1).
-6. If one of its actions can be interrupted by another kit (a field on `ChampionUnit`), end it in `endMovement` and
+6. Settle how it dodges ([`GAME_DESIGN.md`](GAME_DESIGN.md) "How a kit dodges"; [New way out](#new-way-out)): a jump is
+   out of reach by itself, a teleport or a dash needs its `immaterial`, and the description says which.
+7. If one of its actions can be interrupted by another kit (a field on `ChampionUnit`), end it in `endMovement` and
    `takeIn`, and add the meeting to `packages/sim/src/crossKit.test.ts` (CLAUDE.md, "Where kits meet").
 
 `content.test.ts` checks the kit is complete and dodgeable. The bot decides per ability kind, so it needs no new code.
@@ -64,10 +66,20 @@ sooner, a second stage of a shot.
 
 ### New way out
 
-A leap, a blink, a dash that gets away ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames"):
+A leap, a blink, a dash that gets away ([`MECHANICS.md`](MECHANICS.md) "Out of reach"):
 
-1. Give it its immaterial frames (`immaterial: { phase, skipStart, skipEnd }`) and say `*Immaterial*` in its
-   description, or leave both out and say why in a comment.
+**A jump** needs no data to be out of reach:
+
+1. Fly it as `u.leap`, or add it to `isJumping` (`packages/sim/src/state.ts`): nothing reaches it from the take-off to
+   the landing. Never write a check for it beside a hit: `hittables` and `hurt` follow by themselves.
+2. A new kind that jumps is a line of `flightTime` (`packages/content/src/immaterial.ts`), and its description says
+   `*Airborne*` (Russian `*в воздухе*`); `content.test.ts` holds the two together.
+3. Add a case to "in the air" in `immaterial.test.ts`.
+
+**A teleport or a dash** has frames as data:
+
+1. Give it its immaterial frames (`immaterial: { phase, skipStart, skipEnd, after? }`; a teleport: 0.2 to 0.3 s in all) and
+   say `*Immaterial*` in its description, or leave both out and say why in a comment.
 2. A new kind that moves a champion and can have them gets its phase in `IMMATERIAL_PHASES`
    (`packages/content/src/immaterial.ts`) and its reading in `immaterialPhase` (`packages/sim/src/immaterial.ts`).
 3. Add a case to `immaterial.test.ts`.
@@ -94,6 +106,9 @@ Putting an existing status on a hit, a zone or the caster is data: `status: [{ i
 A row in `STATUSES` (`packages/content/src/statuses.ts`; [ADR 0009](adr/0009-status-system.md),
 [ADR 0014](adr/0014-status-modifiers-and-hooks.md), [`MECHANICS.md`](MECHANICS.md) "Status effects"):
 
+0. Is it a status at all? A protection that lasts while the champion does something in particular (is in the air, is
+   gone in a blink) is read off that action, not put on as a status ([New way out](#new-way-out)). `invulnerable` is for
+   a champion that stands there and takes nothing, `unstoppable` for one that is hurt but not held.
 1. Category, stacking, what it blocks.
 2. How it reads: its `label` (one bare word of at most 6 letters), a `color` no other status has, its `rank` (which
    status gets the one slot over the health bar), and its `description`: what it does in a line, without numbers (the

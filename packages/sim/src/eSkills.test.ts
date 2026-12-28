@@ -1,10 +1,11 @@
 // The control skills on E (ADR 0021) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
 import { cairn, gochu, grakk, pyra, quill, standard, tally, wisp, type AbilitySlot } from "@smash/content";
-import { TICK_DT, createRng, offGround, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, createRng, offGround, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, immaterialPhase, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
 import { applyOnHit, hurt } from "./combat.ts";
 import { spawnZone } from "./projectiles.ts";
+import { applyStatus } from "./status.ts";
 import { startRound } from "./state.ts";
 import { eyespots, lend } from "./testKinds.ts";
 
@@ -184,7 +185,7 @@ describe("Krom's Fault Line", () => {
   if (line.kind !== "faultLine") throw new Error("expected a fault line");
   // Open ground at x = -4 from z = 13 down to z = 3.
 
-  it("leaves the ground only after takeoff, avoiding ground damage and control but remaining hittable by shots", () => {
+  it("leaves the ground only after takeoff, and nothing reaches him from there until he lands", () => {
     const s = scene("cairn", "pyra");
     const ctx = { state: s.state, events: [], rng: createRng(1), dt: TICK_DT };
     place(s.a, -4, 13);
@@ -201,7 +202,11 @@ describe("Krom's Fault Line", () => {
     s.press(1, "primary", -4, 13);
     s.run(0.5);
     expect(offGround(s.a)).toBe(true);
-    expect(s.a.hp).toBe(hp - 10);
+    expect(immaterialPhase(s.a)).toBe("air");
+    expect(s.a.hp, "the shot flew by").toBe(hp);
+    expect(hurt(ctx, s.a, 4, s.b), "a blow").toBe(false);
+    expect(hurt(ctx, s.a, 4, s.b, { dot: true }), "a burn's tick").toBe(false);
+    expect(applyStatus(ctx, s.a, { id: "stun", duration: 1 }, { source: s.b })).toBe(false);
     const ev = s.run(0.11);
     expect(of(ev, "faultLine")).toHaveLength(1);
     expect(offGround(s.a)).toBe(false);

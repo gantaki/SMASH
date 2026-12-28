@@ -1,13 +1,14 @@
-// Immaterial frames (ADR 0047): for part of a way out (a leap's arc, a blink's wind-up, a dash that only gets away) a
-// champion is not there to be hit. A shot flies through it, a blast and a ground strike miss it, nothing hurts it (a
-// doom going off included), and no debuff, control or shove takes hold; the take-off and the landing can be hit.
+// Out of reach: in the air of a jump, all the way (ADR 0067), or in immaterial frames (ADR 0047: part of a blink's
+// wind-up, of a dash that only gets away), a champion is not there to be hit. A shot flies through it, a blast and a
+// ground strike miss it, nothing hurts it (a doom going off included), and no debuff, control or shove takes hold.
 import { describe, expect, it } from "vitest";
-import { getChampion, parseRich, cairn, gochu, grakk, pyra, rules, tally, wick, type AbilitySlot } from "@smash/content";
+import { flightTime, getChampion, parseRich, cairn, gochu, grakk, pyra, rules, wick, feint, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, immaterialPhase, isImmaterial, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hittables, hurt, knock } from "./combat.ts";
-import { applyStatus } from "./status.ts";
+import { isJumping } from "./state.ts";
+import { applyStatus, setStatus } from "./status.ts";
 
 interface Scene {
   state: MatchState;
@@ -64,9 +65,8 @@ const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter(
 const leap = grakk.abilities.mobility!;
 const blink = pyra.abilities.mobility!;
 const scuttle = gochu.abilities.mobility!;
-const kickback = tally.abilities.mobility!;
-if (leap.kind !== "leap" || !leap.immaterial || blink.kind !== "blink" || !blink.immaterial || scuttle.kind !== "scurry" || !scuttle.immaterial || kickback.kind !== "recoil" || !kickback.immaterial) {
-  throw new Error("these tests are written for Grakk's Leap, Pyra's Blink, Gochu's Side Scuttle and Tala's Kickback, each with frames");
+if (leap.kind !== "leap" || blink.kind !== "blink" || !blink.immaterial || scuttle.kind !== "scurry" || !scuttle.immaterial) {
+  throw new Error("these tests are written for Grakk's Leap, Pyra's Blink and Gochu's Side Scuttle, the last two with frames");
 }
 
 /** Holds Gochu in the middle of a Side Scuttle on the spot: in its frames, going nowhere, leaving no trail. */
@@ -79,29 +79,136 @@ function midLeap(u: ChampionUnit, t = 1, duration = 2): void {
   u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: u.x, z1: u.z, t, duration };
 }
 
-describe("immaterial frames (ADR 0047)", () => {
-  it("cut a leap's arc: the take-off and the landing can be hit, the middle cannot", () => {
-    const s = scene("grakk", "pyra");
-    const [g] = s.units;
-    place(g!, 0, 0);
-    s.press(0, "mobility", 0, 8);
-    const seen: { t: number; in: boolean }[] = [];
-    for (let i = 0; i < Math.round((leap.duration + 0.2) / TICK_DT); i++) {
+describe("in the air (ADR 0067)", () => {
+  /** Whether each tick in the air (`up`) is out of reach, and whether there were any. */
+  const outOfReach = (s: Scene, u: ChampionUnit, up: () => boolean, seconds: number): number => {
+    const ctx = ctxOf(s.state);
+    const foe = s.units.find((x) => x.team !== u.team)!;
+    let air = 0;
+    for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
       s.run(TICK_DT);
-      if (g!.leap) seen.push({ t: g!.leap.t, in: isImmaterial(g!) });
+      if (!up()) continue;
+      air++;
+      expect(immaterialPhase(u), `tick ${air} in the air`).toBe("air");
+      expect(hittables(ctx, foe.team)).not.toContain(u);
+      for (const opts of [{}, { shot: true }, { ground: true }, { dot: true }]) expect(hurt(ctx, u, 5, foe, opts)).toBe(false);
     }
-    expect(seen.length).toBeGreaterThan(0);
-    for (const f of seen) {
-      const expected = f.t >= leap.immaterial!.skipStart - 1e-9 && leap.duration - f.t >= leap.immaterial!.skipEnd - 1e-9;
-      expect(f.in, `${f.t.toFixed(3)} s into the leap`).toBe(expected);
-    }
-    expect(seen.some((f) => f.in)).toBe(true);
-    expect(seen[0]!.in, "the take-off").toBe(false);
-    // Down again: there to be hit.
-    expect(g!.leap).toBeNull();
-    expect(isImmaterial(g!)).toBe(false);
+    return air * TICK_DT;
+  };
+
+  it.each(["grakk", "gulp", "latch", "trill", "borza", "solara", "tally"])("%s: out of reach from the take-off to the landing", (id) => {
+    const s = scene(id, "pyra");
+    const [u, foe] = s.units;
+    place(u!, 0, 0);
+    place(foe!, 10, 10);
+    s.press(0, "mobility", 0, 6);
+    const air = outOfReach(s, u!, () => !!u!.leap, 1.2);
+    expect(Math.abs(air - flightTime(getChampion(id).abilities.mobility!))).toBeLessThanOrEqual(2 * TICK_DT);
+    expect(isImmaterial(u!), "down again").toBe(false);
   });
 
+  it("goes through: a jump or a vanishing is neither called off nor switched for another button, so it is no free dodge", () => {
+    // Krom, still on the floor, may stop; in the air he may not, with C or with Q.
+    const early = scene("cairn", "pyra");
+    early.press(0, "secondary", 0, 6);
+    early.run(0.1);
+    early.inputs[0]!.cancel = true;
+    early.run(TICK_DT);
+    expect(early.units[0]!.cast).toBeNull();
+    for (const how of ["cancel", "q"] as const) {
+      const s = scene("cairn", "pyra");
+      const [k, p] = s.units;
+      place(k!, 0, 0);
+      place(p!, 10, 10);
+      s.press(0, "secondary", 0, 6);
+      s.run(0.3);
+      if (how === "cancel") s.inputs[0]!.cancel = true;
+      else s.press(0, "q", 0, 6);
+      s.run(TICK_DT);
+      s.inputs[0]!.cancel = false;
+      expect(k!.cast?.slot, how).toBe("secondary");
+      s.run(0.6);
+      expect(k!.cooldowns.secondary, `${how}: paid for`).toBeGreaterThan(0);
+    }
+    const s = scene("pyra", "cairn");
+    s.press(0, "mobility", 0, 6);
+    s.run(0.1);
+    expect(isImmaterial(s.units[0]!)).toBe(true);
+    s.inputs[0]!.cancel = true;
+    s.run(TICK_DT);
+    expect(s.units[0]!.cast?.slot).toBe("mobility");
+  });
+
+  it("covers a jump that is not an ability's: a counter's vault, a jump pad, an ally's throw", () => {
+    const s = scene("latch", "pyra");
+    const [a, p] = s.units;
+    place(a!, 0, 0);
+    place(p!, 0, -4);
+    s.press(0, "q", 0, 6);
+    s.run(0.15);
+    hurt(ctxOf(s.state), a!, 5, p!);
+    expect(outOfReach(s, a!, () => !!a!.leap, 0.7)).toBeGreaterThan(0.4);
+    for (const jumpPad of [true, false]) {
+      const t = scene("cairn", "pyra");
+      const [k, foe] = t.units;
+      place(foe!, 10, 10);
+      k!.leap = { slot: "mobility", x0: 0, z0: 0, x1: 0, z1: 6, t: 0, duration: 0.8, pad: true, ...(jumpPad ? { jumpPad } : {}) };
+      expect(outOfReach(t, k!, () => !!k!.leap, 1)).toBeGreaterThan(0.7);
+    }
+  });
+
+  it("is not a champion an enemy throws, nor one up on a perch: shots still hit those", () => {
+    const s = scene("latch", "pyra");
+    const [a, p] = s.units;
+    place(a!, 0, 0);
+    knock(ctxOf(s.state), a!, 1, 0, 4, 0.25, p!);
+    expect(a!.forced).not.toBeNull();
+    expect(isImmaterial(a!)).toBe(false);
+    a!.forced = null;
+    setStatus(a!, "perch", { time: 1 });
+    expect(hurt(ctxOf(s.state), a!, 5, p!, { ground: true })).toBe(false);
+    expect(hurt(ctxOf(s.state), a!, 5, p!, { shot: true })).toBe(true);
+  });
+
+  it("burns on after the landing, not during the flight", () => {
+    const s = scene("cairn", "pyra");
+    const [k, p] = s.units;
+    place(k!, 0, 0);
+    place(p!, 10, 10);
+    applyStatus(ctxOf(s.state), k!, { id: "burn", amount: 6, duration: 3 }, { source: p! });
+    s.press(0, "secondary", 0, 6);
+    let air = 0;
+    let after = 0;
+    for (let i = 0; i < 90; i++) {
+      const hp = k!.hp;
+      const up = isJumping(k!);
+      s.run(TICK_DT);
+      if (up && isJumping(k!)) air += hp - k!.hp;
+      else if (i > 50) after += hp - k!.hp;
+    }
+    expect(air).toBe(0);
+    expect(after).toBeGreaterThan(0);
+  });
+
+  it("is another thing than immune: a shot is spent on an immune champion and flies past one in the air", () => {
+    for (const immune of [true, false]) {
+      const s = scene("pyra", "grakk", "tally", "cairn");
+      const [p, g, ally, c] = s.units;
+      place(ally!, -12, -9);
+      place(p!, 0, -6);
+      place(g!, 0, 0);
+      place(c!, 0, 3);
+      if (immune) applyStatus(ctxOf(s.state), g!, { id: "invulnerable", duration: 3 }, { source: g! });
+      else midLeap(g!, 1, 5);
+      s.press(0, "primary", 0, 6);
+      const ev = s.run(1);
+      expect(damageTo(ev, g!)).toBe(0);
+      expect(damageTo(ev, c!) > 0, `immune: ${immune}`).toBe(!immune);
+    }
+  });
+});
+
+describe("immaterial frames (ADR 0047)", () => {
   it("let a shot fly through: it goes on to hit whoever stands behind", () => {
     const s = scene("pyra", "grakk", "tally", "cairn");
     const [p, g, ally, c] = s.units;
@@ -173,7 +280,7 @@ describe("immaterial frames (ADR 0047)", () => {
     expect(burst[0]!.outlived).toBe(true);
   });
 
-  it("but not a doom that goes off as it lands", () => {
+  it("but not a doom that goes off once it has landed", () => {
     const s = scene("wick", "grakk");
     const [w, g] = s.units;
     place(w!, 0, -4);
@@ -182,7 +289,6 @@ describe("immaterial frames (ADR 0047)", () => {
     if (candle.kind !== "projectile") throw new Error("Hex Candle is a shot");
     const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
     applyStatus(ctxOf(s.state), g!, { ...doom, duration: 0.1 }, { source: w! });
-    // In the last moment of its arc: the landing.
     midLeap(g!, 1.98, 2);
     const ev = s.run(0.3);
     expect(damageTo(ev, g!)).toBeGreaterThan(0);
@@ -202,10 +308,12 @@ describe("immaterial frames (ADR 0047)", () => {
     expect(p!.cast?.slot).toBe("mobility");
     expect(immaterialPhase(p!)).toBe("windup");
     expect(applyStatus(ctxOf(s.state), p!, { id: "stun", duration: 1 }, { source: c! })).toBe(false);
-    s.run(blink.castTime!);
+    s.run(blink.castTime! - blink.immaterial!.skipStart);
     expect(p!.cast).toBeNull();
     expect(p!.z).toBeGreaterThan(5);
-    expect(isImmaterial(p!), "arrived: there again").toBe(false);
+    expect(immaterialPhase(p!), "arrived: still coming back").toBe("after");
+    s.run(blink.immaterial!.after!);
+    expect(isImmaterial(p!), "there again").toBe(false);
   });
 
   it("can be stopped in a blink's first moment, before it fades", () => {
@@ -219,29 +327,25 @@ describe("immaterial frames (ADR 0047)", () => {
     expect(p!.z).toBeLessThan(1);
   });
 
-  it("cut a dash that only gets away (Gochu's scuttle, Tala's jump back), in its middle", () => {
-    for (const [champ, a] of [["gochu", scuttle], ["tally", kickback]] as const) {
-      const s = scene(champ, "pyra");
-      const [u, foe] = s.units;
-      place(u!, 0, 0);
-      place(foe!, 10, 10);
-      s.press(0, "mobility", 0, 6);
-      let framed = false;
-      let first: boolean | null = null;
-      for (let i = 0; i < 60; i++) {
-        s.run(TICK_DT);
-        // (Tala's is thrown through the air: a leap.)
-        if (u!.scurry || u!.leap) {
-          first ??= isImmaterial(u!);
-          framed ||= immaterialPhase(u!) === "travel";
-        }
-      }
-      expect(first, `${a.id}: the start of the slide`).toBe(false);
-      expect(framed, `${a.id}: frames in its middle`).toBe(true);
+  it("cut a dash that only gets away (Gochu's scuttle), in its middle", () => {
+    const s = scene("gochu", "pyra");
+    const [u, foe] = s.units;
+    place(u!, 0, 0);
+    place(foe!, 10, 10);
+    s.press(0, "mobility", 0, 6);
+    let framed = false;
+    let first: boolean | null = null;
+    for (let i = 0; i < 60; i++) {
+      s.run(TICK_DT);
+      if (!u!.scurry) continue;
+      first ??= isImmaterial(u!);
+      framed ||= immaterialPhase(u!) === "travel";
     }
+    expect(first, "the start of the slide").toBe(false);
+    expect(framed, "frames in its middle").toBe(true);
   });
 
-  it("give none to a move whose body is the blow (Krom's charge), nor to a leap a jump pad throws", () => {
+  it("give none to a move whose body is the blow (Krom's charge)", () => {
     const s = scene("cairn", "pyra");
     const [c] = s.units;
     place(c!, 0, 0);
@@ -250,11 +354,25 @@ describe("immaterial frames (ADR 0047)", () => {
     expect(ram.immaterial).toBeUndefined();
     c!.dash = { slot: "mobility", vx: 0, vz: 10, time: 0.2, total: 0.4, hit: false };
     expect(isImmaterial(c!)).toBe(false);
-    c!.dash = null;
-    const s2 = scene("grakk", "pyra");
-    const [g] = s2.units;
-    g!.leap = { slot: "mobility", x0: 0, z0: 0, x1: 0, z1: 0, t: 1, duration: 2, pad: true };
-    expect(isImmaterial(g!)).toBe(false);
+  });
+
+  it("hide Jana for the end of her Hall of Mirrors' wind-up, and not once she is one of the copies", () => {
+    const s = scene("feint", "pyra");
+    const [j, foe] = s.units;
+    const hall = feint.abilities.ultimate!;
+    if (hall.kind !== "mirrors" || !hall.immaterial) throw new Error("Hall of Mirrors has frames");
+    place(j!, 0, 0);
+    place(foe!, 10, 10);
+    j!.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 5);
+    s.run(0.2);
+    expect(j!.cast?.slot).toBe("ultimate");
+    expect(isImmaterial(j!), "the start can be interrupted").toBe(false);
+    s.run(0.2);
+    expect(immaterialPhase(j!)).toBe("windup");
+    s.run(0.15);
+    expect(j!.mirrors).toBeGreaterThan(0);
+    expect(isImmaterial(j!), "nothing tells her from a copy").toBe(false);
   });
 
   it("hold through a slide carried on by the companion's well: its start is behind it", () => {

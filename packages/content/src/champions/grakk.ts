@@ -89,13 +89,11 @@ export const grakk: Champion = {
     mobility: {
       kind: "leap",
       id: "grakk.leap",
-      // Immaterial frames (ADR 0047): high in the air: out of reach but for the take-off and the landing.
-      immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
       name: "Leap",
-      description: "Leaps up to {8 m}, *Immaterial* midway. Can leap {11 m} to land beside his *Standard*. Deals {12 damage} within {2.4 m} on landing.",
+      description: "Leaps up to {8 m}, *Airborne*. Can leap {11 m} to land beside his *Standard*. Deals {12 damage} within {2.4 m} on landing.",
       details: [
         "To leap to the *Standard*, put the cursor within {2 m} of it. He lands on its near side.",
-        "He can be hit only in the first and the last {0.1 s} of the leap. Walls and enemies do not stop him.",
+        "Nothing hits him from the take-off to the landing. Walls and enemies do not stop him.",
         "A raised shield or a counter does not stop the landing blow. It neither slows nor shoves.",
       ],
       icon: "leap",

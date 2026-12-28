@@ -69,7 +69,7 @@ export const nagi: Champion = {
         "Aimed at the *Shuttle*, she lands beside it: a needle at both ends, but no thread.",
       ],
       cooldown: 8, maxRange: 7, castTime: 0.2, castMoveMultiplier: 0,
-      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0, after: 0.1 },
       needleStep: { range: 8, snap: 1.1, duration: 1.5, radius: 0.4, viaCompanion: true,
         onHit: { damage: 6, status: [{ id: "slow", amount: 0.5, duration: 1 }] } },
       color: GOLD, sfx: { fire: "silk_step" },

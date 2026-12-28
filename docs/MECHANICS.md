@@ -1,6 +1,6 @@
 # Mechanics
 
-The ability kinds a kit is built from, the status effects, the shove and the slam, and immaterial frames. The data is
+The ability kinds a kit is built from, the status effects, the shove and the slam, and what is out of reach. The data is
 in `packages/content/src` (`types.ts`, `statuses.ts`, `arena.ts`); when this file and the data disagree, the data wins.
 
 ## Ability kinds
@@ -38,7 +38,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `nova` | A blast round the caster. `deflect`: for a while after, enemy shots that come within `radius` are turned away, still theirs. `companionBurst`: a second blast round its caster's own spirit (hanging, or on anybody but the caster), from the spirit ("A spirit that hangs or sits" below). `wave`: a front that runs out to `radius` in `duration` seconds from where it went off and strikes each enemy once, as it reaches them; with `heal` it cleanses and heals its side on the way; with `falloff` it is whole within `from` meters, then its damage and how long its statuses last fall evenly to `min` of themselves at `radius`. | None when it is instant; its circle (both circles) when it has a wind-up | `onHit` | Flame Shield, Dread, Second Dawn, Masquerade; the deflect is played by no one now (Lune's first Repulse, `testKinds.ts`) |
 | `gust` | A wind round the caster for `duration`, going where it goes (Battlerite's Gust, without turning shots): enemies on the ground within `radius` are blown away from it at `speed` m/s, faster than a walk. Not a shove: it stops at what it meets, slams nobody and breaks no wind-up. `status` on each enemy champion it first catches (not a hit). `blowsCompanion`: a hanging lantern inside goes on along the aim; `cratePush`. | The circle round the caster | `status` | Wingbeat |
 | `firewall` | A stripe across the aim that blocks nothing. Enemies in it take `onTick`. Its owner's shots that cross it are kindled once (`ProjectileSpec.kindled`); its owner's companion that touches it is charged (`CompanionDef.charged`). `once`: each enemy is touched once, `onTick` at the first contact. `allies` (with `once`): statuses on each allied champion, the caster too, at its first contact. `shotBoost`: its owner's shots that cross it hit for `damage` more and put on `status`, on every hit for the rest of their flight. | The stripe, filling from one end | `maxRange`, `halfLength`, `halfWidth`, `duration`, `tickInterval` | Firewall, Flux |
-| `faultLine` | The caster leaps in place after `takeoffShare` of the wind-up. Ground attacks miss until release or interruption. A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
+| `faultLine` | The caster leaps in place after `takeoffShare` of the wind-up: from there to the release nothing reaches him and nothing stops him ("Out of reach"). A shock `range` long: everyone within `hitHalfWidth` of the line takes `onHit`, thrown out to their side. Then a furrow opens on the line: solid to bodies on the ground, not to shots, sight, leaps or flight; it cannot be broken. | The line, and an arrow out to each side | `furrow` (`halfWidth`, `duration`, `opensAfter`) | Fault Line |
 | `counter` | A stance: the next direct hit is negated and the attacker within `punishRange` takes `punish`. Ground strikes, burns, zones and slams are not turned. `vault`: it leaps over the attacker instead of punishing. `knot`: the caster gets the response on the block and the attacker takes the punishment when the thread snaps. | The COUNTER tag | `duration`, `moveMultiplier`, `answered` (statuses for the caster when the stance is struck, whoever struck it) | Backflip (Grakk's first Counter and Tenebra's first Wax Seal were counters, kept in `testKinds.ts`) |
 | `channel` | Pulses `onTick` round the caster while it lasts. Unless `unstoppable`, a stun, a silence, a strong shove or a pull ends it (a weak shove does not). `allyTick`: statuses on allies inside, the caster included. `feedsCompanion`: feeds its lantern inside. `finale`: what the enemies still inside take when it runs its whole length (nothing when it is stopped). | Its circle round the caster | `duration`, `moveMultiplier`, `tickInterval`, `radius` | Whirlwind, Vigil |
 | `wall` | Raises a wall across the aim for `duration`: blocks both sides, can be broken, is hard to a body thrown into it. One more than `maxActive` crumbles the oldest. | Its footprint, growing | `maxRange`, `halfWidth`, `halfDepth`, `hp` | Raise Wall |
@@ -236,17 +236,17 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `surge` | SURGE (2) | buff | most | Fills the energy bar by `amount` a second, on top of what the dais gives. Champions only | Efua's Spirit on her or an ally |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
 | `shield` | none (0) | buff | strongest | A smaller one never takes the place of what is left of a bigger one. Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp |
-| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
-| `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
+| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull; damage lands | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
+| `invulnerable` | IMMUNE (3) | buff | longest | It stands there and hits land on it (a shot is spent), but do nothing: no damage, no control, no debuffs. Not a dodge: a champion in a jump or a teleport is out of reach, with no status ("Out of reach") | Melt; a brace counts as it, but for Stoneskin |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; powers every basic attack; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen by enemies, however close; ends on control that shuts abilities | Broth Steam, Fake Out's step |
-| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever | Flight (test kit) |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever. Not Airborne: shots and blows hit it | Flight (test kit) |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `block` | BLOCK (3) | stance | replace | Hits from inside the arc are stopped whole: no damage, control or shove; no attack or cast; ends on control that shuts abilities | Shield Wall, Wax Seal |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
-| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
+| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do: it is not Airborne (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 Every row also says what the status does in a line for the player (`description`, no numbers: the ability gives
 them; its Russian in `i18n/ru/statuses.ts`): the menu shows it in a popup over the status in a description.
@@ -258,6 +258,10 @@ The tag colours of `frog`, `lure`, `bubble`, `jinx` and `tied` are placeholders,
 - **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable
   channel or charge); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control
   and debuffs.
+- **In the air and gone are not statuses.** A champion in a jump (Airborne) or in the frames of a teleport (Immaterial)
+  takes no control and no debuff, as an immune one, and is not even hit; it has no row here, no tag and no time to run
+  down: the action it is in says it ("Out of reach"). What it already carries runs on: a slow or a burn counts its time
+  down in the air, the burn's ticks deal nothing, a doom that goes off there is outlived. Buffs from its own side take.
 - **Stacking.** *longest* keeps the longer duration. *strongest* keeps whichever is stronger at this moment, so a light
   snare never replaces a heavy slow; of two equal, the longer. *most* keeps the one with more left to give (`amount` ×
   seconds left) and never resets the clock of its ticks: a small burn never puts a big one out, and a puddle that puts
@@ -283,7 +287,7 @@ The tag colours of `frog`, `lure`, `bubble`, `jinx` and `tied` are placeholders,
 - **Stances** come only with their own ability kind (`reload` with a magazine); content cannot put one on a hit or a
   buff (`content.test.ts`).
 - **Companions** can be under stun, root, disarm, slow, adrift, sleep, revealed, blind, weaken, haste, unstoppable,
-  invulnerable and guard, and nothing else.
+  invulnerable and guard, and nothing else. Airborne is a champion's: a companion thrown by a jump pad can be hit.
 - **Battlerite's control** ([BATTLERITE_REFERENCE.md](BATTLERITE_REFERENCE.md)): its incapacitate is our `sleep`, its
   panic our `fear` (ours does not break on damage), its petrify our `bubble`, its polymorph our `frog`, its spell block
   close to our `jinx`, its time bomb our `doom`. Not here yet: a knock-up, a slow that grows into a freeze, a debuff
@@ -430,35 +434,43 @@ Rules that keep it fair:
   middle it may be wood, for bumps, with the stone for slams on the edges ([ARENAS.md "The stone arena"](ARENAS.md#the-stone-arena)).
 - **There is no slam cue.** Whether the wall is close enough is the player's read; nothing on the screen forecasts it.
 
-## Immaterial frames
+## Out of reach
 
-As Battlerite has them ([ADR 0047](adr/0047-immaterial-frames.md)): for part of a way out, its champion is not there
-to be hit. A shot flies through it to whoever stands behind; a blow, a blast or a ground strike misses it; nothing hurts
-it (a burn's tick, a zone, a doom going off); no debuff, control, shove, pull or catch takes hold. Its own side's help
-still lands. It is not a status: it is read off the action in progress.
+Three things that look alike and are not ([ADR 0067](adr/0067-in-the-air-out-of-reach.md)):
 
-- **Who gets them**: a champion high in the air (a leap), gone (a blink, a switch) or only getting away (a dash that
-  touches nobody). **A move whose body is the blow keeps its body**: a charge that catches (Ram), a roll into an enemy
-  (Tumble, which has its guard instead), a slide that shoves (Belly Slide). **A long one has its own rules**: Flight
-  cannot be shoved; Melt is invulnerable under the floor, too long for frames.
-- **The ends can be hit.** The frames are a phase less a moment at each end (`immaterial: { phase, skipStart, skipEnd }`
-  on the ability): `travel`, the way itself less its take-off and landing; `windup`, for a way that takes no time, the
-  wind-up less its first moment, over which the champion fades out (a stun in that first moment still stops a blink).
-  A wind-up's way can also run on for a moment after the arrival (`after`), while the champion comes back: starting
-  another ability ends that at once except during Moonbeam, which locks actions through its return.
+| | What it is | A shot | Shown by |
+|---|---|---|---|
+| **Immune** | The `invulnerable` status (Melt), or a brace that gives no shield of its own. Not Stoneskin: that is STEADY and a shield, and damage gets through | Hits and is spent, does nothing | The tag over the head |
+| **Airborne** | In a jump, from the take-off to the landing | Flies on, to whoever stands behind | The height |
+| **Immaterial** | Gone, for a moment of a teleport or a dash that gets away ([ADR 0047](adr/0047-immaterial-frames.md)) | Flies on | The model faded out |
+
+Airborne and immaterial are one rule: a blow, a blast or a ground strike misses; nothing hurts (a burn's tick, a zone, a
+doom going off); no debuff, control, shove, pull or catch takes hold. Its own side's help still lands. Neither is a
+status: both are read off the action in progress.
+
+- **Airborne is every jump**: a leap, a jump back (Kickback), a vault out of a counter (Backflip), a jump during a cast
+  (Fault Line), a jump pad, an ally's throw. It is read off the jump, not written on the ability. **Not** a champion
+  an enemy throws or lifts (control), nor one on a perch or floating: ground strikes miss those, shots do not.
+- **Immaterial goes to** a blink, a switch, a hall of mirrors (gone) and a dash that touches nobody. **A move whose body
+  is the blow keeps its body**: a charge that catches (Ram), a roll into an enemy (Tumble, which has its guard instead),
+  a slide that shoves (Belly Slide). Melt is immune under the floor, too long for frames.
+- **Immaterial frames are a phase less a moment at each end** (`immaterial: { phase, skipStart, skipEnd }` on the
+  ability): `travel`, a dash or a slide; `windup`, for a way that takes no time, the wind-up less its first moment (a stun
+  there still stops a blink). They can run on after the arrival (`after`), while the champion comes back: starting
+  another ability ends that at once, except during Moonbeam, which locks actions through its return.
+- **What is out of reach is committed**: in the air or gone, a wind-up can be neither cancelled nor switched for
+  another button. It has paid nothing yet, so it would be a free dodge.
+- **A teleport is gone for 0.2 to 0.3 s** (`content.test.ts`), the owner's exceptions aside.
 - **Moonbeam** fades for 0.1 s, then hides the model for 0.6 s before blinking to the latest legal aim and
   fading back in for 0.1 s. The last two phases are immaterial. Each endpoint creates a spotlight lasting 0.8 s with
   light on entry and every 0.5 s per enemy, independent of periodic hazard damage.
-- **Now** (seconds immaterial, from the data): Grakk's Leap 0.35, Chanchu's Belly Flop 0.35, Atrax's Pounce 0.24 (each
-  of its two leaps), Trill's Flutter 0.3; Pyra's Blink and Phalena's Flit 0.15 of their 0.2 s wind-up; Senba's Slip
-  0.6, the owner's exception (8 December 2026): its whole 0.3 s wind-up from the press and 0.3 s after she arrives;
-  Jana's Switch 0.1 of its 0.15 s; Jana's Double's split 0.16; Gochu's Side Scuttle up to 0.18; Tala's Kickback 0.3
-  of the jump back (the blast ahead comes before it).
-- **Said and shown**: the description says `*Immaterial*` (Russian `*бесплотен*`, `*бесплотна*`), and
-  `content.test.ts` holds the word and the data together. The model fades out over a blink's wind-up and is
-  see-through on a dash and while it comes back after a blink (`after`), for both sides; no status, no tag over the
-  head; a leap is up in the air, which says it. A doom outlived goes out as a thread
-  of smoke.
-- **Which kinds can have them**: blink, switch, leap, dash, scurry, recoil, and a command's split
-  (`IMMATERIAL_PHASES` in `packages/content/src/immaterial.ts`). How code that hits or hurts follows them is in
-  CLAUDE.md and the ADR.
+- **Now** (seconds). Airborne: Leap and Belly Flop 0.55, Flutter, Bound and Sunrise 0.5, Pounce 0.4 (each of its two
+  leaps), Kickback 0.4, Backflip 0.5, Fault Line 0.64 of its 0.8 wind-up. Immaterial: Blink, Flit, Slip Stitch and
+  Shroud 0.25 (0.1 of it after the arrival), Disassemble 0.3, Switch 0.2, Hall of Mirrors the last 0.2 of its wind-up,
+  Double's split 0.16, Side Scuttle up to 0.18; the exceptions, Slip 0.6 and Moonbeam 0.7. Jana's teleports have
+  nothing after the arrival: it would show which of the copies is her.
+- **Said and shown**: the description says `*Airborne*` (Russian `*в воздухе*`) or `*Immaterial*` (`*бесплотен*`,
+  `*бесплотна*`), and `content.test.ts` holds the word and the data together. The model fades out over a blink's wind-up
+  and is see-through on a dash and while it comes back, for both sides. A doom outlived goes out as a thread of smoke.
+- **Which kinds can have frames**: blink, switch, mirrors, dash, scurry, and a command's split (`IMMATERIAL_PHASES` in
+  `packages/content/src/immaterial.ts`). How code that hits or hurts follows them is in CLAUDE.md and the ADRs.

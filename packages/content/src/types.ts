@@ -271,18 +271,18 @@ export interface CompanionVfx {
 }
 
 /**
- * Immaterial frames (ADR 0047), as Battlerite has them: for part of a way out, its champion is not there to be hit. A
- * shot flies through it, a blow, a blast or a ground strike misses it, nothing hurts it (a burn's tick, a zone, a doom
- * going off), and no debuff, control, shove, pull or catch takes hold. Its own side's help still lands.
+ * Immaterial frames (ADR 0047): for a moment of a teleport or of a dash that gets away, its champion is gone, not there
+ * to be hit. A shot flies through it, a blow, a blast or a ground strike misses it, nothing hurts it (a burn's tick, a
+ * zone, a doom going off), and no debuff, control, shove, pull or catch takes hold. Its own side's help still lands.
+ * A jump needs none: whoever is in the air is out of reach all the way, by the jump itself (`flightTime`, ADR 0067).
  *
- * `phase`: what the frames are cut from. `travel`: the way itself (a leap's arc, a dash, a slide). `windup`: the
- * wind-up, for a way that takes no time (a blink, a switch): the champion fades out over it and is gone until it
- * reappears. The champion is still there for the first `skipStart` and the last `skipEnd` seconds of that phase: the
- * take-off and the landing can be hit. A phase shorter than both gives no frames at all.
+ * `phase`: what the frames are cut from. `travel`: the way itself (a dash, a slide). `windup`: the wind-up, for a way
+ * that takes no time (a blink, a switch): the champion fades out over it and is gone until it reappears. The champion is
+ * still there for the first `skipStart` and the last `skipEnd` seconds of that phase. A phase shorter than both gives no
+ * frames at all.
  *
- * Who gets them (docs/MECHANICS.md "Immaterial frames"): a leap (high in the air), a blink or a switch (gone) and a dash
- * that only gets away. A move whose body is the blow (a charge that catches, a roll into an enemy, a slide that
- * shoves) keeps its body, and so does a long one with rules of its own (a flight).
+ * Who gets them (docs/MECHANICS.md "Out of reach"): a blink or a switch (gone) and a dash that only gets away. A move
+ * whose body is the blow (a charge that catches, a roll into an enemy, a slide that shoves) keeps its body.
  */
 export interface ImmaterialSpec {
   phase: "windup" | "travel";
@@ -693,10 +693,8 @@ export interface BlinkAbility extends AbilityCommon {
 
 export interface LeapAbility extends AbilityCommon {
   kind: "leap";
-  /** Immaterial frames (ADR 0047). */
-  immaterial?: ImmaterialSpec;
   maxRange: number;
-  /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
+  /** Air time in seconds: nothing reaches the caster from the take-off to the landing (ADR 0067). */
   duration: number;
   /**
    * `allies`: what the landing gives its own side: the caster (an ally of its own, however it lands) and every allied
@@ -838,7 +836,7 @@ export interface FirewallAbility extends AbilityCommon {
  * or leaps passes over it too. It cannot be broken.
  */
 export interface FaultLineAbility extends AbilityCommon {
-  /** Fraction of the wind-up spent on the floor before leaping until release. */
+  /** Fraction of the wind-up spent on the floor before leaping until release: in the air nothing reaches him (ADR 0067). */
   takeoffShare: number;
   kind: "faultLine";
   range: number;
@@ -1082,8 +1080,6 @@ export interface ScurryAbility extends AbilityCommon {
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
-  /** Immaterial frames (ADR 0047). */
-  immaterial?: ImmaterialSpec;
   distance: number;
   duration: number;
   cone: { range: number; halfAngleDeg: number; onHit: OnHit };
@@ -1256,6 +1252,8 @@ export interface FakeOutAbility extends AbilityCommon {
  */
 export interface MirrorsAbility extends AbilityCommon {
   kind: "mirrors";
+  /** Immaterial frames (ADR 0047): the end of the wind-up, before she is one of the copies. */
+  immaterial?: ImmaterialSpec;
   maxRange: number;
   radius: number;
   count: number;

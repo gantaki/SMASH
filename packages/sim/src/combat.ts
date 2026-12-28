@@ -17,7 +17,7 @@ import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, airborneCast, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, raised, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -215,8 +215,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
   if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
-  // Ground hits, including control without damage, pass under a perch or a jump during wind-up.
-  if (opts.ground && target !== "orb" && (hasStatus(target, "perch") || airborneCast(target))) return false;
+  // Ground hits, including control without damage, pass under a perch. (Who is in a jump is out of reach of everything.)
+  if (opts.ground && target !== "orb" && hasStatus(target, "perch")) return false;
   // A raised shield (BlockAbility) stops a direct hit from in front whole, before anything else is asked: no damage,
   // nothing it carries (a status, a shove, a pull), a touch that deals nothing included. A blow is punished.
   if (source && target !== "orb" && target.kind === "champion" && source.team !== target.team && !target.dead && inBlockArc(target, opts)) {
@@ -1218,7 +1218,7 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
  * stands for nobody carries nothing: its own side's shots pass through it.
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  // A champion in its immaterial frames is not there to be hit (ADR 0047): a shot flies on through it.
+  // A champion in the air (ADR 0067) or in its immaterial frames (ADR 0047) is not there to be hit: a shot flies on.
   const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || (isEffigy(u) && u.kind === "companion" && u.target >= 0)) && !isImmaterial(u));
   // A spirit sitting on a champion is on its back (the `spirit` command): of the two, what reaches both in one tick
   // (a fast shot from behind) meets the spirit. It comes before its host here, where the first one touched is taken.

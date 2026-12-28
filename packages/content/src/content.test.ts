@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_WEAK, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, DETAIL_MAX_LENGTH, DETAILS_MAX_LINES, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type ProjectileAbility, type StatusId, type StatusSpec } from "./index.ts";
+import { flightTime, ABILITY_SLOTS, ARENA_WALL, IMMATERIAL_PHASES, immaterialOf, immaterialTime, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_WEAK, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, DETAIL_MAX_LENGTH, DETAILS_MAX_LINES, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_DESCRIPTION_MAX_LENGTH, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type ProjectileAbility, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -768,8 +768,14 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
     }
   });
 
-  it("go to every leap, blink and switch", () => {
-    for (const { a } of every) if (a.kind === "leap" || a.kind === "blink" || a.kind === "switch") expect(immaterialOf(a), `${a.id}: a ${a.kind} without frames`).toBeDefined();
+  it("go to every teleport of a champion's own: 0.2 to 0.3 s, the owner's calls aside", () => {
+    for (const { a } of every) {
+      if (a.kind !== "blink" && a.kind !== "switch" && a.kind !== "mirrors") continue;
+      expect(immaterialOf(a), `${a.id}: a ${a.kind} without frames`).toBeDefined();
+      if (OWNER_FRAMES[a.id] !== undefined) continue;
+      expect(immaterialTime(a), a.id).toBeGreaterThanOrEqual(0.2 - 1e-9);
+      expect(immaterialTime(a), a.id).toBeLessThanOrEqual(0.3 + 1e-9);
+    }
   });
 
   it("are said in the description, and only where there are some (an EX says them only if they are not its button's)", () => {
@@ -782,6 +788,24 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
       }
       expect(says, `${a.id}: says *Immaterial* exactly when it has frames`).toBe(!!immaterialOf(a));
     }
+  });
+});
+
+describe("in the air (flightTime, ADR 0067)", () => {
+  it("is said in the description exactly where the ability jumps, and an EX does not repeat it", () => {
+    for (const c of championList) {
+      for (const base of Object.values(c.abilities)) {
+        if (!base) continue;
+        expect(base.description.includes("*Airborne*"), base.id).toBe(flightTime(base) > 0);
+        if (base.ex) expect(base.ex.description.includes("*Airborne*"), base.ex.id).toBe(flightTime(base.ex) > 0 && flightTime(base) === 0);
+      }
+    }
+  });
+
+  it("is a jump's own: Krom's is his wind-up less the time he is still on the floor", () => {
+    const line = abilityById("cairn.faultLine")!;
+    expect(flightTime(line)).toBeCloseTo(0.64);
+    expect(flightTime(abilityById("cairn.ram")!)).toBe(0);
   });
 });
 

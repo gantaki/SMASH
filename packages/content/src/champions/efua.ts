@@ -82,8 +82,9 @@ export const efua: Champion = {
     mobility: {
       kind: "blink",
       id: "efua.shroud",
-      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
-      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
+      // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment, and for a
+      // moment more as she comes back: 0.25 s in all.
+      immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0, after: 0.1 },
       name: "Shroud",
       description: "After {0.2 s}, *Immaterial*, blinks {7.5 m} and leaves {40%} [slow] ({1.2 s}) on enemies within {2.8 m}. Aimed at the *Spirit*: blinks to it ({15 m}); if it hangs, they swap.",
       details: [

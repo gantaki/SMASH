@@ -4,13 +4,26 @@ import type { Ability, CompanionDef, ImmaterialSpec } from "./types.ts";
 export const IMMATERIAL_PHASES = {
   blink: "windup",
   switch: "windup",
-  leap: "travel",
+  // A hall of mirrors: gone before she is one of the copies.
+  mirrors: "windup",
   dash: "travel",
   scurry: "travel",
-  recoil: "travel",
   // A split double's step apart (the `double` command's `split`).
   companionCommand: "travel",
 } as const satisfies Partial<Record<Ability["kind"], ImmaterialSpec["phase"]>>;
+
+/**
+ * Seconds the ability holds its caster in the air by a jump of its own (ADR 0067), 0 for one that never leaves the
+ * ground: a leap, a jump back, Krom's jump over his own fault line, a counter's vault. All of it is out of reach, so
+ * a description says `*Airborne*` exactly where this is more than 0.
+ */
+export function flightTime(a: Ability): number {
+  if (a.kind === "leap") return a.duration;
+  if (a.kind === "recoil") return a.arc ? a.duration : 0;
+  if (a.kind === "faultLine") return (a.castTime ?? 0) * (1 - a.takeoffShare);
+  if (a.kind === "counter") return a.vault?.duration ?? 0;
+  return 0;
+}
 
 /** The ability's immaterial frames, if it has any. */
 export const immaterialOf = (a: Ability): ImmaterialSpec | undefined => ("immaterial" in a ? a.immaterial : undefined);

@@ -207,7 +207,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (!D.hit) {
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
+      if (Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
       // A charge that throws (DashAbility.onHit, `knockback.over`): it stops at the first body it meets, the orb
       // included, and the blow throws it over the charger.
       if (a.onHit.knockback?.over !== undefined) {
@@ -293,7 +293,7 @@ function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scur
   const shoved = (S.shoved ??= []);
   for (const t of hittables(ctx, u.team)) {
     const id = t === "orb" ? SHOVED_ORB : t.id;
-    if (shoved.includes(id) || (t !== "orb" && t.kind === "champion" && t.leap)) continue;
+    if (shoved.includes(id)) continue;
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
     shoved.push(id);
@@ -401,7 +401,7 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   const dz = R.vz / speed;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
-    if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
     // Thrown the way the ball rolls.
     if (applyOnHit(ctx, t, a.onHit, u, pos.x - dx, pos.z - dz, { directed: true }) && t !== "orb") ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
     return endRoll(ctx, u);

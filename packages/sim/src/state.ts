@@ -1661,6 +1661,13 @@ export function airborneCast(u: Unit): boolean {
   return a?.kind === "faultLine" && u.cast.time <= u.cast.total * (1 - a.takeoffShare);
 }
 
+/**
+ * In the air of a jump, from the take-off to the landing: a leap of its own, a jump back, a counter's vault, a throw by an
+ * ally, a jump pad's (all of them `leap`), or a jump during a cast. Nothing reaches it there (ADR 0067, immaterial.ts).
+ * Not a champion an enemy throws or lifts (`forced`), nor one up on a perch or floating, which can still be shot.
+ */
+export const isJumping = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || airborneCast(u));
+
 export function spotlightBlink(u: ChampionUnit) {
   const slot = u.cast?.slot ?? u.reappear?.slot;
   const a = slot && abilityOf(u, slot);
@@ -1688,7 +1695,7 @@ function absentInSpotlight(u: ChampionUnit): boolean {
  * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
  */
 export const offGround = (u: Unit): boolean =>
-  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || airborneCast(u) || absentInSpotlight(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
+  u.inside >= 0 || (u.kind === "champion" && (isJumping(u) || absentInSpotlight(u) || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {

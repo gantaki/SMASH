@@ -6,7 +6,7 @@
 import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -351,9 +351,10 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     this.sheet.classList.toggle("ex-on", exHeld);
-    // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups.
+    // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups (one in the air or gone goes
+    // through: ADR 0067).
     const casting = !!me.cast && me.cast.slot !== "primary" && (me.cast.total >= 0.45 || !!me.cast.charge)
-      && !me.dead && me.cancelLock <= 0 && this.sheet.hidden;
+      && !me.dead && me.cancelLock <= 0 && !isImmaterial(me) && this.sheet.hidden;
     if (this.cancelHelp.hidden === casting) this.cancelHelp.hidden = !casting;
     // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
     // is held, a full mouth's spit).
