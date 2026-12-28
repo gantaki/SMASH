@@ -93,10 +93,8 @@ export const latch: Champion = {
       {
         kind: "leap",
         id: "latch.pounce",
-        // Immaterial frames (ADR 0047): high in the air, the second leap too: out of reach but for the take-off and the landing.
-        immaterial: { phase: "travel", skipStart: 0.08, skipEnd: 0.08 },
         name: "Pounce",
-        description: "Leaps up to {6 m}, *Immaterial* midway: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
+        description: "Leaps up to {6 m}, *Airborne*: {10 damage} and a fading {50%} [slow] within {1.8 m}. Again in {2 s}: a {5 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, [stun] {0.7 s}.",
         details: [
           "Off a wall means from a [perch], or within {1.2 m} of a tall wall and aimed away from it. Crates and barriers do not count.",
           "Aimed within {1 m} of his *Grapple Stake*, either leap ends on top of it: [perch] for {1.5 s}, no blow.",
@@ -138,13 +136,12 @@ export const latch: Champion = {
       kind: "counter",
       id: "latch.backflip",
       name: "Backflip",
-      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults over the attacker to land behind it, [empowered] until used. If it is past {13 m}, he hops toward his aim.",
+      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults behind the attacker, *Airborne*, [empowered] until used. If it is past {13 m}, he hops toward his aim.",
       details: [
         "The attacker takes no damage and no [stun]: the answer is the heavy *Fang* from behind.",
         "A shot or a strike that shoves breaks the stance and lands in full. A ground strike lands and leaves it up.",
         "The hop toward his aim is {3 m} and gives [empowered] too.",
         "In the stance he cannot walk, attack or use his other buttons, R included.",
-        "Unlike in *Pounce*, he can be hit in the air.",
       ],
       icon: "backflip",
       cooldown: 11,

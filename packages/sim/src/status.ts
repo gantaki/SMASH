@@ -278,8 +278,8 @@ export function endRoll(ctx: Ctx, u: Unit): void {
 }
 
 /**
- * Takes no damage right now: invulnerable, braced, or in its immaterial frames (immaterial.ts, ADR 0047; what can be
- * hit leaves those out as well, `hittables`, so a shot flies through instead of being spent).
+ * Takes no damage right now: invulnerable, braced, in the air or in its immaterial frames (immaterial.ts; what can be
+ * hit leaves the last two out as well, `hittables`, so a shot flies through instead of being spent).
  */
 export function isInvulnerable(u: Unit): boolean {
   if (hasStatus(u, "invulnerable") || isImmaterial(u)) return true;

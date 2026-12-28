@@ -603,7 +603,7 @@ export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
 function touched(c: CompanionUnit, enemies: Unit[]): Unit | undefined {
-  return enemies.find((e) => !(e.kind === "champion" && e.leap) && !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
+  return enemies.find((e) => !isImmaterial(e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
 }
 
 /**
@@ -762,7 +762,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
       // (Nor one in its immaterial frames, ADR 0047: it rolls through, and meets it again if it is still there after.)
-      if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
+      if (c.rolledOver.includes(e.id) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       c.rolledOver.push(e.id);
       // Thrown the way the boulder rolls.
@@ -877,7 +877,7 @@ function toss(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   if (state.phase === "fight") {
     for (const e of enemies) {
       // (Over one in its immaterial frames, ADR 0047, or in the air.)
-      if ((e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
+      if (isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       applyOnHit(ctx, e, spec.onHit, c, c.x - c.rollX, c.z - c.rollZ, { directed: true });
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
@@ -967,7 +967,7 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   c.face = Math.atan2(p.dx, p.dz);
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
-      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap) || isImmaterial(e)) continue;
+      if (f.hit.includes(e.id) || isImmaterial(e)) continue;
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       f.hit.push(e.id);
       flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);

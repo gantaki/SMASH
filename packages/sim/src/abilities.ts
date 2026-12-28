@@ -41,6 +41,7 @@ import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeD
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import { burstOnHit, burstingSpirit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
+import { isImmaterial } from "./immaterial.ts";
 import type { Ctx } from "./context.ts";
 import { recordRelease, recordSpend } from "./stats.ts";
 import type { DenyReason } from "./events.ts";
@@ -51,7 +52,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, spotlightBlink, airborneCast, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, spotlightBlink, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -78,6 +79,12 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
 /** A counter is up (a Backflip, a Fake Out): the champion stands and waits for the blow, and no button of its own works, R included. */
 const inCounter = (u: ChampionUnit): boolean => !!u.fakeOut || hasStatus(u, "counter");
 
+/**
+ * A wind-up out of reach (in the air, gone) goes through (ADR 0067): it has paid nothing yet, so called off or switched
+ * for another button it would be a dodge for free.
+ */
+const committed = (u: ChampionUnit): boolean => !!u.cast && isImmaterial(u);
+
 /** Without a new press this is the ordinary idle check, also used by bots and held LMB.
  * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
 export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
@@ -85,6 +92,7 @@ export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: Ability
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   const active = u.cast ?? u.channel ?? u.burst;
   if (!active) return u.recovery <= 0;
+  if (committed(u)) return false;
   if (!fresh || rules.castPriority[fresh] <= rules.castPriority[active.slot]) return false;
 
   // The wind-up is unpaid. Once a channel or volley fires, its cost and any hits already out stand.
@@ -493,7 +501,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
  * cut short comes down where it is, its cooldown spent.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  if (spotlightBlink(u)) return false;
+  if (spotlightBlink(u) || committed(u)) return false;
   const bristling = hasStatus(u, "bristle") || hasStatus(u, "block");
   const flying = hasStatus(u, "hover");
   if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling && !flying)) return false;
@@ -809,7 +817,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (t !== "orb" && airborneCast(t)) continue;
       const distance = Math.hypot(pos.x - cx, pos.z - cz);
       if (distance >= radius + pos.radius * rules.areaBodyFactor) continue;
       if (ctx.state.obstacles.some(o => o.alive && OBSTACLES[o.kind].tall && OBSTACLES[o.kind].body === "hard" && segmentHitsObstacle(o, u, pos, 0))) continue;
@@ -1074,7 +1081,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     };
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (t !== "orb" && airborneCast(t)) continue;
       const c = across(pos.x, pos.z);
       if (c.end >= a.hitHalfWidth + pos.radius * rules.areaBodyFactor) continue;
       // Thrown straight away from the line: the blow comes from the nearest point on it (a hair to the other side for

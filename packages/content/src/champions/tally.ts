@@ -140,10 +140,8 @@ export const tally: Champion = {
     mobility: {
       kind: "recoil",
       id: "tally.kickback",
-      // Immaterial frames (ADR 0047): thrown back out of reach in the middle of the jump (the blast ahead is before it).
-      immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
       name: "Kickback",
-      description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Immaterial* midway, and reloads. Pushes *Ticker* forward on hit.",
+      description: "A {0.2 s} wind-up, then a blast ({3.5 m}, {8 damage}, *Knockback* {3 m}). Jumps {7 m} back over walls, *Airborne*, and reloads. Pushes *Ticker* forward on hit.",
       details: [
         "She jumps straight away from the cursor, always the full {7 m} unless the arena ends sooner.",
         "The drum is full even in the middle of a [reload], and starts from {3 damage} again.",

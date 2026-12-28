@@ -91,13 +91,12 @@ export const solara: Champion = {
         name: "Sunrise",
         icon: "sunrise",
         description:
-          "Leaps up to {7 m}, *Immaterial* midway. Landing deals {8 damage} within {2.5 m} and restores {5 health} per enemy champion hit.",
+          "Leaps up to {7 m}, *Airborne*. Landing deals {8 damage} within {2.5 m} and restores {5 health} per enemy champion hit.",
         details: [
           "Leaps over walls and enemies.",
           "The orb and an enemy's R take the damage but give no health.",
           "Landing on two champions gives back what a charged *Solar Bloom* costs.",
         ],
-        immaterial: { phase: "travel", skipStart: 0.1, skipEnd: 0.1 },
         maxRange: 7,
         duration: 0.5,
         landing: { radius: 2.5, onHit: strike },

@@ -98,13 +98,14 @@ export const pyra: Champion = {
         kind: "blink",
         id: "pyra.blink",
         sfx: { fire: "ember_step" },
-        // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment.
-        immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0 },
+        // Immaterial frames (ADR 0047): she fades out over the wind-up, gone after its first moment, and for a
+        // moment more as she comes back: 0.25 s in all.
+        immaterial: { phase: "windup", skipStart: 0.05, skipEnd: 0, after: 0.1 },
         name: "Blink",
-        description: "A {0.2 s} wind-up, then blinks up to {8 m} towards the cursor. *Immaterial* as she fades.",
+        description: "A {0.2 s} wind-up, then blinks up to {8 m} towards the cursor. *Immaterial* on the way.",
         details: [
           "The landing point follows the cursor until the wind-up ends. Walls do not stop her.",
-          "Only the first instant of the wind-up can be interrupted: once *Immaterial*, she takes no hits and no control.",
+          "Only the first instant of the wind-up can be interrupted: once *Immaterial*, she takes no hits and no control until {0.1 s} after she lands.",
         ],
         icon: "blink",
         cooldown: 7,

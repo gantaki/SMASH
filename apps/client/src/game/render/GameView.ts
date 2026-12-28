@@ -1319,14 +1319,14 @@ export class GameView {
   /**
    * How see-through a champion that is drawn at all is (the fog hides it when it is out of sight): veiled, see-through
    * for its own side and a shimmer for an enemy that makes it out all the same (an Owl); in its immaterial frames (ADR 0047), faded out over a blink's
-   * wind-up, see-through on a dash and as it comes back after a blink with frames after it, for both sides. A leap shows
-   * its frames by being up in the air.
+   * wind-up, see-through on a dash and as it comes back after a blink with frames after it, for both sides. A jump needs
+   * nothing: that nothing reaches it is shown by being up in the air (ADR 0067).
    */
   private veilLook(u: ChampionUnit): VeilLook {
     if (u.dead) return "none";
     const veil: VeilLook = !hasStatus(u, "veil") ? "none" : u.team === this.viewerTeam ? "ghost" : "shimmer";
     const phase = immaterialPhase(u);
-    const frames: VeilLook = phase === "windup" ? "gone" : (phase === "travel" && !u.leap) || phase === "after" ? "ghost" : "none";
+    const frames: VeilLook = phase === "windup" ? "gone" : phase === "travel" || phase === "after" ? "ghost" : "none";
     return fainterLook(veil, frames);
   }
 
@@ -3156,7 +3156,7 @@ export class GameView {
           const u = unit(e.unit);
           if (u && this.unseen(state, u)) break;
           if (e.outlived) {
-            // Outlived (invulnerable, or immaterial in a leap or a blink: ADR 0047): the candle only goes out, a thread
+            // Outlived (invulnerable, in a jump or immaterial: ADR 0047, 0067): the candle only goes out, a thread
             // of wax smoke over where it hung, and a soft hiss instead of the blast.
             p.emit(e.x, 2.8, e.z, { n: 14, spd: 1.2, up: 0.9, vy: 0.8, col: WAX[0], col2: WAX[1], life: 0.6, size: 0.35, drag: 2, jit: 0.25 });
             this.sound("hex_fade", e.x, e.z, 0.75, e.unit, focus(e.source));

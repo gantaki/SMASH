@@ -586,6 +586,8 @@ describe("Efua: Shroud", () => {
     expect(isImmaterial(a)).toBe(true);
     s.run(TICK_DT * 4);
     expect(a.x).toBeCloseTo(-5 + shroud.maxRange, 3);
+    expect(isImmaterial(a), "still coming back").toBe(true);
+    s.run(shroud.immaterial!.after!);
     expect(isImmaterial(a)).toBe(false);
     expect(hasStatus(a, "haste")).toBe(false);
     expect(hasStatus(b, "slow")).toBe(true);

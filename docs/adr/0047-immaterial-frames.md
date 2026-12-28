@@ -1,6 +1,7 @@
 # ADR 0047: Immaterial frames
 
-Status: accepted (6 December 2026, the owner's call: "we make the game for Battlerite's players").
+Status: accepted (6 December 2026, the owner's call: "we make the game for Battlerite's players"). Amended by
+[ADR 0067](0067-in-the-air-out-of-reach.md): a jump is out of reach all the way and has no frames of its own.
 
 ## Context
 

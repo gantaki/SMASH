@@ -29,6 +29,8 @@ export const RU_TERMS: Readonly<Record<string, string>> = {
   неудержимы: "Unstoppable",
   неудержимым: "Unstoppable",
   неудержимой: "Unstoppable",
+  "в воздухе": "Airborne",
+  "в полёте": "Airborne",
   бесплотность: "Immaterial",
   бесплотности: "Immaterial",
   бесплотен: "Immaterial",

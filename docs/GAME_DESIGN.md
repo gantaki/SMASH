@@ -9,7 +9,7 @@ Where things are written:
 | File | What it holds |
 |---|---|
 | `GAME_DESIGN.md` (this file) | Vision, the match, controls and feel, resources, what a kit is made of, the roster, the roadmap |
-| [`MECHANICS.md`](MECHANICS.md) | Ability kinds, status effects, knockback and the slam, immaterial frames |
+| [`MECHANICS.md`](MECHANICS.md) | Ability kinds, status effects, knockback and the slam, what is out of reach (immune, airborne, immaterial) |
 | [`ARENAS.md`](ARENAS.md) | The stone arena, obstacles, fog of war, the mechanics lab, the other arenas, sudden death |
 | [`champions/`](champions/) | One page per champion: its kit, its numbers, its R, its open points |
 | [`ADDING_CONTENT.md`](ADDING_CONTENT.md) | Recipes: a champion, an ability kind, a companion, a shove, an obstacle kind |
@@ -326,7 +326,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | Base speed 3.4–4.2 units/s; a ranged basic attack reaches about 2.1 s of walking | **6.6 m/s for every champion** ([ADR 0052](adr/0052-no-speed-or-weight-stats.md)); Fire Bolt reaches 11 m, about 1.7 s of walking |
 | Every attack has a wind-up, walked through slower | The same. Every attack has a cast bar, every one but the basic attack a ground telegraph for its caster; the other side sees only an area cast on the ground ("Readability rules"). How much of the run each kind keeps: "Character design guide" |
 | Basic shots fly at about 5× walking speed, nukes 6–9× | The same ratios: basic shots 30–36 m/s (Chanchu's double-size Spitball 26), skill-shots 30–40, big ones 38–48. A shot moves at most 0.8 m a tick, which the thinnest wall and the smallest body still catch (`content.test.ts`) |
-| Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), with immaterial frames ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames") |
+| Space: about 0.1 s cast, 8.5 s cooldown, immaterial for part of it | Blink (0.2 s, 7 s), Leap (0.55 s in the air, 8 s), the whole leap and 0.2–0.3 s of a blink out of reach ([`MECHANICS.md`](MECHANICS.md) "Out of reach") |
 | A knockback leaves at 2.5× its average speed and eases to a stop | The same curve (`rules.shove.launch`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace |
 | A kill slows the game | The same ("Death slow motion") |
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
@@ -340,7 +340,8 @@ Rules that follow from this:
   a strong knockback, pull) costs nothing but the time.
 - The tick rate is **60 Hz** and rendering interpolates between ticks, so input never waits more than one frame.
 - **Cast cancelling (C)** aborts your own wind-up or channel. A cancelled wind-up costs nothing; a cancelled channel is
-  not refunded. The cancel has a 1 s cooldown, so it is a feint, not a stutter-step.
+  not refunded. The cancel has a 1 s cooldown, so it is a feint, not a stutter-step. It does not work in the air
+  or while gone ([ADR 0067](adr/0067-in-the-air-out-of-reach.md)): that would be a free dodge.
 - **A slow fades**: it starts at full strength and wears off linearly. Slows do not stack: the stronger one at the
   moment of the hit wins.
 - **A haste beats any slow.** While a haste lasts, no slow touches its champion: the slow's clock still runs, and if
@@ -585,7 +586,7 @@ defaults, not laws: break one only when the kit still has an escape, a defensive
 |---|---|---|---|---|
 | primary | LMB | Basic attack: spammable, the main energy source | projectile, melee cone, ground smash | 0.2–0.7 s, after a 0.15–0.4 s wind-up |
 | secondary | RMB | **The heavy hit** and the kit's signature: a landed shot wins a trade by its damage ("RMB is the heavy hit") | heavy projectile, a shot that carries a status, a shove or a pull, bash, raised wall | 4–6 s for a shot, up to 7 with a shove or a pull |
-| mobility | Space | Escape or repositioning | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
+| mobility | Space | Escape or repositioning, and the kit's dodge ("How a kit dodges") | blink, leap, charge, scurry, roll, recoil | 5.5–9 s |
 | q | Q | **Defence**: the answer to the enemy's move | counter, a frontal shield, shield with a shove, brace, veil, a stance that guards one side, a well that eats shots, a purge with a sprint, a shove placed at a point after a short delay | 9–10 s |
 | e | E | **Control**: holds, moves or shuts down the enemy ("E is control") | delayed area with a status, control shot, grab or shove, zone or wall that leaves a status | 7–10 s |
 | companion | R / middle mouse | Puts the kit's own thing on the field with one command ("R"); 25 energy | sentry, pounce, roll, post, well, mine, lantern, fork, circle, gate, rider, double, stake | 10–15 s |
@@ -780,6 +781,35 @@ Open:
   ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 and the
   ball hits for 10; if it is still too much, the next is the ball's knockback (3.5 m → 3 m).
 
+### How a kit dodges
+
+A dodge is a moment when the champion is not there to be hit: a shot flies on, a blow and a blast miss, a burn does not
+tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
+[ADR 0067](adr/0067-in-the-air-out-of-reach.md)). Every kit picks one form for its Space; the form decides the rest.
+
+| Form | Out of reach | Now | Cooldown |
+|---|---|---|---|
+| **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Sunrise, Kickback | 6–8 s |
+| **A teleport** (*Immaterial*) | 0.2–0.3 s round the move, never its first moment (it can be interrupted there) | Blink, Flit, Slip Stitch, Shroud, Disassemble, Switch. Slip (0.6 s) and Moonbeam (0.7 s) are the owner's exceptions | 6.5–8.5 s |
+| **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
+| **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
+| **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
+
+- **A jump is a defence, whatever button it is on.** Its price is the cooldown. On a button that also strikes (Fault Line:
+  0.64 s in the air and a stun) it is dearer than either alone, starts with a moment on the ground when it can be
+  stopped, and is counted beside the kit's Space and Q ("One hard defensive tool").
+- **Too strong? Shorten the air time or raise the cooldown.** Never let a champion be hit while the model is in the air:
+  the player sees a jump and reads a dodge.
+- **It is punished where it lands.** The landing spot is chosen at the press, and the champion is there to be hit the
+  moment it is down: the landing blow does not come with protection.
+- **No free dodge.** From the moment it is out of reach, a wind-up cannot be cancelled or switched for another button.
+- **A teleport that hides which one is real** (Jana's) is out of reach before the move, not after it: fading back in would
+  give her away.
+- **Being thrown is not a dodge.** An enemy tossed or held overhead can be hit; an ally thrown by a friend, or anyone off a
+  jump pad, is Airborne.
+- **Never use `invulnerable` for a jump or a teleport.** The three are different promises to the one shooting: IMMUNE
+  says "do not waste it", a jump and a teleport say "aim where they land".
+
 ### Character design guide
 
 Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYLE.md); the steps to add one are in
@@ -810,8 +840,8 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   strong is for the one the kit's wall play is built on, and it is paid for like one: a wind-up, a cooldown, a telegraph.
   Pick the job first, then a distance well inside its band, never just over or under the line. A shove with a `falloff`
   is strong only as far as its distance holds (Fanfire), which is worth designing on purpose.
-- **Decide the escape's immaterial frames** ([`MECHANICS.md`](MECHANICS.md) "Immaterial frames"): a leap, a blink or a
-  switch has them, a dash that only gets away should, a move whose body is the blow does not.
+- **Decide how the kit dodges** ("How a kit dodges"): a jump, a teleport, a dash that gets away, or none, and then what it
+  has instead.
 - **One hard defensive tool, not two, unless defence is what the champion is.** A kit with a counter and a shield and an
   escape has no weakness to play around. A veil counts as the defensive tool. A champion whose concept is defence may
   have two defensive buttons (Hystrix: a stance and a guarded roll), if the kit names what its defence does *not* cover
