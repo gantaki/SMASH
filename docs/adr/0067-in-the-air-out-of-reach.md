@@ -19,7 +19,8 @@ immune, immaterial, in the air.
 ## Decision
 
 1. **Three words, two rules.**
-   - **Immune** (the `invulnerable` status, a brace): it stands there. A shot hits it and is spent, and does nothing. It
+   - **Immune** (the `invulnerable` status: Tenebra's Melt; Krom's Stoneskin is not, it is unstoppable with a shield):
+     it stands there. A shot hits it and is spent, and does nothing. It
      has a tag over the head.
    - **Airborne**: in a jump. There is nobody there to hit: a shot flies on, a blow, a blast and a ground strike miss, a
      burn's tick and a doom do nothing, no control takes hold. No tag: the height says it.

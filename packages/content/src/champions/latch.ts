@@ -136,7 +136,7 @@ export const latch: Champion = {
       kind: "counter",
       id: "latch.backflip",
       name: "Backflip",
-      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults over it, *Airborne*, to land behind, [empowered] until used. If it is past {13 m}, he hops toward his aim.",
+      description: "A [counter] stance for {0.8 s}. The next direct hit is blocked: he vaults behind the attacker, *Airborne*, [empowered] until used. If it is past {13 m}, he hops toward his aim.",
       details: [
         "The attacker takes no damage and no [stun]: the answer is the heavy *Fang* from behind.",
         "A shot or a strike that shoves breaks the stance and lands in full. A ground strike lands and leaves it up.",

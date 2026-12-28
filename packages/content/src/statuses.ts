@@ -74,6 +74,7 @@ export type StatusId =
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
  * - debuff: harmful but not control. Ignored only by an invulnerable unit.
+ *   (Both miss a champion in the air or gone in a teleport, which is not a status: ADR 0067.)
  * - buff, stance: helpful. Always taken. A stance belongs to the ability slot that put it on.
  * A cleanse removes control and debuffs.
  */
@@ -306,7 +307,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   empowered: { category: "buff", stacking: "replace", blocks: {}, description: "The next strike that can use it is its heavy version.", label: "power", color: "#ffe066", rank: 2 },
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
   unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, mote: "feet", description: "Ignores all control, knockback and pulls.", label: "steady", color: "#ff9457", rank: 3 },
-  /** Takes no damage, no control and no debuffs. */
+  /**
+   * Stands there and takes nothing: a shot hits it and is spent, with no damage, no control and no debuff. Not what a
+   * champion in a jump or a teleport has: that one is not there to be hit, and it is no status (ADR 0067, `isImmaterial`
+   * in the sim).
+   */
   invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, description: "Hits land but do nothing: no damage, no control, no debuffs.", label: "immune", color: "#e6f0ff", rank: 3 },
   /**
    * Damage reduction: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from

@@ -236,17 +236,17 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `surge` | SURGE (2) | buff | most | Fills the energy bar by `amount` a second, on top of what the dais gives. Champions only | Efua's Spirit on her or an ally |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
 | `shield` | none (0) | buff | strongest | A smaller one never takes the place of what is left of a bigger one. Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp |
-| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
-| `invulnerable` | IMMUNE (3) | buff | longest | No damage, no control, no debuffs | Melt; a brace counts as it |
+| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull; damage lands | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
+| `invulnerable` | IMMUNE (3) | buff | longest | It stands there and hits land on it (a shot is spent), but do nothing: no damage, no control, no debuffs. Not a dodge: a champion in a jump or a teleport is out of reach, with no status ("Out of reach") | Melt; a brace counts as it, but for Stoneskin |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; powers every basic attack; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen by enemies, however close; ends on control that shuts abilities | Broth Steam, Fake Out's step |
-| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever | Flight (test kit) |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback or pull); attacks and casts as ever. Not Airborne: shots and blows hit it | Flight (test kit) |
 | `bristle` | SPINES (3) | stance | replace | Direct hits from inside the arc take its `reduction` less off and are answered; no attack or cast; ends on control that shuts abilities | Bristle, Barbed Bristle |
 | `block` | BLOCK (3) | stance | replace | Hits from inside the arc are stopped whole: no damage, control or shove; no attack or cast; ends on control that shuts abilities | Shield Wall, Wax Seal |
 | `reload` | RELOAD (3) | stance | replace | The drum is empty and filling: no basic attack. Nothing ends it early but a recoil that `reloads`: no cleanse, no immunity | Six-Shooter, Fanfire |
-| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
+| `perch` | PERCH (2) | stance | replace | Up on top of what it clings to (beside the arena wall): cannot walk (turns and casts); no shove, pull or drag; zones, rifts and ground strikes do not reach it, shots and blows do: it is not Airborne (the wall under it does not stop a shot headed for it). It is above the walls (`overWalls`): sees and is seen over them within reach. The basic attack's button drops it to the spot it came up from, a leap leaves from it any way | Dragline, Pounce onto a stake |
 
 Every row also says what the status does in a line for the player (`description`, no numbers: the ability gives
 them; its Russian in `i18n/ru/statuses.ts`): the menu shows it in a popup over the status in a description.
@@ -258,6 +258,10 @@ The tag colours of `frog`, `lure`, `bubble`, `jinx` and `tied` are placeholders,
 - **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable
   channel or charge); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control
   and debuffs.
+- **In the air and gone are not statuses.** A champion in a jump (Airborne) or in the frames of a teleport (Immaterial)
+  takes no control and no debuff, as an immune one, and is not even hit; it has no row here, no tag and no time to run
+  down: the action it is in says it ("Out of reach"). What it already carries runs on: a slow or a burn counts its time
+  down in the air, the burn's ticks deal nothing, a doom that goes off there is outlived. Buffs from its own side take.
 - **Stacking.** *longest* keeps the longer duration. *strongest* keeps whichever is stronger at this moment, so a light
   snare never replaces a heavy slow; of two equal, the longer. *most* keeps the one with more left to give (`amount` ×
   seconds left) and never resets the clock of its ticks: a small burn never puts a big one out, and a puddle that puts
@@ -283,7 +287,7 @@ The tag colours of `frog`, `lure`, `bubble`, `jinx` and `tied` are placeholders,
 - **Stances** come only with their own ability kind (`reload` with a magazine); content cannot put one on a hit or a
   buff (`content.test.ts`).
 - **Companions** can be under stun, root, disarm, slow, adrift, sleep, revealed, blind, weaken, haste, unstoppable,
-  invulnerable and guard, and nothing else.
+  invulnerable and guard, and nothing else. Airborne is a champion's: a companion thrown by a jump pad can be hit.
 - **Battlerite's control** ([BATTLERITE_REFERENCE.md](BATTLERITE_REFERENCE.md)): its incapacitate is our `sleep`, its
   panic our `fear` (ours does not break on damage), its petrify our `bubble`, its polymorph our `frog`, its spell block
   close to our `jinx`, its time bomb our `doom`. Not here yet: a knock-up, a slow that grows into a freeze, a debuff
@@ -436,7 +440,7 @@ Three things that look alike and are not ([ADR 0067](adr/0067-in-the-air-out-of-
 
 | | What it is | A shot | Shown by |
 |---|---|---|---|
-| **Immune** | The `invulnerable` status or a brace (Stoneskin, Melt) | Hits and is spent, does nothing | The tag over the head |
+| **Immune** | The `invulnerable` status (Melt), or a brace that gives no shield of its own. Not Stoneskin: that is STEADY and a shield, and damage gets through | Hits and is spent, does nothing | The tag over the head |
 | **Airborne** | In a jump, from the take-off to the landing | Flies on, to whoever stands behind | The height |
 | **Immaterial** | Gone, for a moment of a teleport or a dash that gets away ([ADR 0047](adr/0047-immaterial-frames.md)) | Flies on | The model faded out |
 
