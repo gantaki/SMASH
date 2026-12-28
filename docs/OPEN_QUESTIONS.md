@@ -100,6 +100,24 @@ seeds:
   its place: **no bot presses R again** (no yank in 2,970 matches), puts the Spirit on itself or knows of `surge`. So her numbers here are low
   for what the kit can do.
 
+Everyone against everyone on that version, the same way (190 pairings, 3,800 matches on normal, 1,900 on hard):
+
+| | Normal | Hard | | Normal | Hard |
+|---|---:|---:|---|---:|---:|
+| Lune | 83% | 70% | Zari | 42% | 54% |
+| Tala | 75% | 78% | Ferro | 40% | 48% |
+| Pyra | 78% | 75% | Trill | 47% | 39% |
+| Senba | 72% | 79% | Jana | 49% | 35% |
+| Borza | 74% | 73% | Phalena | 37% | 42% |
+| Chanchu | 68% | 74% | Grakk | 32% | 29% |
+| Hystrix | 66% | 76% | Gochu | 26% | 16% |
+| Rosmar | 66% | 63% | Atrax | 22% | 9% |
+| Efua | 59% | 67% | Krom | 11% | 9% |
+| Tenebra | 48% | 56% | Solara | 4% | 6% |
+
+- **Nobody stands alone at the top now**: five ranged kits within ten points of each other. The floor is what it was: Solara wins no
+  pairing, Krom hardly any, Gochu and Atrax beat only the bottom of the table and one or two more.
+
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 ## Open questions
