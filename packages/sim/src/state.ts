@@ -1099,6 +1099,8 @@ export interface BotState {
   think: number;
   strafe: 1 | -1;
   strafeTime: number;
+  /** The turn it is walking to round what hides the enemy, and the seconds until it looks for the way again (bot.ts `wayTo`). */
+  way?: { x: number; z: number; time: number };
   dodgeX: number;
   dodgeZ: number;
   dodgeTime: number;

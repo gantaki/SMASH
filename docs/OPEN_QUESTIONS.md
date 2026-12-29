@@ -44,7 +44,7 @@ his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no e
 
 **28 December 2026.** All 190 duels, both starting sides, after Chanchu's Spitball was doubled in size and slowed
 (r 0.8, 26 m/s). Normal bots: 24 matches a pairing over the six arenas (4,560). Hard bots: 12 a pairing (2,280). **Mill
-Quay is left out of every number below** (20 and 10 matches a pairing without it): the bots break on it, see the end.
+Quay is left out of every number below** (20 and 10 matches a pairing without it): the bots broke on it then, see the end.
 
 | Win rate | Normal | Hard |
 |---|---:|---:|
@@ -75,9 +75,11 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   cover more (14% to 20%).
 - **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
   or Chanchu (0–5%); Trill beats Rosmar (90%).
-- **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
-  (x = ±11.2), neither seeing the other, until the zone eats them: 62% of ranged duels' rounds there last over 90 s
-  (0.5% elsewhere). No number from that arena means anything until it is mended.
+- **Mill Quay counts again** (mended on 29 December, after the numbers on this page). Two ranged bots used to stop on
+  either side of the yard behind the guardians and their hedges, neither seeing the other, until the zone ate them: 62% of
+  ranged duels' rounds there lasted over 90 s. Shots go through a hedge, so the bot took its line for clear and leaned on
+  the hedge. A ranged bot now walks round what stands between it and the enemy, several things that stand together as one
+  (`wayTo` in `bot.ts`): about 1 round in 100 there lasts over 90 s, as elsewhere. The arena is still left out of every number above and below.
 
 **The same day, after Efua's shorter Spirit and the four rules** (a stronger shield stays, a side's throws spare its own
 cover, Ritardando spares the basic attack, a counter shuts every button). The six champions touched against everyone,

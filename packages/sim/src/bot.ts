@@ -136,6 +136,14 @@ const SHARD_PULL = 2;
 const SHARD_REST = 0.25;
 /** Going round what stands between a bot and a shard: how far clear of its end or its side the bot aims, beyond its own radius. */
 const ROUND_CLEARANCE = 0.8;
+/** How many times what is found in the way joins what is gone round (wayTo), and how close to a turn a bot has made it. */
+const WAY_ROUNDS = 4;
+const WAY_NEAR = 0.25;
+/** Room a body wants beside it in a gap it is to walk through, and how long it walks to a turn at most before it looks for the way again (s). */
+const WAY_SLACK = 0.1;
+const WAY_KEEP = 1.5;
+/** How hard a ranged bot heads round what hides the enemy: over its lean toward the dais and off whatever it brushes. */
+const ROUND_PULL = 2.5;
 /** A shot with a wind-up at least this long is a heavy one to line up: fired eagerly at an enemy who cannot step aside. */
 const SLOW_SHOT = 0.7;
 /** A drum is unloaded at once (a blast that shoves hardest up close) from this close, with at least this many rounds in it. */
@@ -286,35 +294,82 @@ interface Target {
   radius: number;
 }
 
-/**
- * Where to walk to get to `goal`: straight at it when nothing stands in the way, otherwise at the nearer way round
- * what does: past the end of a wall on the goal's side of it, or beside a pillar. Shards lie behind walls, so a
- * straight line at one is a walk into the wall's face.
- */
-function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
-  const o = blocker(state, from, goal, undefined, true);
-  if (!o) return goal;
-  const clear = from.radius + ROUND_CLEARANCE;
-  let ways: Vec2[];
+/** Places to turn at when walking round `o`, `clear` metres off its sides: past a wall's corners, or all round a pillar. */
+function turnsRound(o: Obstacle, clear: number): Vec2[] {
   if (o.shape === "box") {
     const co = Math.cos(o.rot);
     const si = Math.sin(o.rot);
-    // The goal's side of the wall, in the wall's own frame (x along it, z across it).
-    const side = -(goal.x - o.x) * si + (goal.z - o.z) * co >= 0 ? 1 : -1;
     const along = o.halfWidth + clear;
-    const across = side * (o.halfDepth + clear);
-    ways = [1, -1].map((end) => ({ x: o.x + end * along * co - across * si, z: o.z + end * along * si + across * co }));
-  } else {
-    const dx = goal.x - from.x;
-    const dz = goal.z - from.z;
-    const l = Math.hypot(dx, dz) || 1;
-    const r = o.radius + clear;
-    ways = [1, -1].map((s) => ({ x: o.x - ((s * dz) / l) * r, z: o.z + ((s * dx) / l) * r }));
+    const across = o.halfDepth + clear;
+    return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, c]) => ({ x: o.x + a! * along * co - c! * across * si, z: o.z + a! * along * si + c! * across * co }));
   }
-  const length = (w: Vec2) => Math.hypot(w.x - from.x, w.z - from.z) + Math.hypot(goal.x - w.x, goal.z - w.z);
+  // The corners of an octagon whose sides clear it.
+  const r = (o.radius + clear) / Math.cos(Math.PI / 8);
+  return Array.from({ length: 8 }, (_, k) => ({ x: o.x + Math.sin((k * TAU) / 8) * r, z: o.z + Math.cos((k * TAU) / 8) * r }));
+}
+
+/**
+ * Where to walk to get to `goal`: straight at it when nothing stands in the way, otherwise at the first turn of the
+ * shortest way round what does. Several things that stand together (the Mill Quay's guardian and its two hedges) are gone
+ * round as one: whatever is found in the way of going round the first joins it. No way found: straight on.
+ */
+export function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
+  const body = from.radius + WAY_SLACK;
+  const touches = (o: Obstacle, at: Vec2): boolean => !!obstaclePenetration(o, at.x, at.z, body);
+  /** What stands in the way of a body walking from `a` to `b`; one it stands against already, at either end, is only brushed. */
+  const between = (a: Vec2, b: Vec2): Obstacle | null => {
+    const o = blocker(state, a, b, undefined, true);
+    if (o) return o;
+    const wide = blocker(state, a, b, body, true);
+    return wide && !touches(wide, a) && !touches(wide, b) ? wide : null;
+  };
+  const first = between(from, goal);
+  if (!first) return goal;
   const shape = arenaShape(state);
-  const inside = ways.filter((w) => wallDistance(shape, w.x, w.z).distance > arena.wallMargin + from.radius);
-  return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
+  const inWay = new Set<Obstacle>([first]);
+  for (let round = 0; round < WAY_ROUNDS; round++) {
+    const met = new Set<Obstacle>();
+    const nodes: { at: Vec2; cost: number; turn: Vec2; done: boolean }[] = [];
+    for (const o of inWay) {
+      for (const at of turnsRound(o, from.radius + ROUND_CLEARANCE)) {
+        if (wallDistance(shape, at.x, at.z).distance <= arena.wallMargin + from.radius) continue;
+        const taken = state.obstacles.find((q) => q.alive && !OBSTACLES[q.kind].groundOnly && obstaclePenetration(q, at.x, at.z, from.radius));
+        if (taken) met.add(taken);
+        else if (Math.hypot(at.x - from.x, at.z - from.z) > WAY_NEAR) nodes.push({ at, cost: Infinity, turn: at, done: false });
+      }
+    }
+    /** Nothing in the way of walking from `a` to `b`; whatever is, is remembered. */
+    const open = (a: Vec2, b: Vec2): boolean => {
+      const o = between(a, b);
+      if (o) met.add(o);
+      return !o;
+    };
+    for (const n of nodes) if (open(from, n.at)) n.cost = Math.hypot(n.at.x - from.x, n.at.z - from.z);
+    // Dijkstra: the nearest turn first, each step remembering the first turn of its way.
+    let best: Vec2 | null = null;
+    let bestCost = Infinity;
+    for (;;) {
+      const n = nodes.reduce<(typeof nodes)[number] | null>((a, q) => (!q.done && q.cost < (a?.cost ?? bestCost) ? q : a), null);
+      if (!n) break;
+      n.done = true;
+      const end = n.cost + Math.hypot(goal.x - n.at.x, goal.z - n.at.z);
+      if (end < bestCost && open(n.at, goal)) {
+        best = n.turn;
+        bestCost = end;
+      }
+      for (const q of nodes) {
+        const cost = n.cost + Math.hypot(q.at.x - n.at.x, q.at.z - n.at.z);
+        if (q.done || cost >= q.cost || cost >= bestCost || !open(n.at, q.at)) continue;
+        q.cost = cost;
+        q.turn = n.turn;
+      }
+    }
+    if (best) return best;
+    const known = inWay.size;
+    for (const o of met) inWay.add(o);
+    if (inWay.size === known) break;
+  }
+  return goal;
 }
 
 function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot | null {
@@ -898,7 +953,25 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   let fx = 0;
   let fz = 0;
   const los = clearLine(state, b, p);
-  if (ranged) {
+  // Out of sight, or seen past something no shot goes through: round it to them, not into its face (a hedge hides them
+  // and lets shots through, so `los` alone does not say so). The turn picked is walked to: looked for again on every
+  // step, two ways about as long would have the bot dither between them. However near they are: backing off from
+  // somebody no shot reaches, only to lose sight of them and come again, is a pendulum.
+  let round: Vec2 | null = null;
+  if (ranged && !pressed && walled) {
+    if (ai.way) ai.way.time -= dt;
+    if (!ai.way || ai.way.time <= 0 || Math.hypot(ai.way.x - b.x, ai.way.z - b.z) < WAY_NEAR || blocker(state, b, ai.way, undefined, true)) {
+      const to = wayTo(state, b, p);
+      if (to === p) delete ai.way;
+      else ai.way = { x: to.x, z: to.z, time: WAY_KEEP };
+    }
+    round = ai.way ?? null;
+  } else delete ai.way;
+  if (round) {
+    const rl = Math.hypot(round.x - b.x, round.z - b.z) || 1;
+    fx += ((round.x - b.x) / rl) * ROUND_PULL;
+    fz += ((round.z - b.z) / rl) * ROUND_PULL;
+  } else if (ranged) {
     if (d > profile.keepRange.max + 1.5) {
       fx += nx;
       fz += nz;
