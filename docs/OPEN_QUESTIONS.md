@@ -126,6 +126,12 @@ alone need not. With a friend (Grakk, Pyra, Borza or Hystrix) against Phalena, T
 normal matches: 42% → 52%. Beside a ranged friend she still loses nearly all of them: the bot goes in alone, and does
 not dash through its friend on purpose, only through the disc.
 
+**The same day, with Comet and Sunfall in place of Solar Wind**, on the same seeds: 22% on normal and 18% on hard, as with
+Solar Wind (22% and 19%). The bots throw the hammer about once in two and a half rounds and Sunfall once in four, so these
+numbers say little about either. She still takes nothing at all off eight kits of nineteen on either level (Mill Quay aside), most of them ranged: reach from
+one throw does not mend that in a bot's hands. Mill Quay, back in since its bots were mended: 16% of 76 matches on normal,
+21% of 38 on hard.
+
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 ## Open questions
