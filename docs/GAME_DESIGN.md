@@ -499,13 +499,14 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
 - **One or two EX per champion**, on two different buttons of the five on a cooldown (LMB to E), never on R or the ultimate,
-  which are paid with energy already. Today Ferro and Solara have two and everybody else one. A second is not owed to a kit: it is
+  which are paid with energy already. Today Ferro, Solara and Trill have two and everybody else one. A second is not owed to a kit: it is
   added for an idea the kit has no button for.
 - **One of the two may cost 50**, half the bar; the other costs 25, and so does the EX of a champion who has only one. 50 is
   half an ultimate or two commands of R, so it buys something that turns a fight by itself (an answer to a kit it
   otherwise loses to, a save, a way in), not the 25 one with bigger numbers. Solara's Sunfall is the first.
 - **F casts one of them**, the other is on Shift alone (`shiftOnly`): for Ferro F is Crosscut, and Remanence is Shift +
-  Space; for Solara F is Comet, and Sunfall is Shift + Space.
+  Space; for Solara F is Comet, and Sunfall is Shift + Space; for Trill
+  F is Arpeggio, and Sforzando is Shift + Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -534,6 +535,7 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage and a steady 50% slow for 1 s, without a stun |
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
+| Trill | Shift + RMB | **Arpeggio** | Aria goes on jumping between enemies and allies, three landings at most: 16 / 12 / 8 damage or 14 / 10 / 6 health |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + RMB | **Comet** | Throws her hammer to the cursor, up to 10 m: 12 damage. It lies there for 2 s, then flies back to her for 14 damage and a 3 m knockback toward her. She has no basic attack meanwhile |

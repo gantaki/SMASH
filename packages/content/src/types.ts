@@ -492,6 +492,29 @@ export interface StreakSpec {
   status: readonly StatusSpec[];
 }
 
+/**
+ * A tune: every shot of this ability in a row that lands on somebody (an enemy, an enemy's companion, the orb, or an ally
+ * it does something for) adds a tone, `tones` of them counting at most. A shot that lands on nobody ends the tune, and so
+ * do `within` seconds without a hit. The chord it is saved for spends it (ProjectileAbility.chord). Everyone sees the
+ * tones held (pips over the health bar): a full chord is announced (Trill's Note and Aria).
+ */
+export interface MelodySpec {
+  tones: number;
+  within: number;
+}
+
+/**
+ * A shot that goes on jumping (ProjectileAbility.jump): `hits` landings in all, the first included, `time` seconds from
+ * one to the next. Each jump takes `damageLoss` off its damage and `healLoss` off its heal. Unlike a single jump it
+ * goes on from anything it strikes (the orb and an enemy's companion too).
+ */
+export interface ChainSpec {
+  hits: number;
+  damageLoss: number;
+  healLoss: number;
+  time: number;
+}
+
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /** Plant a movable pin at the end of the shot, or distance beyond its first victim. */
   needle?: { limit: number; duration: number; distance: number; push: number; radius: number };
@@ -500,6 +523,13 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   charge?: ShotCharge;
   /** What a run of hits on one enemy puts on it (StreakSpec). */
   streak?: StreakSpec;
+  /** Its hits in a row make a tune (MelodySpec). */
+  melody?: MelodySpec;
+  /**
+   * Plays the tune of its champion's basic attack (MelodySpec) and spends it as it is fired: each tone held adds this
+   * much to its damage and to its heal, at every landing of a shot that goes on jumping.
+   */
+  chord?: { damage: number; heal: number };
   /** The ability is fired from a drum of rounds (see MagazineSpec): each shot takes one. */
   magazine?: MagazineSpec;
   /**
@@ -560,9 +590,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * Where it lands it jumps once to a champion of the other side within `radius` of the one it reached (Trill's Aria,
    * Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, its caster too, who gets what
    * the shot gives allies (`allyHeal`, `throughAlly`); off an ally (with `stopsOnAlly`) to the nearest enemy champion,
-   * who takes `onHit`. No one within it: no jump.
+   * who takes `onHit`. No one within it: no jump. `chain`: it goes on jumping (ChainSpec): each time to a champion of
+   * the other side if one is in reach (one not struck yet first, else one it has struck before), else to whoever is
+   * near and not struck yet: the orb or an enemy's companion, a champion of the same side.
    */
-  jump?: { radius: number };
+  jump?: { radius: number; chain?: ChainSpec };
   /**
    * With its caster's own spirit out and on nobody (the `spirit` command; flying to its point or hanging), the shot
    * does not leave the caster's hand: the spirit itself tears off from where it is and flies toward the cursor,

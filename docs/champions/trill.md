@@ -17,14 +17,34 @@ champion runs down ([MECHANICS.md "Status effects"](../MECHANICS.md#status-effec
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Note | Projectile. An enemy: 11 dmg, and its running cooldowns on RMB, Space, Q and E are 0.25 s longer (`delaysCooldowns`; ready buttons stay ready). It stops on the first ally it reaches (`stopsOnAlly`) and takes 0.25 s off theirs, no damage. Through his standing Fork, it rings it | Wind-up 0.4 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, cd 0.3 s |
-| RMB | Aria | Projectile, a chord to the first champion it meets, either side, then a jump (`jump`) to one of the other side within 6 m of it. Off an enemy (14 dmg + `lento` 30% for 1.5 s) to the most hurt allied champion, him included: 12 health + `tempo` 30% for 1.5 s. Stopped on an ally (`stopsOnAlly`: the heal and tempo), on to the nearest enemy champion: the blow and lento. Nobody within 6 m: no jump | Wind-up 0.5 s (move ×0.3), 38 m/s, 11 m, r 0.45 m, cd 5 s |
+| LMB | Note | Projectile. An enemy: 11 dmg, and its running cooldowns on RMB, Space, Q and E are 0.25 s longer (`delaysCooldowns`; ready buttons stay ready). It stops on the first ally it reaches (`stopsOnAlly`) and takes 0.25 s off theirs, no damage. Through his standing Fork, it rings it. **Every one that lands in a row adds a tone** to his tune (`melody`: "The tune" below) | Wind-up 0.4 s (move ×0.1), 30 m/s, 11 m, r 0.4 m, cd 0.3 s. Tune: 3 tones, 3 s to land the next |
+| RMB | Aria | Projectile, a chord to the first champion it meets, either side, then a jump (`jump`) to one of the other side within 6 m of it. Off an enemy (14 dmg + `lento` 30% for 1.5 s) to the most hurt allied champion, him included: 12 health + `tempo` 30% for 1.5 s. Stopped on an ally (`stopsOnAlly`: the heal and tempo), on to the nearest enemy champion: the blow and lento. Nobody within 6 m: no jump. **Plays the tune and spends it** (`chord`): each tone held adds 2 to its damage and to its heal, 20 and 18 with all three | Wind-up 0.5 s (move ×0.3), 38 m/s, 11 m, r 0.45 m, cd 5 s |
+| Shift+RMB or F | Arpeggio (EX) | The chord goes on jumping (`jump.chain`): three landings at most, each jump weaker, between enemies and allies. To a champion of the other side first, one not struck yet before one it has struck; with none within 6 m, to the orb or an enemy's R, then to one more of the same side, each once. The jump is 0.2 s of flight over everything; an enemy out of reach when it arrives (a leap, a blink) is missed and it ends; a friend in the air is helped all the same, as by any help of his side. `lento` and `tempo` as Aria's at every landing. The tones add 2 to every landing | 25 energy. 16 / 12 / 8 dmg, 14 / 10 / 6 health by landing. The rest as Aria |
 | Space | Flutter | Leap, *Airborne*. Landing: `haste` 25% for 1.5 s for him always, and for allies within 3 m. Landing within 2 m of his Fork rings it (`ringsCompanion`) | Up to 7 m in 0.5 s, cd 6 s |
-| Shift+Space | Sforzando (EX) | Flutter, but first a blow where he takes off (`takeoff`): enemies within 3 m take 8 dmg and a 4 m knockback (a slam into something hard). The diver on him is thrown off and he is gone | Wind-up 0.1 s (move ×0.7), 25 energy |
+| Shift+Space (not F) | Sforzando (EX) | Flutter, but first a blow where he takes off (`takeoff`): enemies within 3 m take 8 dmg and a 4 m knockback (a slam into something hard). The diver on him is thrown off and he is gone | Wind-up 0.1 s (move ×0.7), 25 energy |
 | Q | Allegro | Instant, no aim: on the ally nearest the cursor within 8 m, or on him (`target`). Removes control and debuffs, then `haste` 25% for 1.5 s and `shield` 20 for 2 s | cd 9.5 s |
 | E | Tacet | Shot. 8 dmg, `slow` 40% for 2 s and `lento` 50% for 3 s. Soft control: legs and buttons, no hold | Wind-up 0.35 s (move ×0.2), 34 m/s, 10 m, r 0.4 m, cd 9 s |
 | R | Fork | Companion, HP 35, thrown to a point, stands 6 s. Hum, r 4 m: `tempo` 30% on him and allies inside. Rung by a Note or a Flutter landing: a pulse, r 3 m, 8 dmg + knockback 3 m away from the Fork, at most once per 1.5 s | Max 9 m, 6 s, cd 13 s, 25 energy |
 | X | Ritardando | A broad wave through enemies (`pierce`, no loss). 20 dmg, `lento` 100% for 3 s (their cooldowns stop, all but the basic attack's), fading `slow` 60% over 2 s | 100 energy, wind-up 0.6 s (move ×0), 20 m/s, 13 m, r 2 m (4 m wide) |
+
+## The tune
+
+Notes that land in a row are a tune, and Aria plays it as a chord. It ties the two buttons he presses most.
+
+- **A hit is a hit on anybody**: an enemy, an enemy's R, the orb, or a friend it takes time off. A **miss** is a note that
+  lands on nobody: the end of its range, a wall, a crate, a raised shield. It ends the whole tune.
+- **Ringing the Fork is neither**: a note that rang it and hit nobody adds nothing and ends nothing.
+- **3 s without a hit** end it too; that time stands still through the wind-up of Aria and Arpeggio.
+- **Three tones count.** Three notes take about 2 s and Aria comes back in 5, so a broken tune can be played again before
+  it is ready: a miss costs aim, not the chord.
+- **Everyone sees the tones** as three eighth notes over his health bar, ivory when the chord is full, and he sees them
+  on LMB and RMB as well. A full chord is worth stepping out of.
+- **It is heard.** The shot is a dull pluck; the tone is where it lands: do, mi, sol, then on round the same chord. A
+  tune that breaks is a palm on the strings. Aria is one low voice and one more for each tone it plays; Arpeggio plays
+  them one a landing, coming down as it weakens. One key throughout (A major): `audio/tune.ts` says which tone, and
+  `tools/sfx/melody.py` makes them.
+- **The delay stays 0.25 s a note.** It does not grow with the tune: at 0.4 s, a note landed every 0.7 s would all but
+  stop the enemy's cooldowns, and that is the ultimate's.
 
 ## How it plays
 
@@ -59,6 +79,9 @@ round Allegro with Presto (a purge for his whole side, with tempo). Any of them 
 ## Open
 
 - Is 0.25 s a note readable, on either side, or only felt in sum?
+- Does a miss ending the whole tune sting too much? The lever: it takes one tone instead of all.
+- Arpeggio alone against an enemy comes back to them (22 + 14 damage and 16 health with a full tune, against Aria's 20
+  and 18): is a quarter of the bar the right price, and does it drown Sforzando?
 - Is a 3 s cooldown freeze on a piercing ultimate too much in 2v2, where it can catch both?
 - Aria, Tacet and Ritardando borrow the old icons (Encore, Fermata, Da Capo): icons of their own are owed.
 - Aria flies as the Note (`trill_note`) and its jump is not drawn: «Хор» (`Aria.ts`) and its clip were made for the

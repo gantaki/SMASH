@@ -388,6 +388,29 @@ body,
     0 0 0 1px rgba(0, 0, 0, 0.75),
     0 0 7px 1px rgba(255, 214, 120, 0.95);
 }
+/* The tones of a tune (ProjectileAbility.melody): eighth notes, lit while they are held for the chord. All of them lit,
+   they turn ivory: the next chord is a full one. */
+.ammo.tones {
+  --note: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16'%3E%3Cellipse cx='4' cy='12.6' rx='3.8' ry='3' transform='rotate(-20 4 12.6)'/%3E%3Cpath d='M6 12.4V.6h1.7c.2 2.6 4 3.2 3.6 7.6-.7-2-2-2.7-3.6-2.9v7.1z'/%3E%3C/svg%3E");
+  gap: 4px;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+}
+:is(.hb, .slot) .ammo.tones i {
+  width: 11px;
+  height: 14px;
+  border-radius: 0;
+  background: rgba(30, 20, 48, 0.85);
+  box-shadow: none;
+  -webkit-mask: var(--note) center / contain no-repeat;
+  mask: var(--note) center / contain no-repeat;
+}
+:is(.hb, .slot) .ammo.tones i.on {
+  background: #b98bff;
+  box-shadow: none;
+}
+:is(.hb, .slot) .ammo.tones.full i.on {
+  background: #fff1c4;
+}
 /* Cast bar: every wind-up is visible above the caster. */
 .hb .cast {
   height: 6px;
@@ -1127,7 +1150,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: #fff;
   text-shadow: 0 1px 3px #000;
 }
-/* The same rounds in the drum's own slot. */
+/* The same rounds in the drum's own slot. (A tune's notes keep their own shape there: .ammo.tones.) */
 .slot .ammo {
   position: absolute;
   top: 5px;

@@ -547,6 +547,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // the Fork's throw (the arm whipped over and out, the hand already empty) have no wind-up and play as they go.
         "trill.note": { clip: "note", strike: 0.44 },
         "trill.aria": { clip: "aria", strike: 0.41 },
+        "trill.aria.ex": { clip: "aria", strike: 0.41 },
         "trill.flutter": "flutter",
         "trill.flutter.ex": { clip: "flutter", strike: 0.19 },
         "trill.allegro": "allegro",

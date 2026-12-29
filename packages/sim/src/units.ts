@@ -6,6 +6,7 @@ import { applyOnHit, damageStructuresInArea, dropCarried, heal, hittables, knock
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { hidden, scurryIntoJar } from "./jar.ts";
+import { updateMelody } from "./melody.ts";
 import { carried, mouthMoveFactor, unloadRiders, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
@@ -681,9 +682,11 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   updateYank(ctx, u, (owner, pet, spec, slot, ex) => ripCompanion(ctx, owner, pet, spec, slot, ex));
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
+  if (!u.dead && state.phase === "fight") updateMelody(ctx, u);
   if (u.dead) {
     u.burst = null;
     u.weapon.chain = 0;
+    u.melody.hits = 0;
     u.deadTime += dt;
     u.mvx = u.mvz = 0;
     return;

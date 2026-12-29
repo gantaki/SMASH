@@ -132,6 +132,15 @@ numbers say little about either. She still takes nothing at all off eight kits o
 one throw does not mend that in a bot's hands. Mill Quay, back in since its bots were mended: 16% of 76 matches on normal,
 21% of 38 on hard.
 
+**The same day, Trill after his tune and Arpeggio**: his duels alone, 30 a pairing on the five other arenas, each
+played with the same seeds before and after the change (570 a side and level), on the version before the other changes of
+that day (Solara, the way bots walk). Normal 50% → 55%, hard 44% → 47%: about
+the noise, and no jump against anyone but Hystrix (52% → 80%, both levels together, 60 duels). What was lopsided still is:
+he beats Grakk, Krom, Gochu, Atrax and Solara in every duel or nearly, and Rosmar in nine of ten; Senba, Chanchu, Tala
+and Borza beat him in about nine of ten. A round has 16 tones and two chords with tones in them, and five tunes
+that break. **What these runs do not measure**: the bots play Arpeggio about once in ten rounds, so its price and its
+strength are for people to judge.
+
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 ## Open questions

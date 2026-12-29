@@ -38,6 +38,7 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
+import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import { burstOnHit, burstingSpirit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
@@ -614,8 +615,14 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
   const release = u.burst?.release ?? ctx.state.tick;
-  const opts = { release, offset: a.magneticReturn || a.thrown ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const shot = onHit ? { ...a, onHit } : a;
+  const opts = { release, offset: a.magneticReturn || a.thrown ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, chain: a.jump?.chain, abilityId: a.id, shove };
+  let shot = onHit ? { ...a, onHit } : a;
+  // The tune his basic attack made, played and spent (ProjectileAbility.chord).
+  const tones = a.chord ? playChord(ctx, u) : 0;
+  if (a.chord && tones > 0) {
+    shot = { ...shot, onHit: { ...shot.onHit, damage: shot.onHit.damage + a.chord.damage * tones } };
+    if (opts.allyHeal) opts.allyHeal += a.chord.heal * tones;
+  }
   const spec = a.magneticReturn?.toCursor || a.thrown ? { ...shot, range: discRange(u, a) } : shot;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };

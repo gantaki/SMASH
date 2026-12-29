@@ -5,13 +5,14 @@
 // Allegro and Presto, the Fermata dome, the Da Capo undo) is on the shelf (testKinds.ts) and tested here, lent to him.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pyra, rules, trill, tuningFork, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, effigyOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt, restore } from "./combat.ts";
 import { ringCompanion } from "./companions.ts";
 import { applyStatus } from "./status.ts";
+import { tonesOf } from "./melody.ts";
 import { DA_CAPO_WORTH, daCapo, encoreShot as encore, fermata, lend, passNote, roundAllegro } from "./testKinds.ts";
 
 interface Scene {
@@ -87,6 +88,7 @@ const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter(
 
 const note = trill.abilities.primary!;
 const aria = trill.abilities.secondary!;
+const arpeggio = aria.ex!;
 const flutter = trill.abilities.mobility!;
 const sforzando = flutter.ex!;
 const allegro = trill.abilities.q!;
@@ -94,7 +96,7 @@ const tacet = trill.abilities.e!;
 const ritardando = trill.abilities.ultimate!;
 const presto = roundAllegro.ex!;
 const fork = tuningFork.command;
-if (note.kind !== "projectile" || aria.kind !== "projectile" || !aria.jump || flutter.kind !== "leap" || sforzando.kind !== "leap" || allegro.kind !== "buff" || tacet.kind !== "projectile" || ritardando.kind !== "projectile" || presto.kind !== "buff" || fork.kind !== "fork") {
+if (note.kind !== "projectile" || !note.melody || aria.kind !== "projectile" || !aria.jump || !aria.chord || arpeggio.kind !== "projectile" || !arpeggio.jump?.chain || flutter.kind !== "leap" || sforzando.kind !== "leap" || allegro.kind !== "buff" || tacet.kind !== "projectile" || ritardando.kind !== "projectile" || presto.kind !== "buff" || fork.kind !== "fork") {
   throw new Error("Trill's kit changed shape: these tests are written for a shot, a chord that jumps, a leap, a buff, a shot, a wave and a fork");
 }
 const tempo = fork.aura.status.find((st) => st.id === "tempo")!;
@@ -108,6 +110,17 @@ function shelved(slot: AbilitySlot, spec: Parameters<typeof lend>[2]): void {
     back = lend("trill", slot, spec);
   });
   afterAll(() => back());
+}
+
+/** The enemy Grakk plants his Standard at (x, z): an enemy's companion that stands still. */
+function plantStandard(s: Scene, x: number, z: number): CompanionUnit {
+  s.b.energy = rules.energy.max;
+  s.press(1, "companion", x, z);
+  s.run(1);
+  const standard = companionOf(s.state, s.b)!;
+  expect(Math.hypot(standard.x - x, standard.z - z)).toBeLessThan(0.3);
+  expect(standard.dead).toBe(false);
+  return standard;
 }
 
 /** Throws the Fork to (x, z) and waits until it stands there. */
@@ -413,6 +426,258 @@ describe("Encore: a shot allies catch, and enemies take (shelved)", () => {
     expect(of(ev, "encore")).toMatchObject([{ unit: s.a.id, slot: null }]);
     expect(s.a.cooldowns.secondary).toBeLessThanOrEqual(encore.emptyCooldown);
     expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+  });
+});
+
+describe("a tune: notes that land in a row, and the chord that plays them", () => {
+  const { tones, within } = note.melody!;
+  /** A note takes its wind-up and its cooldown. */
+  const beat = note.castTime! + note.cooldown + 0.05;
+  const lane = (foe = "grakk", ally?: string) => {
+    const s = scene(foe, ally);
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    if (s.ally) place(s.ally, 4, -9);
+    return s;
+  };
+  /** `n` notes at (x, z), one after another. */
+  const play = (s: Scene, n: number, x = 0, z = 4.5): SimEvent[] => {
+    const ev: SimEvent[] = [];
+    for (let k = 0; k < n; k++) {
+      s.press(0, "primary", x, z);
+      ev.push(...s.run(beat));
+    }
+    return ev;
+  };
+
+  it("every hit in a row is a tone, up to the most that count; the tune goes on past them", () => {
+    const s = lane();
+    expect(tonesOf(s.a)).toBe(0);
+    const ev = play(s, tones + 2);
+    expect(of(ev, "tone").map((e) => e.hits)).toEqual([1, 2, 3, 4, 5]);
+    expect(of(ev, "tone").every((e) => e.unit === s.a.id && e.target === s.b.id)).toBe(true);
+    expect(tonesOf(s.a)).toBe(tones);
+  });
+
+  it("an ally, the orb and an enemy's companion are hits too", () => {
+    const s = lane("grakk", "pyra");
+    place(s.ally!, -3, 4.5);
+    expect(of(play(s, 1), "tone").map((e) => e.target)).toEqual([s.ally!.id]);
+    place(s.ally!, 4, -9);
+    place(s.b, 6, -10);
+    place(s.b, -2, -1);
+    const standard = plantStandard(s, -2, 4.5);
+    place(s.b, 6, -10);
+    s.a.melody.time = within;
+    expect(of(play(s, 1, -2), "tone").map((e) => e.target)).toEqual([standard.id]);
+    standard.dead = true;
+    Object.assign(s.state.orb, { alive: true, x: 0, z: 4.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    expect(of(play(s, 1), "tone")).toMatchObject([{ target: -1, hits: 3 }]);
+  });
+
+  it("a note that lands on nobody ends it: past the enemy, and on a raised shield", () => {
+    const s = lane();
+    play(s, 2);
+    const miss = [...play(s, 1, -6, 11), ...s.run(0.3)];
+    expect(of(miss, "melodyEnd")).toMatchObject([{ unit: s.a.id, tones: 2 }]);
+    expect(tonesOf(s.a)).toBe(0);
+    play(s, 1);
+    expect(tonesOf(s.a)).toBe(1);
+    s.press(1, "q", s.a.x, s.a.z);
+    s.run(0.15);
+    expect(of(play(s, 1), "tone")).toHaveLength(0);
+    expect(tonesOf(s.a)).toBe(0);
+  });
+
+  it("a note that rings the Fork and hits nobody is neither a tone nor a miss", () => {
+    const s = lane();
+    s.a.melody = { hits: 2, time: within };
+    place(s.b, 6, -10);
+    standFork(s, -3, 4.5);
+    s.a.melody.time = within;
+    const ev = play(s, 1);
+    expect(of(ev, "companionPulse")).toHaveLength(1);
+    expect(of(ev, "tone")).toHaveLength(0);
+    expect(tonesOf(s.a)).toBe(2);
+  });
+
+  it("too long without a hit ends it, though not through the wind-up of the chord", () => {
+    const s = lane();
+    play(s, 2);
+    s.a.melody.time = 0.1;
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(aria.castTime! + 0.05);
+    expect(of(ev, "chord")).toMatchObject([{ unit: s.a.id, tones: 2 }]);
+    play(s, 1);
+    expect(of(s.run(within + 0.1), "melodyEnd")).toHaveLength(1);
+  });
+
+  it("Aria plays the tones held, harder and healing more for each, and spends them", () => {
+    for (const held of [0, 1, tones, tones + 4]) {
+      const s = lane("grakk", "pyra");
+      place(s.ally!, 1, 2.5);
+      hurt(ctxOf(s.state), s.ally!, 38, s.b);
+      const hp = s.ally!.hp;
+      s.a.melody = { hits: held, time: within };
+      s.press(0, "secondary", 0, 4.5);
+      const ev = s.run(1);
+      const n = Math.min(held, tones);
+      expect(damageTo(ev, s.b)).toBe(aria.onHit.damage + aria.chord!.damage * n);
+      expect(s.ally!.hp).toBe(hp + aria.allyHeal! + aria.chord!.heal * n);
+      expect(s.a.melody.hits).toBe(0);
+    }
+    // The full chord is on the budget of an RMB that carries a status (GAME_DESIGN §5 "RMB is the heavy hit").
+    const full = aria.onHit.damage + aria.chord!.damage * tones;
+    expect(full).toBeGreaterThanOrEqual(18);
+    expect(full).toBeLessThanOrEqual(24);
+  });
+});
+
+describe("Arpeggio (EX): an Aria that jumps on, weaker each time", () => {
+  const { hits, damageLoss, healLoss, time } = arpeggio.jump!.chain!;
+  const dmg = arpeggio.onHit.damage;
+  const heals = arpeggio.allyHeal!;
+  const cast = (s: Scene, x = 0, z = 4.5): SimEvent[] => {
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", x, z, true);
+    return s.run(arpeggio.castTime! + 8 / arpeggio.speed + time * hits + 0.1);
+  };
+
+  it("enemy, friend, enemy: each landing a jump's time after the last and that much weaker", () => {
+    const s = scene("grakk", "pyra");
+    const other = s.state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 3)!;
+    place(s.a, -7, 4.5);
+    place(s.b, 0, 4.5);
+    place(s.ally!, 2, 1.5);
+    place(other, 2, -2.5);
+    hurt(ctxOf(s.state), s.ally!, 38, s.b);
+    const hp = s.ally!.hp;
+    const ev = cast(s);
+    expect(of(ev, "chainHit").map((e) => [e.target, e.hit, e.ally])).toEqual([[s.b.id, 1, false], [s.ally!.id, 2, true], [other.id, 3, false]]);
+    expect(damageTo(ev, s.b)).toBe(dmg);
+    expect(s.ally!.hp).toBe(hp + heals - healLoss);
+    expect(damageTo(ev, other)).toBe(dmg - 2 * damageLoss);
+    expect(statusOf(s.ally!, "tempo")).toBeTruthy();
+    expect(statusOf(other, "lento")).toBeTruthy();
+    expect(s.a.energy).toBeLessThan(rules.energy.exCost);
+    expect(s.state.projectiles).toHaveLength(0);
+  });
+
+  it("alone with an enemy it goes to him and back to them, landing one after another", () => {
+    const s = scene();
+    place(s.a, -4, 4.5);
+    place(s.b, 0, 4.5);
+    hurt(ctxOf(s.state), s.a, 38, s.b);
+    const hp = s.a.hp;
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", 0, 4.5, true);
+    const at: number[] = [];
+    const all: SimEvent[] = [];
+    for (let i = 0; i < 1.4 / TICK_DT; i++) {
+      const ev = s.run(TICK_DT);
+      if (of(ev, "chainHit").length) at.push(i);
+      all.push(...ev);
+    }
+    expect(of(all, "chainHit").map((e) => e.target)).toEqual([s.b.id, s.a.id, s.b.id]);
+    expect(damageTo(all, s.b)).toBe(dmg + dmg - 2 * damageLoss);
+    expect(s.a.hp).toBe(hp + heals - healLoss);
+    for (let k = 1; k < at.length; k++) expect(Math.abs((at[k]! - at[k - 1]!) * TICK_DT - time)).toBeLessThanOrEqual(TICK_DT * 1.5);
+  });
+
+  it("with no champion of the other side near it takes the orb and an enemy's companion, each once", () => {
+    const s = scene();
+    place(s.b, 2, -4);
+    const standard = plantStandard(s, 1, 2.5);
+    place(s.a, -8, 4.5);
+    place(s.b, 0, 4.5);
+    Object.assign(s.state.orb, { alive: true, x: 3, z: 6, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    const ev = cast(s);
+    const order = of(ev, "chainHit").map((e) => e.target);
+    expect(order[0]).toBe(s.b.id);
+    expect([...order].sort((a, b) => a - b)).toEqual([-1, s.b.id, standard.id].sort((a, b) => a - b));
+  });
+
+  it("beside Tenebra it takes her effigy for an enemy: what lands on the doll is done to its victim, and it goes on", () => {
+    const s = scene("grakk", "wick");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -8, 8);
+    place(s.b, -3, 4.5);
+    s.ally!.energy = rules.energy.max;
+    s.press(2, "ultimate", s.b.x, s.b.z);
+    s.run(0.7);
+    const doll = effigyOf(s.state, s.ally!)!;
+    expect(doll.dead).toBe(false);
+    expect(doll.target).toBe(s.b.id);
+    // Nobody but the doll near the enemy: the two on his side stand out of the chord's reach.
+    place(s.b, 0, 4.5);
+    place(doll, 2, 1.5);
+    place(s.ally!, -9, -2);
+    const ev = cast(s);
+    expect(of(ev, "chainHit").map((e) => [e.target, e.ally])).toEqual([[s.b.id, false], [doll.id, false]]);
+    // The chord's own blow, and the share of the second the doll passes on.
+    expect(damageTo(ev, s.b)).toBeGreaterThan(dmg);
+  });
+
+  it("comes back to him in the middle of a leap of his own: help still lands on whom nothing hurts", () => {
+    const s = scene();
+    place(s.a, -4, 4.5);
+    place(s.b, 0, 4.5);
+    hurt(ctxOf(s.state), s.a, 38, s.b);
+    const hp = s.a.hp;
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", 0, 4.5, true);
+    s.run(arpeggio.castTime! + 0.05);
+    s.a.recovery = 0;
+    s.press(0, "mobility", -4, 7);
+    const ev = s.run(0.35);
+    expect(s.a.leap).not.toBeNull();
+    expect(of(ev, "chainHit").map((e) => e.target)).toContain(s.a.id);
+    expect(s.a.hp).toBe(hp + heals - healLoss);
+  });
+
+  it("its tones are in every landing", () => {
+    const s = scene();
+    place(s.a, -4, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.melody = { hits: 3, time: 3 };
+    const plus = 3 * arpeggio.chord!.damage;
+    expect(damageTo(cast(s), s.b)).toBe(2 * (dmg + plus) - 2 * damageLoss);
+  });
+
+  it("a wall and a maw on the way do not stop a jump, a leap out of it does", () => {
+    const s = scene("gulp", "pyra");
+    // The concrete wall at x = 8 between the friend and the enemy.
+    place(s.a, 1, 2);
+    place(s.ally!, 6.5, 2);
+    place(s.b, 9.5, 2);
+    s.b.face = -Math.PI / 2;
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", 6.5, 2, true);
+    s.press(1, "q", 0, 2);
+    const ev = s.run(1.2);
+    expect(of(ev, "chainHit").map((e) => e.target).slice(0, 2)).toEqual([s.ally!.id, s.b.id]);
+    // It is a shot, not a blow: the open mouth answers nobody.
+    expect(of(ev, "mawBlock")).toHaveLength(0);
+
+    const t = scene("grakk", "pyra");
+    place(t.a, -6, 4.5);
+    place(t.ally!, -2, 4.5);
+    place(t.b, 0, 2.5);
+    t.a.energy = rules.energy.exCost;
+    t.press(0, "secondary", -2, 4.5, true);
+    let hopped = false;
+    const all: SimEvent[] = [];
+    for (let i = 0; i < 1.4 / TICK_DT; i++) {
+      if (!hopped && t.state.projectiles.some((p) => p.hop)) {
+        hopped = true;
+        t.press(1, "mobility", 6, -4);
+      }
+      all.push(...t.run(TICK_DT));
+    }
+    expect(hopped).toBe(true);
+    expect(of(all, "chainHit")).toHaveLength(1);
+    expect(damageTo(all, t.b)).toBe(0);
+    expect(t.state.projectiles).toHaveLength(0);
   });
 });
 

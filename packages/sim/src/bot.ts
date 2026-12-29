@@ -29,6 +29,7 @@ import { casterIsThere, lyingWeapon } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
+import { tonesOf } from "./melody.ts";
 import { essenceUseful, shardUseful } from "./objectives.ts";
 import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
@@ -1182,7 +1183,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
   for (const pr of state.projectiles) {
     // (A shot only the other side's champions catch is nothing to step out of; one that hits enemies too is.)
-    if (pr.team === b.team || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
+    // (Nor is a shot in the middle of a jump: it follows whom it is for.)
+    if (pr.team === b.team || pr.hop || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
     // (A thrown weapon lying on the floor is not on its way to anybody.)
     if (pr.disc?.weapon && pr.disc.phase === "pause") continue;
     const rx = b.x - pr.x;
@@ -1832,6 +1834,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "projectile": {
+          if (a.jump?.chain) {
+            // A chord that goes on jumping (Trill's Arpeggio), in place of the plain one while the bar is not being kept:
+            // when the first jump finds a friend with health to take back near the enemy, the readier the fuller its tune.
+            const radius = a.jump.radius;
+            if (block || sleeper || d > a.range - 1 || b.energy >= EX_ENERGY_CAP) break;
+            const friend = champions(state).some((t) => t.team === b.team && onField(t) && t.healCap - t.hp >= (a.allyHeal ?? 0) * LANDED_HEAL_SHARE && Math.hypot(t.x - p.x, t.z - p.z) < radius);
+            if (friend && rng.next() < dt * (0.5 + tonesOf(b)) * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           if (a.thrown) {
             // Its own weapon (Solara's Comet): thrown past an enemy out of its swing, so that it flies back through them;
             // eagerly at one who keeps away from it, below the cap.
@@ -2148,7 +2159,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             .filter((t) => t !== b && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5 && foes.some((e) => Math.hypot(e.x - t.x, e.z - t.z) < jump) && clearLine(state, b, t))
             .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
           if (friend && rng.next() < dt * 4 * rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
-          if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 0.6 * rate) return press(slot, lead(td));
+          if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * (0.6 + 0.4 * tonesOf(b)) * rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A hook that would run into the bot's own companion on the way drags the bot there instead: not thrown then,
           // unless the bot stands at it already. Then the hook flies on over it and the catch is dragged into it: thrown
