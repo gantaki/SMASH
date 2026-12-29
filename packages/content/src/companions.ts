@@ -79,7 +79,7 @@ export const hound: CompanionDef = {
 
 /**
  * Grakk's legion standard: a pole with his legion's colours, planted in the floor. It stands as solid cover (a wall to
- * slam into) and holds a guard over its own side round it; his Cleave within its ring brings his axe back sooner, and
+ * slam into), guards and quickens its own side round it; his Cleave within its ring brings his axe back sooner, and
  * his Leap reaches it from further.
  */
 export const standard: CompanionDef = {
@@ -90,18 +90,23 @@ export const standard: CompanionDef = {
   radius: 0.45,
   // It never walks: a summoned Standard is thrown and then stands.
   moveSpeed: 6.5,
-  // Thrown, not walked: 9 m in under half a second.
+  // Thrown, not walked: down in under a fifth of a second.
   commandSpeed: 20,
   flying: false,
   follow: { angleDeg: 0, distance: 0.9 },
   attack: { kind: "none" },
   command: {
     kind: "post",
-    maxRange: 9,
+    // Set down beside him, not thrown at them: the ring is what reaches.
+    maxRange: 3,
     coverTime: 5,
     thrown: true,
     // Put on again every half second, for a little longer than that: step out of the ring and it is soon over.
-    aura: { radius: 4, interval: 0.5, status: [{ id: "guard", amount: 0.25, duration: 0.75 }] },
+    aura: {
+      radius: 5,
+      interval: 0.5,
+      status: [{ id: "guard", amount: 0.2, duration: 0.75 }, { id: "haste", amount: 0.2, duration: 0.75 }],
+    },
   },
   // Iron-shod oak driven into the floor: a body thrown into it is slammed.
   cover: { body: "hard" },

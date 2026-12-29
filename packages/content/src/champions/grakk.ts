@@ -5,15 +5,15 @@ import { withEx } from "./ex.ts";
 const GOLD = "#ffc93c";
 
 /** What a Cleave that lands takes off the Axe Throw's cooldown: twice as much within his Standard's ring. */
-const AXE_SOONER = { slot: "secondary", seconds: 0.5, byCompanion: { radius: 4, seconds: 1 } } as const;
+const AXE_SOONER = { slot: "secondary", seconds: 0.5, byCompanion: { radius: 5, seconds: 1 } } as const;
 
 export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
   role: "Warrior · melee",
-  blurb: "Fights near his Standard. Slows foes with his axe, leaps after them and blocks with his shield.",
+  blurb: "Fights by his Standard, faster and tougher there. What his shield stops, it gives back.",
   playable: true,
-  stats: { hp: 205, radius: 0.7 },
+  stats: { hp: 220, radius: 0.7 },
   color: GOLD,
   particles: ["#ffe073", "#d9730d"],
   companion: standard,
@@ -23,7 +23,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). A hit cuts *Axe Throw*'s cooldown by {0.5 s}, or by {1 s} within {4 m} of his *Standard*.",
+      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). A hit cuts *Axe Throw*'s cooldown by {0.5 s}, or by {1 s} within {5 m} of his *Standard*.",
       details: [
         "Only a hit on an enemy champion brings the axe back sooner, once a chop. The orb and an enemy's R do not count.",
         "It is Grakk who has to stand by the *Standard*, not the enemy.",
@@ -49,7 +49,7 @@ export const grakk: Champion = {
         kind: "projectile",
         id: "grakk.axeThrow",
         name: "Axe Throw",
-        description: "After {0.65 s}, throws his axe ({13 m}): {22 damage} and a fading {60%} [slow] for {1.5 s}.",
+        description: "After {0.65 s}, throws his axe ({13 m}): {22 damage} and a fading {70%} [slow] for {2 s}.",
         details: [
           "While the [slow] lasts, *Shield Bash* puts [stun] on the target.",
           "The axe ends on the first enemy, their R, the orb or a wall. It flies past his own *Standard*.",
@@ -64,7 +64,9 @@ export const grakk: Champion = {
         speed: 38,
         range: 13,
         radius: 0.45,
-        onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }] },
+        // The wind-up costs him about 3 m on a runner: a slow of 60% over 1.5 s gave back just that, and caught nobody.
+        // This one gives back about 4.6 m.
+        onHit: { damage: 22, status: [{ id: "slow", duration: 2, amount: 0.7, fading: true }] },
         // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
         // looks shorter than it is, and it has to read at a glance as it spins.
         visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
@@ -83,7 +85,7 @@ export const grakk: Champion = {
           "The target stops against him at the latest: it is never pulled past.",
         ],
         // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
-        onHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.6, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true } },
+        onHit: { damage: 22, status: [{ id: "slow", duration: 2, amount: 0.7, fading: true }], knockback: { distance: 3, duration: 0.22, toward: true } },
       },
     ),
     mobility: {
@@ -115,27 +117,27 @@ export const grakk: Champion = {
       kind: "block",
       id: "grakk.shieldWall",
       name: "Shield Wall",
-      description: "Raises his shield to the cursor for {1.2 s}: hits from in front are stopped whole. Whoever strikes it with anything but a shot gets [stun] for {0.5 s}.",
+      description: "Raises his shield to the cursor for {1.2 s}: hits from in front are stopped whole. When it ends, he gets a [shield] of {50%} of the damage stopped, up to {30}, for {2.5 s}.",
       details: [
-        "It stops any number of hits until its time is up. The [stun] reaches the striker at any distance.",
+        "It stops any number of hits until its time is up. Hits that get past it add nothing to the [shield].",
         "Strikes on the ground, landings, pools and burns pass it. His sides and back are open.",
-        "It turns after the cursor slowly, and he walks at {40%} speed.",
+        "It turns after the cursor slowly, and he walks at {70%} speed.",
         "While it is up he can't attack or use other buttons, R included.",
-        "A [stun], [silence] or [fear] that gets past it lowers it. A shove moves him, but the shield stays up.",
+        "A [stun], [silence] or [fear] past it lowers it early; he keeps what it has earned. A shove moves him, but it stays up.",
       ],
       icon: "counter",
       cooldown: 9,
       // Up at once (a defence answers), but the arm is seen going up: the stance is the warning.
       castTime: 0.1,
-      castMoveMultiplier: 0.4,
+      castMoveMultiplier: 0.7,
       duration: 1.2,
-      // He walks behind it at a crawl, and it turns slowly: flanked, it guards nothing (Battlerite's Bulwark).
-      moveMultiplier: 0.4,
+      // He advances behind it, a little slower than a run, and it turns slowly: flanked, it guards nothing.
+      moveMultiplier: 0.7,
       halfAngleDeg: 60,
       turnRateDeg: 180,
-      // A shield-line sergeant: the one who swings into the shield is held there. A shot only stops. Short and free of
-      // damage: it can land more than once in the 1.2 s.
-      punish: { damage: 0, status: [{ id: "stun", duration: 0.5 }] },
+      // What it stops comes back as a shield once it is down (the owner's call, in place of a stun): the harder he is
+      // hit while it is up, the tougher he comes out. The cap takes 60 damage stopped: two or three heavy hits.
+      stores: { share: 0.5, max: 30, duration: 2.5 },
       color: GOLD,
       // The Counter's stance and answer for now (Spine), and in code the ward of gold plates; a shield of its own is owed.
       vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit", code: "grakk_counter" },
@@ -171,13 +173,13 @@ export const grakk: Champion = {
       kind: "companionCommand",
       id: "grakk.standard",
       name: "Standard",
-      description: "Plants his legion's standard up to {9 m} away for {5 s}: solid, a wall to slam into. He and his allies within {4 m} of it have a {25%} [guard].",
+      description: "Plants a solid standard up to {3 m} away for {5 s}. Within {5 m} of it, he and his allies have a {20%} [guard] and a {20%} [haste].",
       details: [
-        "It bars everyone's way and stops enemy shots. Shots of his own side fly past it.",
+        "It bars everyone's way, stops enemy shots and is a wall to slam into. Shots of his own side fly past it.",
         "It has {60 health}. An enemy's throw into it takes {20 health} off, his own side's takes nothing.",
         "Broken, even by his own slam, it leaves R off for {15 s}. An enemy gets {20} energy for breaking it.",
-        "Outside the ring the [guard] is gone within {0.75 s}.",
-        "An enemy's shove can move it, and its ring goes with it.",
+        "Outside the ring both are gone within {0.75 s}. An enemy's shove can move it, and its ring goes with it.",
+        "While he has the [haste], no [slow] takes hold of him.",
       ],
       icon: "standard",
       cooldown: 12,

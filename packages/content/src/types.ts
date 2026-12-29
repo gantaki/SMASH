@@ -1225,6 +1225,8 @@ export interface BristleAbility extends AbilityCommon {
  * too, wherever it stood (Tenebra's Wax Seal: whoever strikes it gets her candle). Unlike a counter it is not spent by the
  * first hit and a shove does not break it; it is walked round, struck from below (ground strikes) or waited out.
  * Burns, zones and slams have no side. The caster cannot attack or cast meanwhile. Cancelling (C) drops it.
+ * `stores`: when the stance ends, however it ends, the caster gets a shield worth `share` of the damage it stopped, at
+ * most `max`, for `duration` seconds (Grakk's Shield Wall).
  */
 export interface BlockAbility extends AbilityCommon {
   kind: "block";
@@ -1233,8 +1235,9 @@ export interface BlockAbility extends AbilityCommon {
   halfAngleDeg: number;
   /** Degrees per second. */
   turnRateDeg: number;
-  punish: OnHit;
+  punish?: OnHit;
   punishShots?: boolean;
+  stores?: { share: number; max: number; duration: number };
 }
 
 /**

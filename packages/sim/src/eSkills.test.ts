@@ -515,19 +515,37 @@ describe("Grakk: Shield Bash and his Standard", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("the Standard holds a [guard] over him within its ring, and none beyond it", () => {
+  it("the Standard guards and quickens him within its ring, not his enemy, and not beyond it", () => {
     const cmd = standard.command;
     if (cmd.kind !== "post" || !cmd.aura) throw new Error("expected a Standard with an aura");
-    expect(cmd.coverTime).toBe(5);
+    const { radius, status } = cmd.aura;
+    expect(status.map((x) => x.id)).toEqual(["guard", "haste"]);
     const s = scene("grakk", "pyra", true);
     place(s.a, -10, 4);
-    place(s.b, 10, 10);
-    plant(s, -10, 4 - (cmd.aura.radius - 1));
+    place(s.b, -10, 2);
+    plant(s, -10, 4 - (radius - 1));
     s.run(0.2);
-    expect(hasStatus(s.a, "guard")).toBe(true);
-    place(s.a, -10, 4 + cmd.aura.radius + 2);
+    for (const spec of status) {
+      expect(statusOf(s.a, spec.id)?.amount, spec.id).toBe(spec.amount);
+      expect(hasStatus(s.b, spec.id), spec.id).toBe(false);
+    }
+    place(s.a, -10, 4 + radius + 2);
     s.run(1);
-    expect(hasStatus(s.a, "guard")).toBe(false);
+    for (const spec of status) expect(hasStatus(s.a, spec.id), spec.id).toBe(false);
+  });
+
+  it("R sets the Standard down no further than its own short reach", () => {
+    const cmd = standard.command;
+    if (cmd.kind !== "post") throw new Error("expected a post");
+    const s = scene("grakk", "pyra", true);
+    place(s.a, -10, 6);
+    place(s.b, 10, 10);
+    s.a.energy = 100;
+    s.press(0, "companion", -10, -4);
+    s.run(0.6);
+    const flag = companionOf(s.state, s.a)!;
+    expect(flag.mode).toBe("cover");
+    expect(Math.hypot(flag.x - s.a.x, flag.z - s.a.z)).toBeLessThan(cmd.maxRange + 0.2);
   });
 
   it("a Cleave within the Standard's ring brings the axe back sooner than one away from it", () => {
@@ -609,13 +627,16 @@ describe("Grakk: Shield Wall", () => {
     return s;
   };
 
-  it("stops a shot from in front whole, and its dealer is not punished", () => {
+  /** Shield Wall's `stores`, and what is left on him once the stance has run out. */
+  const stores = wall.stores;
+  if (!stores) throw new Error("expected a Shield Wall that stores what it stops");
+
+  it("stops a shot from in front whole", () => {
     const s = raised("pyra", -2);
     s.press(1, "primary", -10, 4);
     const ev = s.run(0.7);
     expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && !e.blow).length).toBeGreaterThanOrEqual(1);
     expect(s.a.hp).toBe(s.a.maxHp);
-    expect(hasStatus(s.b, "stun")).toBe(false);
     expect(s.state.projectiles.filter((p) => p.team === s.b.team)).toHaveLength(0);
   });
 
@@ -640,14 +661,51 @@ describe("Grakk: Shield Wall", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("a blow on it, even a shove, is stopped whole: its dealer is stunned", () => {
+  it("a blow on it, even a shove, is stopped whole, and its dealer is not stunned", () => {
     const s = raised("grakk", 2.5);
     s.press(1, "e", -10, 4);
     const ev = s.run(0.7);
     expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && e.blow)).toHaveLength(1);
     expect(s.a.hp).toBe(s.a.maxHp);
     expect(s.a.z).toBeCloseTo(4, 1);
-    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+  });
+
+  it("what it stopped comes back as a shield once it is down, not before", () => {
+    const s = raised("grakk", 2.5);
+    s.press(1, "e", -10, 4);
+    s.run(0.6);
+    expect(hasStatus(s.a, "block")).toBe(true);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+    s.run(wall.duration - 0.5);
+    expect(hasStatus(s.a, "block")).toBe(false);
+    const bash = grakk.abilities.e!;
+    if (bash.kind !== "cone") throw new Error("expected Shield Bash to be a cone");
+    expect(statusOf(s.a, "shield")).toMatchObject({ amount: bash.onHit.damage * stores.share, total: stores.duration });
+    s.run(stores.duration);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+  });
+
+  it("the more it stopped the bigger the shield, up to its cap; nothing stopped, no shield", () => {
+    const left = (damage: number) => {
+      const s = raised("pyra", -2);
+      if (damage) statusOf(s.a, "block")!.stopped = damage;
+      s.run(wall.duration + 0.05);
+      return statusOf(s.a, "shield")?.amount ?? 0;
+    };
+    expect(left(0)).toBe(0);
+    expect(left(20)).toBe(20 * stores.share);
+    expect(left(40)).toBe(40 * stores.share);
+    expect(left(1000)).toBe(stores.max);
+  });
+
+  it("lowered early by a cancel, it still leaves what it stored", () => {
+    const s = raised("pyra", -2);
+    statusOf(s.a, "block")!.stopped = 20;
+    s.inputs[0].cancel = true;
+    s.run(2 * TICK_DT);
+    expect(hasStatus(s.a, "block")).toBe(false);
+    expect(statusOf(s.a, "shield")?.amount).toBe(20 * stores.share);
   });
 
   it("a strike on the ground passes under it", () => {
@@ -657,7 +715,7 @@ describe("Grakk: Shield Wall", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("holds him to a slow walk, and drops when it runs out", () => {
+  it("slows his walk, and drops when it runs out", () => {
     const s = raised("pyra", -8);
     const z = s.a.z;
     s.inputs[0].move = { x: 0, z: 1 };

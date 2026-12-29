@@ -14,6 +14,8 @@ import { aimLine, beam, dim, grakkPal, steel, ward } from "./parts.ts";
 
 /** The ward's radius (m), how much taller than wide, its strength while held; seconds it takes to go up and to fade. */
 const WARD = { r: 1.45, tall: 1.25, a: 0.35, rise: 0.12, fade: 0.15 };
+/** How much brighter the ward stands with all it can store (Shield Wall's `stores`). */
+const STORED = 1.3;
 /** The burst: seconds, how much the ward swells as it bursts. */
 const BURST = { dur: 0.25, swell: 1.2, a: 0.55, hit: 0.5 };
 /** The cut: width (m), seconds it takes to reach the attacker, seconds it then fades. */
@@ -29,8 +31,8 @@ export class Counter {
 
   constructor(private readonly kit: Kit) {}
 
-  /** Unit `id` holds the stance, drawn at (x, z). Every frame of it. */
-  hold(id: number, x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, time: number, dt: number): void {
+  /** Unit `id` holds the stance, drawn at (x, z). Every frame of it. `stored` 0 to 1: how full what it stores is. */
+  hold(id: number, x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, time: number, dt: number, stored = 0): void {
     const kit = this.kit;
     let h = this.holds.get(id);
     if (!h) {
@@ -46,8 +48,15 @@ export class Counter {
     h.seen = true;
     h.mesh.position.set(x, 0, z);
     const u = h.mesh.material.uniforms;
-    u.uA!.value = Math.min(1, h.t / WARD.rise) * WARD.a;
+    u.uA!.value = Math.min(1, h.t / WARD.rise) * WARD.a * (1 + STORED * stored);
     u.uTime!.value = time;
+  }
+
+  /** The raised shield is down and leaves him what it stored: a ring closes on him, a flare at his chest. */
+  bank(x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
+    const kit = this.kit;
+    earthRing(kit, x, z, 2.4, 0.7, 0.3, grakkPal(col, hex), 0.25, 0.8, 0.45);
+    flareAt(kit, tex().glow, x, 1.1, z, 2.4, 0.18, dim(hex));
   }
 
   /** Unit `id`'s stance caught a hit from `by` (drawn at bx, bz): the ward bursts, a cut flies to the attacker. */

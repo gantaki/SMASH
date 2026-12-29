@@ -170,6 +170,8 @@ export interface StatusState {
   /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
   slow?: number;
   damageTakenBonus?: number;
+  /** A raised shield that stores what it stops (BlockAbility.stores): the damage stopped so far. */
+  stopped?: number;
   /** A lento that leaves the basic attack's cooldown alone (StatusSpec.sparesBasic). */
   sparesBasic?: boolean;
 }

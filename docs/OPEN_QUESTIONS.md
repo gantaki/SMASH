@@ -143,6 +143,14 @@ strength are for people to judge.
 
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
+**The same day, Grakk after his stored shield and the Standard's ring** (220 health, the longer axe slow, a 5 m ring of 30%
+guard and 30% weaken): his duels alone, 30 a pairing on the five other arenas, beside the same seeds before the change (570 a
+level), on the version before the other changes of that day. Normal 30% → 48%, hard 26% → 39%. Two strong skews: he beats
+Gochu, Hystrix, Atrax, Solara and Krom in 97–100% of matches on both levels (Krom and Gochu were 37–73% before), and still
+loses to Lune, Trill, Tala, Chanchu and Borza (0–20%): the ring won the melee he was in already and did nothing to a foe who
+shoots from outside it. His changes were not played one at a time. Since then the ring gives his side 20% guard and 20% haste
+and weakens nobody: not played again.
+
 ## Open questions
 
 ### The match

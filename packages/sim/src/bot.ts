@@ -1635,7 +1635,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A jar goes down just behind the bot, away from the enemy: cover to step behind, and a place to hide in.
       if (cmd.kind === "jar" && d < cmd.maxRange + 2) return press(cmdSlot, { x: b.x - nx * JAR_BEHIND, z: b.z - nz * JAR_BEHIND });
       // A post goes just behind the enemy: something for the next shove to drive them into.
-      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      // A post with a ring (Grakk's Standard) goes down once the enemy is well inside where the ring will be, on their side.
+      if (cmd.kind === "post" && cmd.aura) {
+        if (d < cmd.aura.radius) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      } else if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A mine is thrown at the enemy's feet: on one who is held it lands for certain, and up close it is the way out.
       if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).

@@ -60,6 +60,8 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.landing.onHit];
     case "counter":
       return [a.punish];
+    case "block":
+      return a.punish ? [a.punish] : [];
     case "channel":
       return [a.onTick];
     case "roll":
