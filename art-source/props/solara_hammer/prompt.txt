@@ -1,0 +1,13 @@
+Concept art of ONE object alone: a two-handed ceremonial WAR HAMMER of a sun paladin, the weapon that belongs to the armoured woman in the reference image. Same drawing style as the reference: bold black ink outlines, flat cel colours with one shadow tone, a little ink hatching, comic look.
+
+The hammer: shown upright, whole, head at the top, seen from the front with a slight three-quarter turn so the side face of the head is visible. Head: massive, wide and blocky, a horizontal bar about as wide as half the haft's length, warm ivory-white enamel plates framed in thick bevelled yellow-gold trim exactly like her knee guards and breastplate; both striking faces are octagonal gold plates with a raised faceted gold boss like her belt buckle; in the middle of the head's front and back a large raised golden half-sun with eight thick wedge rays, from her breastplate, set on a royal blue enamel field; a short crown of three gold sun-rays on top of the head. Haft: thick, long, royal blue wrapped leather grip with gold rings at both ends and the middle, a faceted gold pommel at the bottom. Big simple chunky shapes that read from far away, nothing thin, no chains, no cloth, no ribbons.
+
+Plain light grey background (#d3d6df), no shadow on the ground, no hands, no character, no text, no glow, no effects. Entire object inside the frame with margin.
+---- the sheet ----
+Orthographic model sheet of the SAME war hammer as in the first reference image, for texture projection in 3D. Two views side by side on one plain light grey (#d3d6df) background, at exactly the same scale and height, tops and bottoms aligned:
+
+LEFT: strict FRONT view, perfectly orthographic, perfectly symmetrical left to right, no perspective, no three-quarter turn: the two striking faces are seen edge-on only (as gold octagonal caps in profile), the head's front with the royal blue enamel field and the raised golden half-sun with rays framed in gold, ivory plates left and right, three gold sun-rays on top, gold collar, royal blue wrapped haft with gold ring in the middle and at the end, faceted gold pommel.
+
+RIGHT: strict SIDE view, turned exactly 90 degrees, looking straight at one striking face: a regular gold octagon with a bevelled rim and a raised faceted round gold boss in its centre; the haft, rings and pommel below it the same as in the front view; the top ray seen edge-on above it.
+
+Same style: bold black ink outlines, flat cel colours with one shadow tone, light hatching. No shadows on the ground, no text, no labels, no lines between the views, no glow.

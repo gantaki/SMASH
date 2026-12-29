@@ -58,7 +58,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { compileInSlices, drawOnce, finishPrograms, keepPrograms } from "./programs.ts";
+import { compileInSlices, drawOnce, drawnInSoftware, finishPrograms, keepPrograms } from "./programs.ts";
 import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRatio, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
@@ -385,6 +385,7 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
     this.fx.hidden = this.hidden;
+    this.fx.fistOf = (id, at, up, out) => this.champs.get(id)?.fist(at, up, out) ?? false;
     this.fx.focus = id => this.hidden.has(id) ? undefined : (this.champs.get(id) ?? this.doubles.get(id))?.castFocus;
     this.fx.seenAt = (s, id, x, z) => {
       const u = s.units.find((o) => o.id === id);
@@ -482,9 +483,11 @@ export class GameView {
    * place of their placeholders, the Spine sheets, every texture three.js is fetching, each warm-up's shaders
    * compiled, and a last pass over the whole scene (hidden things included) once all of that is in. Draw frames
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
+   * `drawAll`: everything is drawn once at the end (drawOnce), by default wherever there is a GPU to ready for it.
    */
-  async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
-    if (this.drawn && !this.warmup) this.asides = [];
+  async prepare(onProgress: (share: number) => void = () => {}, drawAll = !drawnInSoftware(this.renderer)): Promise<void> {
+    const drawing = drawAll && this.drawn && !this.warmup;
+    if (drawing) this.asides = [];
     const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
@@ -518,7 +521,7 @@ export class GameView {
     finishPrograms(this.renderer);
     // And everything drawn once, out of the void and in it; the champions see-through as well (veiled, or melting in the
     // void). Not for the title screen's round of the arenas: that is many times over what one match shows.
-    if (this.drawn && !this.warmup) {
+    if (drawing) {
       const views = [...this.champs.values(), ...this.doubles.values()];
       const veiled = (on: boolean) => (): (() => void) => {
         const outOfVoid = inVoid(on)();
@@ -2002,6 +2005,11 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 30, spd: 5, up: 1, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.6, size: 0.4, grav: 6 });
           const c = unit(e.unit);
           this.sound(c?.kind === "companion" && c.def === "kimchiJar" ? "brine" : "wood_break", e.x, e.z, 0.8, undefined, focus(e.unit));
+          break;
+        }
+        case "passThrough": {
+          const who = unit(e.unit);
+          if (who && !this.unseen(state, who)) this.sound(e.who === "foe" ? "sun_touch" : "sun_guard", e.x, e.z, 1, who.id, focus(who.id));
           break;
         }
         case "companionCarry": {

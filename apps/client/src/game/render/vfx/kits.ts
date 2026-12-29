@@ -38,6 +38,12 @@ export interface FxCtx {
    * code effect (a hybrid). The id comes from the ability's `vfx`. False when there is none (or it is not loaded).
    */
   spine(id: string | undefined, x: number, z: number, dx?: number, dz?: number): boolean;
+  /**
+   * Where the fist of a champion's weapon hand is this frame, as its clip holds it: `at` the middle of the palm, `up`
+   * the way a haft held in it points (out on the thumb's side), `out` the way its knuckles do. For a weapon of light a
+   * module draws in a hand that carries none. False (and nothing written) when the champion has no such hand on screen.
+   */
+  fist(unitId: number, at: Vector3, up: Vector3, out: Vector3): boolean;
 }
 
 export interface ChampionFx {

@@ -72,10 +72,13 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
   dirZ /= d;
   const from = opts.from ?? owner;
   const speed = spec.speed * state.tuning.projectileSpeed;
+  const { thrown } = spec;
+  if (thrown && owner.kind === "champion") owner.unarmed = true;
   const p: Projectile = {
     id: state.nextId++,
     ...(opts.release !== undefined && { release: opts.release }),
     ...(spec.magneticReturn ? { disc: { phase: "out" as const, time: 0, spec: spec.magneticReturn } } : {}),
+    ...(thrown ? { disc: { phase: "out" as const, time: 0, spec: { pause: thrown.lies, warning: 0, onHit: thrown.onHit }, weapon: { speed: thrown.speed * state.tuning.projectileSpeed } } } : {}),
     owner: owner.id,
     credit: creditOf(state, owner)?.id ?? -1,
     team: owner.team,
@@ -392,12 +395,13 @@ function orbitStep(ctx: Ctx, p: Projectile, pace: number): "trapped" | "circling
 
 /** Stop at the first wall or the chosen distance. The outward pass and the
  * return share one projectile id but have independent lists of victims. */
-function suspendDisc(p: Projectile): boolean {
+function suspendDisc(ctx: Ctx, p: Projectile): boolean {
   const disc = p.disc;
   if (disc?.phase !== "out") return false;
   disc.phase = "pause";
   // The whole fan locks together even if one disc met a wall early.
   disc.time = disc.spec.pause + (disc.spec.repeatDamage !== undefined ? Math.max(0, p.range - p.dist) / p.speed : 0);
+  if (disc.weapon && p.abilityId) ctx.events.push({ t: "discPhase", phase: "lie", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   return true;
 }
 
@@ -421,6 +425,11 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
   if (!disc || disc.phase === "out" || disc.phase === "back") return false;
   disc.time -= ctx.dt;
   if (disc.time > 1e-8) return true;
+  if (disc.weapon) {
+    turnBack(ctx, p, disc);
+    p.speed = disc.weapon.speed;
+    return false;
+  }
   if (disc.phase === "pause") {
     const owner = unitById(ctx.state, p.owner);
     const pet = owner?.kind === "champion" ? companionOf(ctx.state, owner) : null;
@@ -438,17 +447,54 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
     }
   }
   const dx = disc.address!.x - p.x, dz = disc.address!.z - p.z;
-  disc.phase = "back";
-  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "return", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
+  turnBack(ctx, p, disc);
   p.range = Math.hypot(dx, dz);
   p.vx = p.speed * dx / (p.range || 1);
   p.vz = p.speed * dz / (p.range || 1);
+  return false;
+}
+
+/** The way back starts: its own blow, and whoever it met on the way out can be met again. */
+function turnBack(ctx: Ctx, p: Projectile, disc: NonNullable<Projectile["disc"]>): void {
+  disc.phase = "back";
+  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "return", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   p.dist = p.pierced = 0;
   p.passed = [];
   p.onHit = disc.spec.onHit;
   const push = p.onHit.knockback;
   if (push) p.cratePush = push.distance / push.duration;
-  return false;
+}
+
+/** The index of `u`'s own weapon among the shots, where it lies or flies (ProjectileSpec.thrown); -1 in hand. */
+const weaponIndex = (state: MatchState, u: ChampionUnit): number => state.projectiles.findIndex((p) => p.owner === u.id && !!p.disc?.weapon);
+
+/** `u`'s own weapon lying on the floor where it threw it, before it flies back. */
+export function lyingWeapon(state: MatchState, u: ChampionUnit): Projectile | undefined {
+  const p = state.projectiles[weaponIndex(state, u)];
+  return p?.disc?.phase === "pause" ? p : undefined;
+}
+
+/** `u`'s thrown weapon is back in hand at once, from wherever it is. */
+export function takeWeapon(ctx: Ctx, u: ChampionUnit): void {
+  const i = weaponIndex(ctx.state, u);
+  if (i >= 0) catchWeapon(ctx, i, u);
+}
+
+function catchWeapon(ctx: Ctx, index: number, u: ChampionUnit): void {
+  const p = ctx.state.projectiles[index]!;
+  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "catch", owner: u.id, abilityId: p.abilityId, x: u.x, z: u.z });
+  endProjectile(ctx, index, "expired");
+  delete u.unarmed;
+}
+
+/** A weapon on its way back flies to its owner wherever they are now. */
+function homeIn(p: Projectile, u: ChampionUnit): void {
+  const dx = u.x - p.x, dz = u.z - p.z;
+  const d = Math.hypot(dx, dz);
+  p.range = p.dist + Math.max(0, d - u.radius);
+  if (d < 1e-6) return;
+  p.vx = p.speed * dx / d;
+  p.vz = p.speed * dz / d;
 }
 
 function catchDisc(ctx: Ctx, p: Projectile): void {
@@ -480,7 +526,15 @@ export function updateProjectiles(ctx: Ctx): void {
       flyHop(ctx, p, i);
       continue;
     }
+    // Its caster's own weapon: gone back to a hand that is off the field, else after its owner once it has turned.
+    const wielder = p.disc?.weapon ? unitById(state, p.owner) : undefined;
+    if (p.disc?.weapon && (wielder?.kind !== "champion" || !onField(wielder))) {
+      endProjectile(ctx, i, "expired");
+      continue;
+    }
     const suspended = holdingDisc(ctx, p);
+    const homing = wielder?.kind === "champion" && p.disc?.phase === "back";
+    if (homing) homeIn(p, wielder);
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
     const z0 = p.z;
@@ -516,7 +570,7 @@ export function updateProjectiles(ctx: Ctx): void {
     const xm = p.x;
     const zm = p.z;
     // Trapped shots cannot escape through portals, but still resolve normal hits.
-    if (!suspended && !trapped) portalProjectile(ctx, p);
+    if (!suspended && !trapped && !homing) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
@@ -531,9 +585,10 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     // The arena wall stops it (a line sticks to it), where it meets it: a fast shot's last step may have taken it past.
-    const wall = wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
+    // (A weapon that lies there or flies back to its owner is past being stopped by one.)
+    const wall = p.disc?.weapon && p.disc.phase !== "out" ? null : wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
     if (wall) {
-      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
+      if (suspendDisc(ctx, p)) { p.x = x0; p.z = z0; continue; }
       p.x += wall.nx * wall.depth;
       p.z += wall.nz * wall.depth;
       if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
@@ -717,13 +772,17 @@ export function updateProjectiles(ctx: Ctx): void {
         passThrough(ctx, p, o.id, o.kind);
         continue;
       }
+      if (homing) {
+        p.passed.push(o.id);
+        continue;
+      }
       blocked = o;
       // A line sticks to what stopped it.
       if (p.tether) stickLine(ctx, p, { kind: "obstacle", id: o.id });
       break;
     }
     if (blocked) {
-      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
+      if (suspendDisc(ctx, p)) { p.x = x0; p.z = z0; continue; }
       burst(ctx, p, null);
       endProjectile(ctx, i, "blocked", blocked.kind);
       continue;
@@ -774,12 +833,13 @@ export function updateProjectiles(ctx: Ctx): void {
 
     const atEnd = p.disc && p.dist >= p.range - 1e-7;
     if (p.disc?.phase === "out" && p.disc.spec.repeatDamage !== undefined) {
-      if (atEnd) suspendDisc(p);
+      if (atEnd) suspendDisc(ctx, p);
       continue;
     }
     let hit = false;
     let quillTarget: number | undefined;
     let struck: number | null = null;
+    let dropped = false;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
       // Already hit by another shot of its volley, or gone through by this one.
@@ -843,22 +903,31 @@ export function updateProjectiles(ctx: Ctx): void {
       else if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less. A raised shield stops it.
       const shielded = !landed && t !== "orb" && t.kind === "champion" && inBlockArc(t, { from: origin });
-      if ((pierces(p) || p.disc) && !shielded) {
+      if ((pierces(p) || p.disc) && (!shielded || homing)) {
         passThrough(ctx, p, key);
         continue;
+      }
+      // Its owner's weapon falls before the shield: it is not spent on it.
+      if (p.disc?.weapon && suspendDisc(ctx, p)) {
+        dropped = true;
+        break;
       }
       hit = true;
       struck = key;
       break;
     }
+    if (dropped) continue;
     if (hit) {
       burst(ctx, p, struck);
       endProjectile(ctx, i, "hit", undefined, quillTarget);
-    } else if (atEnd && !suspendDisc(p)) {
+    } else if (atEnd && homing) catchWeapon(ctx, i, wielder);
+    else if (atEnd && !suspendDisc(ctx, p)) {
       catchDisc(ctx, p);
       endProjectile(ctx, i, "expired");
     }
   }
+  // A thrown weapon that is gone (swallowed, turned by an enemy, its owner off the field) is in its owner's hand again.
+  for (const u of state.units) if (u.kind === "champion" && u.unarmed && weaponIndex(state, u) < 0) delete u.unarmed;
 }
 
 /** The key a target goes by in a shot's lists and its events: a unit's id, or -1 for the orb (which belongs to no side). */

@@ -92,8 +92,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Magnetise a foe in the field to draw the heavy disc back to them.": "Заманивай врага в поле. На обратном пути диск потянется к нему.",
   "Place the Core to one side. Magnetise a foe and throw a disc.": "Поставь ядро сбоку. Поймай врага в поле и брось диск.",
   "A charged heal costs health if her disc cannot pay.": "Усиленное лечение тратит её здоровье, если диску не хватает сил.",
-  "Land among enemies and sweep through them to heal twice.": "Прыгни в группу врагов и ударь по дуге, чтобы дважды вылечиться.",
-  "Leap beside the disc. Charge a heal using its health.": "Прыгни к диску и заряди лечение за счёт его здоровья.",
+  "Dash through the enemy, then bring the charged hammer down to stun them.": "Пройдите рывком сквозь врага и оглушите его заряженным молотом.",
+  "Dash through the disc and the enemy: the dash comes back, and the hammer stuns.": "Рывок сквозь диск и врага: рывок снова готов, а молот оглушает.",
   "Without planted needles her recall has nothing to pull.": "Без оставленных игл ей нечего притягивать.",
   "Plant a needle behind the foe and pull it back through them.": "Оставь иглу за врагом и протяни её обратно сквозь него.",
   "Split a needle through the Shuttle. Recall both through a foe.": "Раздвой иглу выстрелом через челнок. Верни обе сквозь врага.",
@@ -314,8 +314,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "призвать у курсора компаньона, духа или тотем за {{cost}} энергии",
   "ultimate: the whole bar, {{max}} energy": "ультимейт: вся шкала, {{max}} энергии",
   "cast the EX directly, for {{cost}} energy": "применить EX за {{cost}} энергии",
-  "hold with a marked ability to cast its EX for {{cost}} energy":
-    "зажать вместе с отмеченным умением для EX за {{cost}} энергии",
+  "hold with a marked ability to cast its EX for {{cost}} or {{dear}} energy":
+    "зажать вместе с отмеченным умением для EX за {{cost}} или {{dear}} энергии",
   "cancel a wind-up; the cooldown is not spent": "отменить подготовку; перезарядка не тратится",
   "hold for abilities, score and heal caps. Add Shift for EX versions":
     "удерживать для просмотра умений, счёта и предела лечения. С Shift — EX-версии",
@@ -561,8 +561,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: every attack shows its wind-up on the ground. Step out of it.": "Совет: подготовка каждой атаки видна на земле. Выйдите из неё.",
   "Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.":
     "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
-  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.":
-    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}.",
+  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}. A few cost {{{dear}}}.":
+    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}. Некоторые стоят {{{dear}}}.",
   "Tip: press up to {{{time}} s} early. A blue key means the ability is queued.": "Совет: нажмите на {{{time}} с} раньше. Голубая клавиша означает, что умение в очереди.",
   "Tip: Q or Space can interrupt your own attack wind-up. An ultimate locks them out for {{{time}} s}.": "Совет: Q или пробел прервут вашу атаку. Ульту можно прервать только спустя {{{time}} с}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",

@@ -202,6 +202,18 @@ export async function drawOnce(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   }
 }
 
+/**
+ * Whether the page is drawn by the processor and not by a GPU (a machine with none, CI's browsers). There drawOnce costs
+ * a dozen seconds a match and saves nothing worth them: every frame is slow, and a first draw is one more slow frame.
+ */
+export function drawnInSoftware(renderer: THREE.WebGLRenderer): boolean {
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return SOFTWARE.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+}
+/** What software renderers call themselves: Chrome's, Mesa's, Windows'. */
+export const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
 /** Objects drawn in one render of drawOnce. */
 const DRAW_LOT = 32;
 /** A geometry of this many vertices goes up on its own account, whatever else is drawn like it. */

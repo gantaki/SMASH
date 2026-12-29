@@ -230,18 +230,21 @@ describe("champion content", () => {
         }
       });
 
-      it("has the expected EX abilities: a version of one of its buttons for a quarter of the bar, on that button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
+      it("has the expected EX abilities: one or two versions of its buttons for a quarter of the bar (one of two may cost half), on the button's cooldown (docs/GAME_DESIGN.md §4, EX abilities)", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
         // An EX's own timer belongs to the EX.
         for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
-        expect(withEx, c.id).toHaveLength(["ferro", "trill"].includes(c.id) ? 2 : 1);
+        expect(withEx, c.id).toHaveLength(["ferro", "solara", "trill"].includes(c.id) ? 2 : 1);
+        const { exCost, dearExCost } = rules.energy;
+        const dear = withEx.filter((slot) => c.abilities[slot]!.ex!.energyCost === dearExCost);
+        expect(dear.length, c.id).toBeLessThanOrEqual(withEx.length - 1);
         expect(withEx.filter(slot => !c.abilities[slot]!.ex!.shiftOnly)).toHaveLength(1);
         for (const slot of withEx) {
           const base = c.abilities[slot]!;
           const ex = base.ex!;
           // The command and the ultimate are already paid for with energy.
           expect(["primary", "secondary", "mobility", "q", "e"], ex.id).toContain(slot);
-          expect(ex.energyCost, ex.id).toBe(rules.energy.exCost);
+          expect([exCost, dearExCost], ex.id).toContain(ex.energyCost);
           // Whichever version is played, the button is on the same cooldown.
           expect(ex.cooldown, ex.id).toBe(base.cooldown);
           // A timer of its own only where the button's cannot hold the EX back (Fanfire, on a basic attack).
@@ -252,7 +255,8 @@ describe("champion content", () => {
           expect(exBaseOf(ex.id), ex.id).toBe(base);
           expect(exBaseOf(base.id), base.id).toBeUndefined();
         }
-        expect(rules.energy.max % rules.energy.exCost).toBe(0);
+        expect(rules.energy.max % exCost).toBe(0);
+        expect(dearExCost).toBe(2 * exCost);
       });
 
       it("raises every counter alike: a tenth of a second, rooted, 0.8 to 1.2 s, and the shared sounds", () => {

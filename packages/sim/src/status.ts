@@ -329,10 +329,15 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 export const isMobility = (a: Ability): boolean =>
   a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1);
 
+/** Its weapon lies where it threw it (ProjectileSpec.thrown): nothing to strike with, nothing to throw. */
+export const lacksWeapon = (u: ChampionUnit, slot: AbilitySlot, a: Ability): boolean =>
+  !!u.unarmed && (slot === "primary" || (a.kind === "projectile" && !!a.thrown));
+
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
   // (A full mouth forbids what would fill it again: not a status, but asked wherever a status is: mouth.ts.)
   if (u.kind === "champion" && mouthBlocks(u, a)) return true;
+  if (u.kind === "champion" && lacksWeapon(u, slot, a)) return true;
   if (blocked(u, slot === "primary" ? "basic" : "abilities")) return true;
   return isMobility(a) && blocked(u, "mobility");
 }

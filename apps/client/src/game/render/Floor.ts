@@ -357,6 +357,33 @@ function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageEleme
   g.restore();
 }
 
+/** Bake light from the rim into the paving, below every hazard and marking. */
+function rimLight(g: CanvasRenderingContext2D, shape: ArenaShape, look: ArenaLook, reach: number): void {
+  if (shape.kind !== "polygon" || (look.scene !== "forge" && look.scene !== "thunder")) return;
+  const forge = look.scene === "forge";
+  const half = TEXTURE_SIZE / 2;
+  const step = shape.apothem * Math.tan(Math.PI / shape.sides) / 3.5;
+  const lights = forge ? [0] : [-2 * step, 2 * step, 3.5 * step];
+  const r = forge ? 7 : 3.6;
+  g.save();
+  g.translate(half, half);
+  g.scale(half / reach, half / reach);
+  g.globalCompositeOperation = "screen";
+  for (let i = 0; i < shape.sides; i++) {
+    for (const x of lights) {
+      const z = shape.apothem;
+      const pool = g.createRadialGradient(x, z, 0, x, z, r);
+      pool.addColorStop(0, forge ? "rgba(255,96,20,.48)" : "rgba(255,173,80,.37)");
+      pool.addColorStop(.45, forge ? "rgba(255,83,18,.17)" : "rgba(255,151,58,.11)");
+      pool.addColorStop(1, "rgba(255,108,30,0)");
+      g.fillStyle = pool;
+      g.fillRect(x-r, z-r, 2*r, 2*r);
+    }
+    g.rotate(TAU / shape.sides);
+  }
+  g.restore();
+}
+
 /**
  * A trough's iron frame reaches as far each side of the crack as a champion standing beside it is burned: the frame
  * is the only mark of where the fire reaches (nothing else is drawn round a rift). `plate`: a band of iron plate from
@@ -979,6 +1006,7 @@ export class Floor implements Ground {
     if (this.paving?.complete && this.paving.naturalWidth > 0) paintPaving(g, TEXTURE_SIZE, this.paving, this.look, state.training.lab);
     else if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
     else paintBase(g, TEXTURE_SIZE, this.reach);
+    if (!state.training.lab) rimLight(g, arenaOutline(state), this.look, this.reach);
     paintFootprints(g, state, this.look, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     if (this.look.troughs) paintTroughs(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base, this.snow, state.training.lab ? this.labArt : null);
