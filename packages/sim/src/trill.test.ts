@@ -618,6 +618,23 @@ describe("Arpeggio (EX): an Aria that jumps on, weaker each time", () => {
     expect(damageTo(ev, s.b)).toBeGreaterThan(dmg);
   });
 
+  it("comes back to him in the middle of a leap of his own: help still lands on whom nothing hurts", () => {
+    const s = scene();
+    place(s.a, -4, 4.5);
+    place(s.b, 0, 4.5);
+    hurt(ctxOf(s.state), s.a, 38, s.b);
+    const hp = s.a.hp;
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "secondary", 0, 4.5, true);
+    s.run(arpeggio.castTime! + 0.05);
+    s.a.recovery = 0;
+    s.press(0, "mobility", -4, 7);
+    const ev = s.run(0.35);
+    expect(s.a.leap).not.toBeNull();
+    expect(of(ev, "chainHit").map((e) => e.target)).toContain(s.a.id);
+    expect(s.a.hp).toBe(hp + heals - healLoss);
+  });
+
   it("its tones are in every landing", () => {
     const s = scene();
     place(s.a, -4, 4.5);

@@ -110,7 +110,7 @@ export const trill: Champion = {
       details: [
         "It goes to the other side's champion first, one not hit yet if it can. Alone with an enemy: them, him, them again.",
         "With no such champion near, it goes to the orb, an enemy's R or one more of the same side.",
-        "A jump takes {0.2 s} and passes over walls. Whoever has leapt or blinked away by then is not hit, and it ends there.",
+        "A jump takes {0.2 s} and passes over walls. An enemy who has leapt or blinked away by then is not hit, and it ends there.",
         "[lento] and [tempo] are as strong at every hit.",
       ],
       // The chord played one tone after another: every landing its own tone, each weaker. In a duel it comes back to the

@@ -1063,6 +1063,7 @@ function flyHop(ctx: Ctx, p: Projectile, index: number): void {
   p.x = at.x;
   p.z = at.z;
   const source = unitById(state, p.owner) ?? unitById(state, p.credit) ?? null;
+  // (In the air or in immaterial frames too: help of its own side still lands, ADR 0047.)
   if (chainFriend(p, to)) {
     if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
     if (p.allyHeal > 0) heal(ctx, to, p.allyHeal, source);
