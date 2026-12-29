@@ -4,7 +4,7 @@
 // floating text and Spine effects stay). Krom's and Pyra's effects predate this and are wired in Fx.ts by hand.
 // docs/VFX_GUIDE.md §9 ("A champion's module") and docs/PERFORMANCE.md.
 
-import type * as THREE from "three";
+import type { Vector3 } from "three";
 import type { Ability, ChannelAbility } from "@smash/content";
 import type { MatchState, Projectile, SimEvent } from "@smash/sim";
 import type { RGB } from "../gfx.ts";
@@ -16,6 +16,10 @@ export interface FxCtx {
   readonly state: MatchState;
   /** Where a unit, projectile or crate is drawn this frame (interpolated between ticks). */
   pos(e: { id: number; x: number; z: number }): { x: number; z: number };
+  /** Metres drawn since the most recent sharp turn, stop or portal. */
+  trail?(p: Projectile): number;
+  /** Current world-space casting socket after animation. Absent in warm-up or fog. */
+  focus?(id: number): Readonly<Vector3> | undefined;
   /** Units the fog of war hides from the viewer this frame: what is drawn on a unit is hidden with it. */
   readonly hidden: ReadonlySet<number>;
   /**
@@ -39,7 +43,7 @@ export interface FxCtx {
    * the way a haft held in it points (out on the thumb's side), `out` the way its knuckles do. For a weapon of light a
    * module draws in a hand that carries none. False (and nothing written) when the champion has no such hand on screen.
    */
-  fist(unitId: number, at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3): boolean;
+  fist(unitId: number, at: Vector3, up: Vector3, out: Vector3): boolean;
 }
 
 export interface ChampionFx {

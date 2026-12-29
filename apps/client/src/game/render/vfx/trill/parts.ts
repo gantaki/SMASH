@@ -844,12 +844,12 @@ export function shell(kit: Kit): Volume {
  * back from it and ripples behind the crest (both pinned to the floor through uDist), energy rushing up into the crest
  * (noise scrolling forward as a whole). Local +z is the way it goes; uHalf its half-width.
  */
-const WASH_FRAG = /* glsl */ `uniform float uA, uDist, uHalf, uTime, uBody, uLines;
+const WASH_FRAG = /* glsl */ `uniform float uA, uDist, uWake, uHalf, uTime, uBody, uLines;
 ${HEAD}
 varying vec3 vL;
 void main() {
   vec2 p = vL.xz; float x = p.x / uHalf; float front = 0.9 - 0.55 * x * x; float b = front - p.y;
-  float edge = smoothstep(1.12, 0.84, abs(x));
+  float edge = (1.0 - smoothstep(0.84, 1.12, abs(x))) * (1.0 - smoothstep(uWake + 0.15, uWake + 0.5, b));
   float crest = exp(-pow(b / 0.2, 2.0)) * 1.6 + exp(-pow(b / 0.07, 2.0)) * 1.2; float body = b > 0.0 ? exp(-b / 1.3) : 0.0; float ahead = b < 0.0 ? exp(-pow(b / 0.18, 2.0)) : 0.0;
   float wz = uDist - b;
   float rip = pow(0.5 + 0.5 * cos(wz * 10.5), 10.0) * smoothstep(0.15, 0.5, b);
@@ -920,7 +920,7 @@ export class Wave {
   constructor(kit: Kit, half: number) {
     const L = WAVE_LOOK;
     const washGeo = new THREE.PlaneGeometry(half * 2.35, 4.6, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.05, -1.3);
-    this.wash = lit(kit, washGeo, DISC_VERT, WASH_FRAG, { uA: { value: 0 }, uDist: { value: 0 }, uHalf: { value: half }, uTime: { value: 0 }, uBody: { value: L.body }, uLines: { value: L.lines } }, L.washUnder, 2);
+    this.wash = lit(kit, washGeo, DISC_VERT, WASH_FRAG, { uWake: { value: 0 }, uA: { value: 0 }, uDist: { value: 0 }, uHalf: { value: half }, uTime: { value: 0 }, uBody: { value: L.body }, uLines: { value: L.lines } }, L.washUnder, 2);
     const sheetGeo = new THREE.PlaneGeometry(half * 2.1, L.sheetH, 40, 6).translate(0, L.sheetH / 2, 0);
     const P = sheetGeo.attributes.position!;
     for (let i = 0; i < P.count; i++) {
@@ -934,7 +934,8 @@ export class Wave {
   }
 
   /** Its crest at (x, z), going (dx, dz), `dist` m from where it set off, at alpha `a`; `time` the shaders' clock. */
-  set(x: number, z: number, dx: number, dz: number, dist: number, a: number, time: number): void {
+  set(x: number, z: number, dx: number, dz: number, dist: number, a: number, time: number, wake = dist): void {
+    uOf(this.wash).uWake!.value = wake;
     this.group.visible = a > 0.004;
     this.group.position.set(x, 0, z);
     this.group.rotation.y = Math.atan2(dx, dz);

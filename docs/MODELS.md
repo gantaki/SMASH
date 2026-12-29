@@ -351,6 +351,19 @@ How to key an ability's clip:
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 
+### Cast poses in the client
+
+`castGesture.ts` selects a socket by the clip actually playing, including a mirrored strike, a held charge
+and a shield lead. Keep the scene hierarchy intact. `Animator` distributes the extra lean and turn over the
+spine after sampling the clip. It opens only free arms and restores every rotation before the next mixer
+update. Leave spread at zero for a fixed two-hand grip. Check the pose without the overlay at contact and
+with reduced motion. A short tap raises the weapon for its minimum draw while the glint still reports the
+charge actually stored. A companion command during a swing leaves the swing in control.
+
+To check a new profile, sample the same clip at rest and moving, with and without the extra pose. Compare
+feet in world space, the grip span, wrist and elbow rotations, local translations and scales. Repeat an
+unchanged frame to catch drift. Check the hand, weapon and shadow at game zoom before and after release.
+
 ## 6. Check
 
 1. **Contact sheets** of the unpacked build: `blender -b --factory-startup --python tools/blender/clip_review.py --

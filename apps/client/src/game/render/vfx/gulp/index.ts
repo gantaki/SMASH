@@ -127,13 +127,13 @@ export const gulpFx: ChampionFxFactory = (kit) => {
       if (code === "gulp_spit" || code === "gulp_tongue") {
         e.begin(c);
         if (c.hidden.has(p.owner) && code === "gulp_tongue") return true;
-        spit.fly(code === "gulp_spit" ? "spit" : "tongue", p, x, z, dx, dz);
+        spit.fly(code === "gulp_spit" ? "spit" : "tongue", p, x, z, dx, dz, c.trail?.(p));
         return true;
       }
       if (back.has(p.id) || spatBack(p, c.state)) {
         e.begin(c);
         back.add(p.id);
-        spit.fly("back", p, x, z, dx, dz);
+        spit.fly("back", p, x, z, dx, dz, c.trail?.(p));
         return true;
       }
       return false;
@@ -153,8 +153,8 @@ export const gulpFx: ChampionFxFactory = (kit) => {
       e.begin(c);
       if (code === "gulp_gulp" && a.kind === "gulp") gulp.cast(u, a, k, c);
       if (!e.unit(unit)) return;
-      if (code === "gulp_spit") spit.cast(u, "spit", k);
-      else if (code === "gulp_tongue") spit.cast(u, "tongue", k);
+      if (code === "gulp_spit") spit.cast(u, "spit", k, c.focus?.(unit));
+      else if (code === "gulp_tongue") spit.cast(u, "tongue", k, c.focus?.(unit));
       else if (code === "gulp_spitout") mouth.spitCast(u, k);
       else if (code === "gulp_bog") bog.cast(u, k);
     },

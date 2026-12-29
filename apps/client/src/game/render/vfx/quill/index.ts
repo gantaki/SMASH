@@ -256,9 +256,9 @@ export const quillFx: ChampionFxFactory = (kit) => {
     claims,
     event,
     frame,
-    projectile(p, x, z, dx, dz) {
+    projectile(p, x, z, dx, dz, c) {
       if (!quillCode(p.abilityId)) return false;
-      flight.fly(p, x, z, dx, dz);
+      flight.fly(p, x, z, dx, dz, c.trail?.(p));
       return true;
     },
     cast(unit, x, z, dx, dz, a, k, c, dt) {
@@ -267,7 +267,7 @@ export const quillFx: ChampionFxFactory = (kit) => {
       if (code === "quill_burst") return burst.cast(unit, x, z, k, c, dt);
       if (c.hidden.has(unit)) return;
       if (code === "quill_spray") spray.cast(x, z, dx, dz, k, dt);
-      else if (code === "quill_long" && a.kind === "projectile") longQuill.cast(a, x, z, dx, dz, k, dt);
+      else if (code === "quill_long" && a.kind === "projectile") longQuill.cast(a, x, z, dx, dz, k, dt, c.focus?.(unit));
     },
     clear() {
       flight.clear();

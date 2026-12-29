@@ -36,10 +36,21 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 ### Readability across kits
 
 - `WindUp.ts` follows the model's casting socket. Leave the glint clear at release. Check the opening frame, a half
-  hold, the last frame and a cancel. The secondary attack has two converging arcs even on melee and healing casts.
-- `ShotLights.ts` adds one batched layer under moving LMB and RMB projectiles, including EX. Keep the authored head
+  hold, the last frame and a cancel. Use `FxCtx.focus` for hand effects after the pose has been sampled.
+  A guard can lead with a shield or the quills on a back. The hero's strokes in `castLight.ts` expand with
+  the gesture and close on the source. The secondary attack has two converging arcs even on melee and healing casts.
+- During preparation Q cups the hand and E has four points closing on it. The two gold corners identify EX across
+  slots. Trigger `ReleaseMark` only on a visible `abilityFire`, including instant Q and EX. Respect private casts,
+  fog and cancellation. Keep the middle of the pose clear.
+- `ShotLights.ts` batches LMB, RMB and E projectiles. E has a barbed head and EX a split wake. Keep the authored head
   recognisable. Compare the pair on pale stone and dark ground at match zoom. Preserve the gaps in a fan.
   The bright core fits the collision radius. A longer tail describes direction and never adds reach.
+  Limit straight wakes to `FxCtx.trail` (metres on the visible leg). Test late entry, reversal, a locked disc,
+  a portal and the last frame after impact. Keep a physical tether attached to its owner.
+- R commands can overlap an attack. Follow the companion's velocity without replacing the owner's casting gesture.
+  A deployed companion has a small lifetime arc at its feet. Keep doubles indistinguishable to the opposing team.
+- `DurationArc.ts` drains from both tips of a guard without changing its angle. Wells and gates use the same arc
+  for their remaining lifetime. Each owns its draw range, so simultaneous casts count down independently.
 - Use one timer inside a stationary danger edge. Register the `clock` hook when an authored animation already
   counts down the delay. Check overlaps from both teams and let the next threat show through the recovery.
 

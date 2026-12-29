@@ -100,16 +100,16 @@ export class Bolts {
     this.flights = new HeldLayers(kit, () => boltLayer(FLIGHT));
   }
 
-  cast(id: number, code: Bolt, x: number, z: number, dx: number, dz: number, k: number, time: number): void {
+  cast(id: number, code: Bolt, x: number, z: number, dx: number, dz: number, k: number, time: number, focus?: Readonly<THREE.Vector3>): void {
     const m = this.casts.draw(id);
     const b = BOLTS[code];
     tint(m, b.colour);
-    pose(m, x + dx * 0.82, 1.28, z + dz * 0.82, b.size * (0.72 + 0.38 * k), k, time, 0.35 + 0.65 * k);
+    pose(m, focus ? focus.x + dx * 0.2 : x + dx * 0.82, focus?.y ?? 1.28, focus ? focus.z + dz * 0.2 : z + dz * 0.82, b.size * (0.72 + 0.38 * k), k, time, 0.35 + 0.65 * k);
     m.rotation.y = Math.atan2(dx, dz);
     m.material.uniforms.uFull!.value = code === "borza_windlass" && k >= 0.999 ? 1 : 0;
   }
 
-  fly(p: Projectile, code: Bolt, x: number, z: number, dx: number, dz: number, time: number): void {
+  fly(p: Projectile, code: Bolt, x: number, z: number, dx: number, dz: number, time: number, distance = p.dist): void {
     const b = BOLTS[code];
     const m = this.flights.draw(p.id);
     const size = b.size * (p.pierce ? 1.22 : 1);
@@ -118,7 +118,7 @@ export class Bolts {
     m.scale.z = 2 * size;
     m.rotation.y = Math.atan2(dx, dz);
     const u = m.material.uniforms;
-    u.uDist!.value = p.dist / size;
+    u.uDist!.value = distance / size;
     u.uBarb!.value = b.barbs ? 1 : 0;
     u.uFull!.value = p.pierce ? 1 : 0;
   }

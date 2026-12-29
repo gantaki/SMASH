@@ -86,7 +86,7 @@ export const wickFx: ChampionFxFactory = (kit) => {
     projectile(p: Projectile, x: number, z: number, dx: number, dz: number, _c: FxCtx, dt: number): boolean {
       const code = wickCode(p.abilityId);
       if (!code) return false;
-      shots.fly(KIND[code], p, x, z, dx, dz, dt);
+      shots.fly(KIND[code], p, x, z, dx, dz, dt, _c.trail?.(p));
       return true;
     },
 

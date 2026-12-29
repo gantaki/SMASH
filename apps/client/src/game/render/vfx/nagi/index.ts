@@ -42,7 +42,7 @@ export const nagiFx: ChampionFxFactory = (kit) => {
     projectile(p, x, z, dx, dz, c) {
       if (code(p.abilityId) !== "nagi_needle") return false;
       begin(c.time);
-      silk.needle({ x, z }, 1.32, dx, dz, p.dist);
+      silk.needle({ x, z }, 1.32, dx, dz, c.trail?.(p) ?? p.dist);
       return true;
     },
 
