@@ -119,10 +119,10 @@ export const trillFx: ChampionFxFactory = (kit) => {
     projectile(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): boolean {
       switch (trillCode(p.abilityId)) {
         case "trill_note":
-          note.fly(p, x, z, dx, dz, dt);
+          note.fly(p, x, z, dx, dz, dt, c.trail?.(p));
           return true;
         case "trill_tacet":
-          tacet.fly(p, x, z, dx, dz, dt);
+          tacet.fly(p, x, z, dx, dz, dt, c.trail?.(p));
           return true;
         case "trill_ritardando":
           ritardando.fly(c, p, x, z, dx, dz, dt);

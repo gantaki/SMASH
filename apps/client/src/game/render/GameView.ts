@@ -381,6 +381,7 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
     this.fx.hidden = this.hidden;
+    this.fx.focus = id => this.hidden.has(id) ? undefined : (this.champs.get(id) ?? this.doubles.get(id))?.castFocus;
     this.fx.seenAt = (s, id, x, z) => {
       const u = s.units.find((o) => o.id === id);
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
@@ -986,6 +987,7 @@ export class GameView {
       // (A rider on its host is drawn: its bubble round the host is its whole look.)
       if (u.kind === "champion" && (u.inside >= 0 || spotlightOpacity(u) === 0) && !u.dead) {
         this.hidden.add(u.id);
+        if (view instanceof ChampionView) view.clearCastEffects();
         this.lastVisible.delete(u.id);
         view.root.visible = false;
         continue;
@@ -994,6 +996,7 @@ export class GameView {
       const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
         this.hidden.add(u.id);
+        if (view instanceof ChampionView) view.clearCastEffects();
         const last = this.lastVisible.get(u.id);
         if (last) this.fog.lastSeen(last.x, last.z, u.radius);
         this.lastVisible.delete(u.id);
@@ -1376,6 +1379,8 @@ export class GameView {
 
   /** Called when a new round starts: drop everything left over from the previous one. */
   reset(state: MatchState): void {
+    for (const view of this.champs.values()) view.clearCastEffects();
+    for (const view of this.doubles.values()) view.clearCastEffects();
     this.fx.clear();
     this.particles.clear();
     this.lastImpactFlash = -Infinity;
@@ -1702,7 +1707,7 @@ export class GameView {
           // sees, and a switch is two that look alike trading places.
           if (privateCast(a) && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
-          this.champs.get(e.unit)?.attack(a);
+          this.champs.get(e.unit)?.attack(a, e.slot);
           const drum = a.kind === "projectile" && !a.unload ? a.magazine : undefined;
           let cue = a.sfx?.fire;
           if (drum && cue === "brass_1" && e.ammoBefore !== undefined) cue = `brass_${drum.rounds - e.ammoBefore + 1}`;
@@ -1729,7 +1734,7 @@ export class GameView {
               const c = unit(id);
               if (c?.kind !== "companion" || c.owner !== u.id || c.dead || this.hidden.has(id)) continue;
               const repeats = c.echo > 0 && twinCmd.repeats.includes(e.slot) && a.kind === "projectile";
-              if (repeats || c.team !== this.viewerTeam) view.attack(a);
+              if (repeats || c.team !== this.viewerTeam) view.attack(a, e.slot);
               if (!repeats) continue;
               const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
               // Its own release effect too, as the champion's below: a release only she had would tell her apart.
@@ -1798,6 +1803,9 @@ export class GameView {
           // EX versions also spend energy. Give them a compact release, reserving the wide announcement
           // for ultimates. The local cue is independent of a kit claiming the rest of the cast.
           const ex = exBaseOf(a.id);
+          if ((ex || e.slot === "q") && u.kind === "champion" && !this.unseen(state, u)) {
+            this.champs.get(e.unit)?.releaseMark.play(a.color, !!ex);
+          }
           if ((ex || e.empowered) && u.kind === "champion" && !this.unseen(state, u)) {
             const look = combatLook(u.champion);
             if (look) this.combatLight.power(e.x, e.z, face, look);

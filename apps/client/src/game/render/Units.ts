@@ -5,7 +5,7 @@ import { padHeight } from "./FixtureGauge.ts";
 import { BOULDER_SPIKES, jadeSurface } from "./vfx/jade.ts";
 import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
-import { getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
+import { exBaseOf, getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { comboLast, powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
@@ -14,10 +14,11 @@ import { EMBER_A, EMBER_B, StatusMarks } from "./statusMarks.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
 import { ImpactMotion, type Contact } from "./impactMotion.ts";
 import { mothMotion } from "./mothRig.ts";
+import { CastGesture } from "./castGesture.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
 import { stoneSkin } from "./vfx/Stoneskin.ts";
 import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
-import { WindUp, windUpShare } from "./vfx/WindUp.ts";
+import { ReleaseMark, WindUp, poseShare, windUpShare } from "./vfx/WindUp.ts";
 import { WeaponGlow } from "./weaponGlow.ts";
 import { CounterAura } from "./counterAura.ts";
 import { CounterShell } from "./counterShell.ts";
@@ -1473,6 +1474,12 @@ export class ChampionView {
   /** Its statuses round the model: the floor's mark, signs round the head, a shell (statusMarks.ts). */
   private readonly marks: StatusMarks;
   private readonly charge: WindUp;
+  readonly gesture: CastGesture;
+
+  get castFocus(): Readonly<THREE.Vector3> | undefined {
+    return this.charge.visible ? this.gesture.focus : undefined;
+  }
+  readonly releaseMark: ReleaseMark;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
   private readonly held: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
@@ -1588,9 +1595,13 @@ export class ChampionView {
     }
     addInk(this.body, inkMaterial());
     // After the outline: a glow has none.
+    this.gesture = new CastGesture(this.champion.id, this.rig.anim?.root);
+    this.releaseMark = new ReleaseMark(this.gesture.shape);
     this.charge = new WindUp();
     this.charge.position.copy(this.rig.focus);
-    this.rig.arm.add(this.charge);
+    if (this.rig.anim) this.root.add(this.charge);
+    else this.rig.arm.add(this.charge);
+    this.root.add(this.releaseMark);
     const glowBone = this.rig.anim?.setup.glow;
     const primary = this.champion.abilities.primary;
     this.weaponGlow = glowBone && primary ? WeaponGlow.build(this.rig.anim!.root, glowBone, new THREE.Color(primary.color).lerp(GLOW_WHITE, 0.55)) : null;
@@ -1699,10 +1710,17 @@ export class ChampionView {
   /** Match the wind-up by id. A companion command or a later action may already own the pose. */
   cancelCast(id: string): void {
     if (this.winding?.id !== id) return;
+    this.gesture.reset();
+    this.charge.visible = false;
     if (this.animator?.current === this.winding.clip) this.animator.cancel();
     this.winding = null;
     if (this.clipFor === id) this.clipFor = null;
     if (this.stanceClip === id) this.stanceClip = null;
+  }
+
+  clearCastEffects(): void {
+    this.releaseMark.visible = this.charge.visible = false;
+    this.gesture.reset();
   }
 
   burstShot(a: Ability): void {
@@ -1712,7 +1730,15 @@ export class ChampionView {
   }
 
   /** An ability fired: play the attack motion. */
-  attack(a: Ability): void {
+  attack(a: Ability, slot?: AbilitySlot): void {
+    const clip = this.winding?.id === a.id ? this.winding.clip : undefined;
+    if (clip) {
+      if (this.stanceClip === a.id) this.animator?.holdAt(clip, 1);
+      else this.animator?.contact(clip);
+    }
+    if (slot && !(a.kind === "companionCommand" && this.animator?.busy)) {
+      this.gesture.release(slot, clip ?? abilityClip(this.rig.anim?.setup, a.id)?.clip ?? null);
+    }
     this.swing = SWING_TIME;
     if (this.crown && shedsQuills(a)) this.shedT = 0;
     if (a.kind === "cone" && a.onHit.knockback) this.bash = 0.2;
@@ -1998,7 +2024,12 @@ export class ChampionView {
     }
     // A stun or a sleep all but stops it (statusMarks.ts).
     if (!this.reducedMotion) this.impact.update(dt, this.body.rotation.y, animator.busy, u.forced, hasStatus(u, "stun"));
-    animator.update((dt - this.impact.heldTime) * this.marks.animRate, this.impact.x, this.impact.z);
+    const elapsed = (dt - this.impact.heldTime) * this.marks.animRate;
+    const a = u.cast && abilityOf(u, u.cast.slot);
+    const k = u.cast ? poseShare(u.cast, a ?? undefined) : 0;
+    if (a && this.winding?.id === a.id) animator.holdAt(this.winding.clip, k);
+    this.gesture.update(elapsed, animator.current, u.cast?.slot, k, u.cast?.total ?? 0);
+    animator.update(elapsed, this.impact.x, this.impact.z, this.reducedMotion ? undefined : this.gesture);
     this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
   }
 
@@ -2006,6 +2037,10 @@ export class ChampionView {
     const { root, body, rig, particles } = this;
     // Alive again (next round, training respawn): put the model back together.
     if (this.ragdoll && !u.dead) this.endRagdoll();
+    if (u.dead) {
+      this.gesture.reset();
+      this.releaseMark.visible = false;
+    } else this.releaseMark.update(dt, this.reducedMotion);
     const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
     const gathering = casting?.kind === "dash" && casting.vfx?.code === "cairn_ram";
     const elapsed = u.cast && !u.dead ? u.cast.total - u.cast.time : 0;
@@ -2312,24 +2347,31 @@ export class ChampionView {
       const k = windUpShare(cast, a);
       const stitch = a?.kind === "groundAoe" && a.embroidery && !this.reducedMotion
         ? 0.12 * Math.max(0, Math.cos(TAU * k * a.embroidery.count)) ** 6 : 0;
-      this.charge.show(cast.slot, a?.color ?? this.champion.color, k, stitch * Math.min(1, 8 * k));
-      this.charge.getWorldPosition(this.tmp);
+      this.charge.show(cast.slot, a?.color ?? this.champion.color, k, stitch * Math.min(1, 8 * k), !!a && !!exBaseOf(a.id),
+        this.gesture.shape, this.reducedMotion ? 0 : this.gesture.gather);
+      if (this.rig.anim) {
+        const focus = this.gesture.locate(this.animator?.current ?? null, this.rig.arm);
+        this.root.worldToLocal(this.charge.position.copy(focus));
+      } else this.charge.getWorldPosition(this.gesture.focus);
+      this.tmp.copy(this.gesture.focus);
       if (a?.id === "hush.moonpollen" && !this.reducedMotion) {
         if (Math.random() < dt * 45) particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { n: 2, spd: 0.54, vy: -0.35, grav: 1.5,
           col: rgb("#fff4ae"), col2: rgb("#8fffea"), life: 0.35, size: 0.16, size1: 0.03, jit: 0.26 });
-      } else if (!this.reducedMotion && Math.random() < dt * (cast.slot === "secondary" ? 60 : 36)) {
-        // Sparks streaming into the focus point.
+      } else if (!this.reducedMotion && k < 0.9 && Math.random() < dt * (cast.slot === "secondary" ? 52 : 30)) {
+        // Converge quickly: a long-lived spark would point back at the hand's previous pose.
         const ang = Math.random() * TAU;
-        const r = 0.9;
+        const life = 0.14 - 0.04 * k;
+        const r = life * 4.8;
         particles.emit(this.tmp.x + Math.cos(ang) * r, this.tmp.y + rand(-0.3, 0.5), this.tmp.z + Math.sin(ang) * r, {
-          spd: 3.2,
+          spd: 5,
           dx: -Math.cos(ang),
           dz: -Math.sin(ang),
           cone: 0,
           col: this.pcol[0],
           col2: this.pcol[1],
-          life: 0.22,
-          size: 0.3,
+          life,
+          size: 0.24,
+          size1: 0.035,
         });
       }
     }

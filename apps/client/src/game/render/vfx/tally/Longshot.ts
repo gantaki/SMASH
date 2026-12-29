@@ -29,9 +29,9 @@ export class Longshot {
     for (let i = 0; i < 3; i++) puff(this.kit, t, m.x, m.y, m.z, dx, dz, 0.35, 1.6, 0.4, 1.8);
   }
 
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones, distance?: number): void {
     // What it still carries: each thing it went through took `damageLoss` off it.
     const k = p.pierce && p.onHit.damage > 0 ? Math.max(0.25, (p.onHit.damage - p.pierced * p.pierce.damageLoss) / p.onHit.damage) : 1;
-    this.shots.fly(p, x, z, dx, dz, t, { pal: "patina", width: HALO.width, gain: HALO.gain, len: p.visual.length ?? 3.6, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: HALO.burn }, k);
+    this.shots.fly(p, x, z, dx, dz, t, { pal: "patina", width: HALO.width, gain: HALO.gain, len: p.visual.length ?? 3.6, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: HALO.burn }, k, distance);
   }
 }

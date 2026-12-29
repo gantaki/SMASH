@@ -47,7 +47,7 @@ export class Mothdust {
   }
 
   /** A dust in flight, every frame: `heads` when the view draws no core for it (the module draws its head). */
-  fly(id: number, x: number, z: number, dx: number, dz: number, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number): void {
+  fly(id: number, x: number, z: number, dx: number, dz: number, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number, distance?: number): void {
     let f = this.flights.get(id);
     if (!f) {
       const glow = glowSprite(p.main, heads ? 0.75 : 0.45);
@@ -58,7 +58,8 @@ export class Mothdust {
       this.kit.group.add(glow, beam);
       if (core) this.kit.group.add(core);
       this.flights.set(id, (f = { glow, core, beam, x, z, dx, dz, dist: 0, puff: 0, frame }));
-    } else f.dist += Math.hypot(x - f.x, z - f.z);
+    }
+    f.dist = distance ?? f.dist + Math.hypot(x - f.x, z - f.z);
     f.x = x;
     f.z = z;
     f.dx = dx;

@@ -71,7 +71,7 @@ export class Flight {
   constructor(private readonly q: Q) {}
 
   /** A quill of his in flight, drawn at (x, z), along (dx, dz): its tracer this frame. */
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, distance = p.dist): void {
     let f = this.flying.get(p.id);
     if (!f) {
       const len = p.visual.length ?? 1;
@@ -92,7 +92,8 @@ export class Flight {
       };
       this.flying.set(p.id, f);
     }
-    Object.assign(f, { x, z, dx, dz, dist: p.dist, seen: this.frameNo });
+    if (distance < f.dist) f.rise = 0;
+    Object.assign(f, { x, z, dx, dz, dist: distance, seen: this.frameNo });
     // The view's quill is centred on the projectile, its root half a length behind: the tracer starts inside its root.
     _d.set(dx, 0, dz);
     _h.set(x, Y, z).addScaledVector(_d, -f.len * 0.35);

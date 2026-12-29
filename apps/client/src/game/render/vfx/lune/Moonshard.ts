@@ -99,7 +99,7 @@ export class Moonshard implements Part {
     s.dx = dx;
     s.dz = dz;
     this.v.set(x, SHOT_Y, z);
-    aim(s.needle, this.v, this.d.set(dx, 0, dz), Math.min(p.dist, NEEDLE.len), p.dist, c.time);
+    aim(s.needle, this.v, this.d.set(dx, 0, dz), Math.min(c.trail?.(p) ?? p.dist, NEEDLE.len), p.dist, c.time);
     s.head.group.position.copy(this.v);
     if (dt > 0 && count(42, dt)) dust(this.kit, x, SHOT_Y, z, { life: 0.45, size: 0.12, col: SILVER });
     return true;
