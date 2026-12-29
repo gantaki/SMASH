@@ -515,24 +515,23 @@ describe("Grakk: Shield Bash and his Standard", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("the Standard guards him and weakens his enemy within its ring, and neither beyond it", () => {
+  it("the Standard guards and quickens him within its ring, not his enemy, and not beyond it", () => {
     const cmd = standard.command;
-    if (cmd.kind !== "post" || !cmd.aura?.enemies) throw new Error("expected a Standard with an aura for both sides");
-    const { radius, status, enemies } = cmd.aura;
+    if (cmd.kind !== "post" || !cmd.aura) throw new Error("expected a Standard with an aura");
+    const { radius, status } = cmd.aura;
+    expect(status.map((x) => x.id)).toEqual(["guard", "haste"]);
     const s = scene("grakk", "pyra", true);
     place(s.a, -10, 4);
-    place(s.b, -10, 4 - radius);
-    plant(s, -10, 3);
+    place(s.b, -10, 2);
+    plant(s, -10, 4 - (radius - 1));
     s.run(0.2);
-    expect(statusOf(s.a, "guard")?.amount).toBe(status[0]!.amount);
-    expect(statusOf(s.b, "weaken")?.amount).toBe(enemies[0]!.amount);
-    expect(hasStatus(s.a, "weaken")).toBe(false);
-    expect(hasStatus(s.b, "guard")).toBe(false);
-    place(s.a, -10, 3 + radius + 2);
-    place(s.b, -10, 3 - radius - 2);
+    for (const spec of status) {
+      expect(statusOf(s.a, spec.id)?.amount, spec.id).toBe(spec.amount);
+      expect(hasStatus(s.b, spec.id), spec.id).toBe(false);
+    }
+    place(s.a, -10, 4 + radius + 2);
     s.run(1);
-    expect(hasStatus(s.a, "guard")).toBe(false);
-    expect(hasStatus(s.b, "weaken")).toBe(false);
+    for (const spec of status) expect(hasStatus(s.a, spec.id), spec.id).toBe(false);
   });
 
   it("R sets the Standard down no further than its own short reach", () => {

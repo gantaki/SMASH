@@ -79,7 +79,8 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   beside the same seeds before the change: **30% to 48% on normal, 26% to 39% on hard**. Two strong skews: he beats Gochu,
   Hystrix, Atrax, Solara and Krom in 97–100% of matches on both levels (Krom and Gochu were 37–73% before), and he still loses
   to Lune, Trill, Tala, Chanchu and Borza (0–20%). The ring wins the melee he was in already and does nothing to a foe who
-  shoots from outside it. The changes were not played one at a time.
+  shoots from outside it. The changes were not played one at a time. Since then the ring gives his side
+  20% guard and 20% haste and weakens nobody; not played again.
 - **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
   or Chanchu (0–5%); Trill beats Rosmar (90%).
 - **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges

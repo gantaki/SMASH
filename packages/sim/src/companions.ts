@@ -569,14 +569,12 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
   }
 }
 
-/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. So does the other side, what is meant for it (the Standard's `enemies`). */
-function hum(ctx: Ctx, c: CompanionUnit, aura: { radius: number; status: readonly StatusSpec[]; enemies?: readonly StatusSpec[] }, owner: ChampionUnit): void {
+/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
+function hum(ctx: Ctx, c: CompanionUnit, aura: { radius: number; status: readonly StatusSpec[] }, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
-    if (u.kind !== "champion" || !onField(u)) continue;
-    const put = u.team === c.team ? aura.status : aura.enemies;
-    if (!put || (u.team !== c.team && isImmaterial(u))) continue;
+    if (u.kind !== "champion" || u.team !== c.team || !onField(u)) continue;
     if (Math.hypot(u.x - c.x, u.z - c.z) >= aura.radius + u.radius * rules.areaBodyFactor) continue;
-    for (const spec of put) applyStatus(ctx, u, spec, { source: owner });
+    for (const spec of aura.status) applyStatus(ctx, u, spec, { source: owner });
   }
 }
 

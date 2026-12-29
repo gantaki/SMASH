@@ -1,45 +1,40 @@
-// Gold shield bosses along the inside of the guard radius: a wave of light as the Standard is planted, then faint and
-// still for as long as it stands, so the fight inside the ring is what is seen. The hairline at the real boundary belongs to the Standard's model.
+// The Standard's ring: a low curtain of gold light that rises straight up out of the floor along its edge as it is planted,
+// then sinks to a faint glow at the outline for as long as it stands. The outline on the floor belongs to the Standard's model.
+import * as THREE from "three";
 import { standard } from "@smash/content";
 import type { CompanionUnit, Unit } from "@smash/sim";
-import { FLOOR_MARK_ORDER, G, rgb } from "../../gfx.ts";
+import { rgb, share } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
 import { HeldLayers, layer, pose } from "../layer.ts";
 
-const GUARD = /* glsl */ `
-void main() {
-  vec2 p = vP.xz;
-  float r = length(p);
-  float angle = atan(p.y, p.x + .00001) * 1.909859;
-  float x = abs(fract(angle + .5) - .5);
-  float y = r - .84;
-  float shield = max(x * .42 - .07, max(y - .067, -y - .095 + x * .21));
-  float rim = soft(shield, .016);
-  float boss = soft(abs(y) + x * .36, .047);
-  float band = soft(y + .004, .014) * smoothstep(.2, .3, x);
-  float beam = soft(r - .82, .15);
-  float glint = .5 + .5 * cos(6.283185 * uTime);
-  float v = sat(rim + boss + band * .74);
-  float shadow = .32 * beam + .19 * (1. - smoothstep(-.02, .02, shield));
-  float flash = soft(r - uAge, .09) * (1. - smoothstep(.88, 1., uAge));
-  vec3 col = mix(uShade, uBody, sat(v + flash + .24 * beam));
-  col = mix(col, uHot, sat(v * (.24 + .64 * glint) + flash));
-  paint(col, shadow + .64 * v + .44 * flash, .17 * v + .05 * beam * glint + .32 * flash);
-}`;
+/** An open wall round the edge, foot on the floor: scaled to the ring's radius and the curtain's height. */
+const WALL = share(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true).translate(0, 0.5, 0));
+/** The curtain: its height (m), seconds to rise and to sink back, and what is left of its light and height while it stands. */
+const CURTAIN = { height: 1.7, rise: 0.16, sink: 0.6, held: 0.22, low: 0.35 };
 
-/** How bright the ring stays once the planting is over (a share of the wave's). */
-const HELD = 0.35;
-/** The bosses' glint, at rest. */
-const STILL = 0.5;
+/** Brightest at the floor, gone at its top. */
+const LIGHT = /* glsl */ `
+void main() {
+  float up = 1. - clamp(vP.y, 0., 1.);
+  float body = pow(up, 1.6);
+  float foot = pow(up, 12.);
+  vec3 col = mix(uBody, uHot, foot * .6);
+  paint(col, .2 * body + .1 * foot, .5 * body + .2 * foot);
+}`;
 
 export function isStandard(u: Unit | undefined): u is CompanionUnit {
   return u?.kind === "companion" && u.def === standard.id && standard.vfx?.code === "grakk_standard";
 }
 
 export class Standard {
-  private readonly fields: HeldLayers;
+  private readonly curtains: HeldLayers;
   constructor(private readonly kit: Kit) {
-    this.fields = new HeldLayers(kit, () => layer(GUARD, ["#fff3c4", standard.color, "#642315"], G.circle));
+    this.curtains = new HeldLayers(kit, () => {
+      const m = layer(LIGHT, ["#fff3c4", standard.color, "#642315"], WALL);
+      // Both the near and the far side of the ring are seen, from inside and out.
+      m.material.side = THREE.DoubleSide;
+      return m;
+    });
   }
 
   plant(x: number, z: number): void {
@@ -49,13 +44,16 @@ export class Standard {
   hold(u: CompanionUnit, x: number, z: number): void {
     const cmd = standard.command;
     if (cmd.kind !== "post" || !cmd.aura) return;
-    const m = this.fields.draw(u.id);
-    const k = Math.min(1, (cmd.coverTime - u.modeTime) / 0.38);
-    pose(m, x, 0.046, z, cmd.aura.radius, 1 - (1 - k) ** 2, STILL, Math.min(1, u.modeTime / 0.25, 0.3 + 1.4 * k) * (1 - (1 - HELD) * k * k));
-    m.renderOrder = FLOOR_MARK_ORDER;
+    const t = Math.max(0, cmd.coverTime - u.modeTime);
+    const up = 1 - (1 - Math.min(1, t / CURTAIN.rise)) ** 2;
+    const s = Math.min(1, Math.max(0, (t - CURTAIN.rise) / CURTAIN.sink));
+    const sunk = s * s * (3 - 2 * s);
+    const m = this.curtains.draw(u.id);
+    pose(m, x, 0.03, z, cmd.aura.radius, 0, 0, up * (1 - (1 - CURTAIN.held) * sunk) * Math.min(1, u.modeTime / 0.25));
+    m.scale.y = CURTAIN.height * up * (1 - (1 - CURTAIN.low) * sunk);
   }
 
-  endFrame(): void { this.fields.endFrame(); }
-  clear(): void { this.fields.clear(); }
-  warm(): void { this.fields.draw(0); }
+  endFrame(): void { this.curtains.endFrame(); }
+  clear(): void { this.curtains.clear(); }
+  warm(): void { this.curtains.draw(0); }
 }

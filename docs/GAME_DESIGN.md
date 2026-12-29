@@ -753,7 +753,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 |---|---|---|
 | Wisp (flies) | [Pyra](champions/pyra.md) | holds a point 6 s as a sentry, shooting sparks |
 | Hound | [Borza](champions/borza.md) | sprints to a point and pounces, the harder the longer its run, with a `fear`; R again sends it to a new point; then fights 4 s |
-| Standard | [Grakk](champions/grakk.md) | planted up to 3 m away, stands 5 s as hard cover; within 5 m of it his side has 30% guard and enemies 30% `weaken` |
+| Standard | [Grakk](champions/grakk.md) | planted up to 3 m away, stands 5 s as hard cover; within 5 m of it his side has 20% guard and 20% haste |
 | Boulder | [Krom](champions/krom.md) | curls up while R is held, then rolls, bouncing off walls; lies as cover 5 s |
 | Moon (flies) | [Lune](champions/lune.md) | a gravity well 4 s: pulls enemies and crates, bends and orbits her shots, traps enemy shots until release |
 | Kimchi Jar | [Gochu](champions/gochu.md) | stands as cover 4 s; Side Scuttle hides him in it (untouched, healing), Space again climbs out in Broth Steam; Pinch Toss throws it 7 m (12 damage, stun); broken, it spills brine |

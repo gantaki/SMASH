@@ -1650,10 +1650,9 @@ export type CompanionCommand =
       thrown?: boolean;
       /**
        * While it stands as cover, every `interval` seconds it puts `status` on allied champions within `radius` (its
-       * owner included), and `enemies` on those of the other side it can reach (not one in the air); each lasts a
-       * little longer than the interval, so stepping out ends it soon after.
+       * owner included); each lasts a little longer than the interval, so stepping out ends it soon after.
        */
-      aura?: { radius: number; interval: number; status: readonly StatusSpec[]; enemies?: readonly StatusSpec[] };
+      aura?: { radius: number; interval: number; status: readonly StatusSpec[] };
     }
   /**
    * A jar (ADR 0059). Thrown to the point over whatever stands between (at the companion's commandSpeed), it stands
