@@ -774,7 +774,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | instantly takes Senba to the far gate and holds both gates open for 5 s |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
-| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m; a dash through it heals her and gives the dash back |
+| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m; a dash through it heals her and gives the dash back. Works with RMB, Space, Q and the ultimate |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |

@@ -420,7 +420,9 @@ bones in a chain, as Meshy's humanoid skeleton has them; a model without them ru
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own. A clip is
-  fitted to between 0.4 and 1.3 s (`CLIP_MIN`, `CLIP_MAX` in `Units.ts`); `min` and `max` widen that for one clip, so a
+  fitted to between 0.4 and 1.3 s (`CLIP_MIN`, `CLIP_MAX` in `Units.ts`). `leap` is a clip of its own for a leap out of
+  the ability, while `clip` stays its wind-up's; `lands` says where in it the champion comes down, and the rest plays after
+  the landing (Solara's Sunfall). `min` and `max` widen that for one clip, so a
   long wind-up is acted out in full (Zari's Embroidery: four stitches over 1.6 s, `max: 2.4`).
 
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.

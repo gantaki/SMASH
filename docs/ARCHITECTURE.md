@@ -215,6 +215,9 @@ What a bot decides past the next button is in `packages/sim/src/botMind.ts`:
   hurt friend, and it does not change its mind over half a metre.
 - **Where it runs** (`kiteWay`, `escapeSpot`): round the arena, not straight back into its wall. A ranged bot answers a
   diver with its E at once.
+- **Round what stands in the way** (`wayTo` in `bot.ts`): the turns of the shortest way round it, things that stand
+  together gone round as one. A ranged bot walks it to an enemy it cannot see or shoot, and keeps to the turn it picked;
+  every bot walks it to a shard and to cover.
 - **When it dives**: at an enemy who is slowed, held, winding up or out of escapes; before that a patient bot waits.
 - **What the arena offers** (`trickShot`): a powder barrel the enemy stands by, Thunder Court's drum; with a shove ready
   it circles until a wall is behind the enemy (`slamSide`).
