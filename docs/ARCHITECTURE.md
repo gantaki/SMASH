@@ -176,7 +176,7 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
   against players only, first come first matched; a full set gets a room of its own (never listed, teams drawn, the
   arena drawn from the pools all its players accept), a 3 s "match found", then the match.
 - **One match per room** (`match.ts`): the sim at 60 Hz on a real-time clock, a snapshot stream per player, the
-  loading handshake (the fight starts when both have loaded, or after 30 s). A player leaving stops the match. The
+  loading handshake (the fight starts when both have loaded, or after 20 s). A player leaving stops the match. The
   loop runs only while a match does, so an idle machine sleeps.
 - **A dropped connection** ([ADR 0055](adr/0055-reconnect-to-a-held-seat.md)): the seat is held for 30 s, the match
   paused (`hold`); the client reconnects by itself and shows its token (`resume`), from memory or, after a reload or

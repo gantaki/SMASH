@@ -23,7 +23,7 @@ could not be explained after the fact.
    too (`Game.setNetHold`), and so does the page that lost its connection while it reconnects. The room says how
    long the seat is still held (`RoomPlayer.away`), and the other player sees "Pause" with the count
    (`ui/NetBanner.tsx`). A page loading the match again (a reload) keeps it paused until it has loaded, for
-   `LOAD_WAIT_S` at most. A decided match is not paused: it runs out its last seconds. A match is not started while a
+   `RELOAD_WAIT_S` at most. A decided match is not paused: it runs out its last seconds. A match is not started while a
    player is away. When the wait is over, the seat is given up exactly as a player leaving gives it up. Leaving on
    purpose (`leave`) frees it at once, as before.
    - Chosen by the owner over a match that goes on with the champion standing still (the first version of this ADR):

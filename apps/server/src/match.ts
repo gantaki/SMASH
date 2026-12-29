@@ -28,7 +28,9 @@ export interface MatchPlayerLink {
 }
 
 /** How long the match waits on its loading screen for a player that has not loaded, in seconds. */
-export const LOAD_WAIT_S = 30;
+export const LOAD_WAIT_S = 20;
+/** How long the fight is paused for a page that loads the match again in the middle of it, in seconds. */
+export const RELOAD_WAIT_S = 30;
 /** The match runs on this long after it is decided, so the last snapshots reach the players, in seconds. */
 export const AFTER_END_S = 2;
 /** The clock the snapshot streams time their players' confirmations on (ADR 0064): monotonic, in milliseconds. */
@@ -38,7 +40,7 @@ type Phase = "loading" | "running" | "over";
 
 /**
  * Where a seat's player is (ADR 0055). While any is not "on", the fight is paused (`held`): no tick runs, so nothing
- * happens to the champion of a player who is not there. A page loading the match again pauses it for LOAD_WAIT_S at
+ * happens to the champion of a player who is not there. A page loading the match again pauses it for RELOAD_WAIT_S at
  * most; a player away, for as long as its seat is held (the caller gives the seat up after RESUME_GRACE_MS). "on": connected, sent every snapshot. "away": dropped, its seat held; nothing is
  * sent and its events are not kept (they would be played all at once on its return). "reloading": back on a page loaded
  * again, which has to load the match before it takes snapshots (the first one would start its fight).
@@ -51,7 +53,7 @@ interface Seat {
   stream: SnapshotStream;
   loaded: boolean;
   state: SeatState;
-  /** How long its page has been loading the match again: it pauses the fight for LOAD_WAIT_S at most. */
+  /** How long its page has been loading the match again: it pauses the fight for RELOAD_WAIT_S at most. */
   reloadingFor: number;
 }
 
@@ -191,13 +193,13 @@ export class ServerMatch {
   }
 
   /**
-   * Pauses the fight while a seat is not "on" (a page loading the match again for LOAD_WAIT_S at most), and goes on
+   * Pauses the fight while a seat is not "on" (a page loading the match again for RELOAD_WAIT_S at most), and goes on
    * when all are back; the seats that are there are told when it changes. A decided match is never paused: it runs
    * out its last seconds. `told`: a link to tell the state in any case (a player just back).
    */
   private updateHold(told?: MatchPlayerLink): void {
     const seats = [...this.seats.values()];
-    const reloading = seats.some((s) => s.state === "reloading" && s.reloadingFor < LOAD_WAIT_S);
+    const reloading = seats.some((s) => s.state === "reloading" && s.reloadingFor < RELOAD_WAIT_S);
     const held = this.phase === "running" && this.host.state.phase !== "matchEnd" && (seats.some((s) => s.state === "away") || reloading);
     if (held !== this.held) {
       this.held = held;
