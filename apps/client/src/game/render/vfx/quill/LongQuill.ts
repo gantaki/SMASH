@@ -75,11 +75,12 @@ export class LongQuill {
   constructor(private readonly q: Q) {}
 
   /** The wind-up, `k` filled, drawn at (x, z) aiming (dx, dz). */
-  cast(a: ProjectileAbility, x: number, z: number, dx: number, dz: number, k: number, dt: number): void {
+  cast(a: ProjectileAbility, x: number, z: number, dx: number, dz: number, k: number, dt: number, focus?: Readonly<THREE.Vector3>): void {
     const { kit, pal, qs } = this.q;
     const len = a.visual.length ?? 1.5;
     const hand = pawOnPath(x, z, dx, dz, k);
     if (!hand) return;
+    if (focus) hand.copy(focus);
     // Held by its middle, the point along the aim.
     _d.set(dx, 0, dz);
     qs.quill(hand, _d, len, a.visual.size);

@@ -307,8 +307,8 @@ class HushFx implements ChampionFx {
     if (!l) return false;
     // With `flight` among its hooks the view would draw no core: the module draws the head then.
     const heads = (HUSH_CODES[code].on as readonly string[]).includes("flight");
-    if (code === "hush_mothdust") this.mothdust.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt);
-    else this.eyespots.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt);
+    if (code === "hush_mothdust") this.mothdust.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt, c.trail?.(p));
+    else this.eyespots.fly(p.id, x, z, dx, dz, heads, l.p, l.d, this.frameNo, c.time, dt, c.trail?.(p));
     return true;
   }
 
@@ -317,7 +317,7 @@ class HushFx implements ChampionFx {
     if (!code || c.hidden.has(unit)) return;
     const l = this.lookOfUnit(c.state, unit);
     if (!l) return;
-    const h = hand(x, z, dx, dz, HAND_Y);
+    const h = c.focus?.(unit) ?? hand(x, z, dx, dz, HAND_Y);
     if (code === "hush_mothdust") this.mothdust.windUp(h.x, h.y, h.z, k, l.p, dt);
     else if (code === "hush_eyespots") this.eyespots.windUp(unit, h.x, h.y, h.z, k, l.p, l.wings(), this.frameNo);
     else if (code === "hush_wingbeat") this.wingbeat.windUp(x, z, dx, dz, k, l.p, l.d, dt);

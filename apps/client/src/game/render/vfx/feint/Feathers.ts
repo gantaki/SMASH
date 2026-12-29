@@ -251,12 +251,13 @@ export class Feathers {
     }
     const { look, eng } = f;
     f.seen = true;
+    const turned = f.dx * dx + f.dz * dz < 0.9;
     f.dx = dx;
     f.dz = dz;
     // Only shed feathers along the visible path. A late snapshot or a portal must not
     // paint the missing flight behind a newly visible shot, nor connect two gates.
     const step = Math.hypot(x - f.x, z - f.z);
-    if (step > Math.max(1, p.speed * dt * 2) || step > STREAK.ribbon * look.scale) {
+    if (turned || step > Math.max(1, p.speed * dt * 2) || step > STREAK.ribbon * look.scale) {
       f.dist = f.peel = f.tw = 0;
     } else f.dist += step;
     f.x = x;

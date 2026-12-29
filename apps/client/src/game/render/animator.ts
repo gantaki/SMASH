@@ -9,6 +9,7 @@
 // can each own their bones. Presentation only: it reads unit state, never writes it.
 
 import * as THREE from "three";
+import type { CastGesture } from "./castGesture.ts";
 import { CapeMotion } from "./CapeMotion.ts";
 
 /** Cross-fade between locomotion states and in and out of one-shots, in seconds. */
@@ -123,7 +124,7 @@ export class Animator {
   private shotFull = false;
   /** A held one-shot (a cast being charged) stays on its last frame until released. */
   private holding = false;
-  private strike: { at: number; before: number; after: number } | null = null;
+  private strike: { at: number; before: number; after: number; released?: boolean } | null = null;
   /** Running backwards (the way it goes is behind its facing). */
   private backward = false;
   /** How far the hips are turned from the facing toward the way the legs go (rad), smoothed, and where it is going. */
@@ -135,13 +136,19 @@ export class Animator {
   /** The turned bones as the clips posed them, before the turn; `twisted` while the turn is on them. */
   private readonly posed = TWIST.map(() => new THREE.Quaternion());
   private twisted = false;
+  private readonly arms: { bone: THREE.Object3D; pose: THREE.Quaternion; sign: number }[] = [];
+  private spread = false;
 
   constructor(
-    root: THREE.Object3D,
+    private readonly root: THREE.Object3D,
     clips: readonly THREE.AnimationClip[],
     private readonly gait: Gait,
   ) {
     this.mixer = new THREE.AnimationMixer(root);
+    for (const side of ["Left", "Right"]) {
+      const bone = root.getObjectByName(side + "Arm");
+      if (bone?.parent) this.arms.push({ bone, pose: new THREE.Quaternion(), sign: side === "Left" ? 1 : -1 });
+    }
     if (root.getObjectByName("Cape0_0")) this.cape = new CapeMotion(root);
     const all = [...clips];
     for (const [fore, back] of Object.entries(BACK)) {
@@ -246,6 +253,22 @@ export class Animator {
     }
   }
 
+  /** A charge or raised guard can reach its pose faster than the shortest ordinary clip.
+   * Sample it on the cast clock, without pausing the locomotion or crossfades. */
+  holdAt(name: string, progress: number): void {
+    if (!this.holding || !this.shot || this.shotName !== name) return;
+    this.shot.upper.paused = true;
+    if (this.shotFull) this.shot.lower.paused = true;
+    this.repeatRelease(name, progress);
+  }
+
+  /** An early release or a missed snapshot can leave a swing short of contact. */
+  contact(name: string): void {
+    if (!this.shot || !this.strike || this.shotName !== name) return;
+    // The mixer still has this frame to advance. Seeking here would advance twice.
+    this.strike.released = true;
+  }
+
   /** A further projectile in the same gesture reuses the release, without a new wind-up or crossfade. */
   repeatRelease(name: string, fraction: number): void {
     if (this.current !== name || !this.shot) return;
@@ -295,7 +318,7 @@ export class Animator {
     return this.shot !== null && this.shotFull;
   }
 
-  update(dt: number, bendX = 0, bendZ = 0): void {
+  update(dt: number, bendX = 0, bendZ = 0, gesture?: CastGesture): void {
     // The mixer writes a bone only when its clip's value changed since it last wrote it: the turn put on last time is
     // taken off first, or a pose held still (a stun) would be turned again every frame.
     this.untwist();
@@ -303,7 +326,9 @@ export class Animator {
       // Split a frame straddling the strike without advancing the locomotion mixer twice.
       const { at, before, after } = this.strike;
       const left = Math.max(0, (at - this.shot.upper.time) / before);
-      const speed = left >= dt ? before : after + (before - after) * (left / dt);
+      const speed = left >= dt
+        ? (this.strike.released ? (at - this.shot.upper.time) / dt : before)
+        : after + (before - after) * (left / dt);
       this.shot.upper.timeScale = speed;
       if (this.shotFull) this.shot.lower.timeScale = speed;
       if (left === 0) this.strike = null;
@@ -311,20 +336,34 @@ export class Animator {
     this.cape?.restore();
     this.mixer.update(dt);
     this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
-    this.turnLegs(bendX, bendZ);
+    this.turnLegs(bendX, bendZ, gesture);
+    if (gesture?.spread && this.twistBones) {
+      // Open the free upper arms in model space. Preserve elbow flexion, wrists and socket transforms.
+      this.root.getWorldQuaternion(q1);
+      for (const { bone, pose, sign } of this.arms) {
+        pose.copy(bone.quaternion);
+        bone.parent!.getWorldQuaternion(q2).invert();
+        axis.set(0, 0.8, 0.6).applyQuaternion(q1).applyQuaternion(q2).normalize();
+        bone.quaternion.premultiply(q2.setFromAxisAngle(axis, sign * gesture.spread));
+      }
+      this.spread = true;
+    }
     this.cape?.update(dt);
   }
 
   /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
-  private turnLegs(bendX: number, bendZ: number): void {
+  private turnLegs(bendX: number, bendZ: number, gesture?: CastGesture): void {
+    bendX -= gesture?.bank ?? 0;
+    bendZ += gesture?.pitch ?? 0;
+    const turn = gesture?.yaw ?? 0;
     const bend = Math.hypot(bendX, bendZ);
-    if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4)) return;
+    if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4 && !turn)) return;
     // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.
     const parent = q1.copy(this.twistBase);
     for (const [i, { bone, share }] of this.twistBones.entries()) {
       this.posed[i]?.copy(bone.quaternion);
       axis.copy(UP).applyQuaternion(q2.copy(parent).invert());
-      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, this.twist * share));
+      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, (this.twist - (i ? turn : 0)) * share));
       // Add the hit across the spine after the clip. Never rotate the hips or move the planted feet.
       if (i > 0 && bend > 1e-4) {
         axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(q2.copy(parent).invert());
@@ -337,6 +376,10 @@ export class Animator {
 
   /** Puts the bones back as the clips posed them. */
   private untwist(): void {
+    if (this.spread) {
+      for (const { bone, pose } of this.arms) bone.quaternion.copy(pose);
+      this.spread = false;
+    }
     if (!this.twisted || !this.twistBones) return;
     this.twistBones.forEach(({ bone }, i) => this.posed[i] && bone.quaternion.copy(this.posed[i]));
     this.twisted = false;

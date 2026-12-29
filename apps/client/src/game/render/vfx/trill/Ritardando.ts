@@ -50,6 +50,8 @@ interface Cast {
   /** The projectile once it flies, its distance and way. */
   shot: number;
   dist: number;
+  /** Visible wake on this leg. The score itself follows total travel. */
+  wake: number;
   dir: THREE.Vector3;
   rate: { notes: number; motes: number };
   /** Hit already (by unit id). */
@@ -88,7 +90,7 @@ export class Ritardando {
     if (s) return s;
     const got = this.free.pop();
     if (!got) return null;
-    s = { owner, ...got, stave: null, written: [], tick: -1, nacc: 0, acc: 0, shot: -1, dist: 0, dir: V(0, 0, 1), rate: { notes: 0, motes: 0 }, hit: new Set(), seen: true, missed: 0, breaking: -1, end: V() };
+    s = { owner, ...got, stave: null, written: [], tick: -1, nacc: 0, acc: 0, shot: -1, dist: 0, wake: 0, dir: V(0, 0, 1), rate: { notes: 0, motes: 0 }, hit: new Set(), seen: true, missed: 0, breaking: -1, end: V() };
     this.casts.push(s);
     return s;
   }
@@ -176,10 +178,11 @@ export class Ritardando {
     s.seen = true;
     s.dir.set(dx, 0, dz);
     s.dist += p.speed * dt;
+    s.wake = c.trail?.(p) ?? s.dist;
     const { e } = this;
     const d = s.dist;
     const head = _a.set(x, 0, z);
-    s.wave.set(x, z, dx, dz, d, Math.min(1, d / WAVE.in) * (1 - 0.15 * (d / this.len)), c.time);
+    s.wave.set(x, z, dx, dz, d, Math.min(1, d / WAVE.in) * (1 - 0.15 * (d / this.len)), c.time, s.wake);
     const side = V(-dz, 0, dx);
     s.rate.notes += RIVER.notes * dt;
     const cells = [GLYPH.eighth, GLYPH.pair, GLYPH.sixteenth, GLYPH.eighth] as const;
@@ -284,7 +287,7 @@ export class Ritardando {
           this.give(i);
           continue;
         }
-        s.wave.set(s.end.x + s.dir.x * WAVE.breakRun * easeOut(k), s.end.z + s.dir.z * WAVE.breakRun * easeOut(k), s.dir.x, s.dir.z, this.len + WAVE.breakRun * k, tail(k, 0) ** 1.3, c.time);
+        s.wave.set(s.end.x + s.dir.x * WAVE.breakRun * easeOut(k), s.end.z + s.dir.z * WAVE.breakRun * easeOut(k), s.dir.x, s.dir.z, this.len + WAVE.breakRun * k, tail(k, 0) ** 1.3, c.time, s.wake * (1 - k));
         s.score.u.uA!.value = 1.2 * Math.max(0, 1 - s.breaking / 0.3);
         continue;
       }

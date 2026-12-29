@@ -53,6 +53,8 @@ export class Tacet {
     if (c.hidden.has(unit)) return;
     const { e } = this;
     const h = handAt(x, z, dx, dz, _a);
+    const focus = c.focus?.(unit);
+    if (focus) h.copy(focus);
     const ee = easeOut(k);
     e.note(_b.copy(h).add(V(dx * 0.3, 0.4 + 0.15 * (1 - ee), dz * 0.3)), 1.15 * (0.4 + 0.6 * ee), Math.min(1, k * 3), 0.8 * (1 - ee), 0, GLYPH.rest, "lento");
     e.glow.lento.bb(h, 2.0 * ee, 0.7, 0.2);
@@ -66,7 +68,7 @@ export class Tacet {
     e.gather(s, h, dt, GATHER.rate, GATHER.r, MOTES.slate);
   }
 
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, dt: number): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, dt: number, distance?: number): void {
     const head = _a.set(x, SHOT_Y, z);
     let f = this.flying.get(p.id);
     if (!f) {
@@ -76,7 +78,7 @@ export class Tacet {
     }
     f.seen = true;
     f.dir.set(dx, 0, dz);
-    f.dist += p.speed * dt;
+    f.dist = distance ?? f.dist + p.speed * dt;
     const d = f.dist;
     const { e } = this;
     e.note(head, 0.85, 1, 0, 0.12 * Math.sin(d * 2), GLYPH.rest, "lento");

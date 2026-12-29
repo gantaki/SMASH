@@ -72,7 +72,7 @@ export class Eyespots {
   }
 
   /** The clot in flight, every frame; `heads`: the view draws no core for it. */
-  fly(id: number, x: number, z: number, dx: number, dz: number, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number): void {
+  fly(id: number, x: number, z: number, dx: number, dz: number, heads: boolean, p: Pal, d: Dust, frame: number, time: number, dt: number, distance?: number): void {
     let f = this.flights.get(id);
     if (!f) {
       const glow = glowSprite(p.main, heads ? 0.7 : 0.45);
@@ -83,7 +83,8 @@ export class Eyespots {
       this.kit.group.add(glow, ribbon);
       if (core) this.kit.group.add(core);
       this.flights.set(id, (f = { glow, core, ribbon, x, z, dist: 0, puff: 0, frame }));
-    } else f.dist += Math.hypot(x - f.x, z - f.z);
+    }
+    f.dist = distance ?? f.dist + Math.hypot(x - f.x, z - f.z);
     f.x = x;
     f.z = z;
     f.frame = frame;

@@ -80,6 +80,8 @@ export class Shots {
     const L = LOOK[kind];
     const { e } = this;
     const hand = _a.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y, z + dx * HAND.side + dz * HAND.fwd);
+    const focus = c.focus?.(unit);
+    if (focus) hand.copy(focus);
     const ee = easeOut(k);
     const sz = L.hand * (0.3 + 0.7 * ee);
     e.drops.ax(hand, _b.set(dx, 0, dz), sz * 1.5, sz, Math.min(1, k * 4), 0.4 + 0.6 * ee);
@@ -101,7 +103,7 @@ export class Shots {
   // ---------- in flight ----------
 
   /** Every frame of a shot in flight: its head at (x, z), flying (dx, dz). */
-  fly(kind: ShotKind, p: Projectile, x: number, z: number, dx: number, dz: number, dt: number): void {
+  fly(kind: ShotKind, p: Projectile, x: number, z: number, dx: number, dz: number, dt: number, distance?: number): void {
     const L = LOOK[kind];
     const head = _a.set(x, SHOT_Y, z);
     let f = this.flying.get(p.id);
@@ -113,7 +115,8 @@ export class Shots {
     }
     f.seen = true;
     f.dir.set(dx, 0, dz);
-    f.dist += p.speed * dt;
+    f.dist = distance ?? f.dist + p.speed * dt;
+    f.last = Math.min(f.last, f.dist);
     const d = f.dist;
     const { e } = this;
     e.drops.ax(head, f.dir, L.len, L.w, 1, L.hot);

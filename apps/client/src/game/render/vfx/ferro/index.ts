@@ -222,8 +222,8 @@ export const ferroFx: ChampionFxFactory = kit=>{
       fx.glow.material.color.set(col);
       fx.glow.material.opacity=locked?.38:.46;
       fx.glow.scale.setScalar(size*(locked?1.96:1.32));
-      fx.wake.mesh.visible=!still;
-      const len=Math.min(p.dist,back?2.1:3);
+      const len=Math.min(c.trail?.(p) ?? p.dist,back?2.1:3);
+      fx.wake.mesh.visible=!still && len>0.01;
       strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*(back?1.14:.78));
       fx.wake.set(t,col);
       return true;

@@ -66,9 +66,9 @@ export class Lasso {
   constructor(private readonly kit: Kit) {}
 
   /** Every frame of the wind-up: brass in her hand. */
-  cast(x: number, z: number, dx: number, dz: number, t: Tones, hidden: boolean, dt: number): void {
+  cast(x: number, z: number, dx: number, dz: number, t: Tones, hidden: boolean, dt: number, focus?: Readonly<THREE.Vector3>): void {
     if (hidden || dt <= 0) return;
-    const m = muzzle(x, z, dx, dz, 0.8);
+    const m = focus ?? muzzle(x, z, dx, dz, 0.8);
     this.kit.particles.emit(m.x, m.y, m.z, { spd: 0.3, col: t.rgb.hot, col2: t.rgb.brass, life: 0.12, size: 0.16 });
   }
 
@@ -77,7 +77,7 @@ export class Lasso {
     flare(this.kit, m.x, m.y, m.z, 0.9, 0.08, t.hot);
   }
 
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones, dt: number): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones, dt: number, distance?: number): void {
     let f = this.flying.get(p.id);
     if (!f) {
       f = { tones: t, folded: tent(t), trail: beam(t, "patina", 0.1, 0.9, 1.2, 0.3), dist: 0, seen: true };
@@ -86,7 +86,7 @@ export class Lasso {
       this.flying.set(p.id, f);
     }
     f.seen = true;
-    f.dist += p.speed * dt;
+    f.dist = distance ?? f.dist + p.speed * dt;
     D.set(dx, 0, dz);
     const head = H.set(x, SHOT_Y, z);
     // Apex forward, spinning about its flight.

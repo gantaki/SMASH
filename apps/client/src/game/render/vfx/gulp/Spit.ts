@@ -51,9 +51,9 @@ export class Spit {
   // ---------- in the hand ----------
 
   /** A wind-up: the glob swelling at his lips (Spitball), a drop forming and falling (Tongue). */
-  cast(u: ChampionUnit, kind: "spit" | "tongue", k: number): void {
+  cast(u: ChampionUnit, kind: "spit" | "tongue", k: number, focus?: THREE_V): void {
     const { e } = this;
-    const m = e.mouth(u, _a);
+    const m = focus ? _a.copy(focus) : e.mouth(u, _a);
     if (kind === "spit") {
       e.shot.bb(m.addScaledVector(UP, -0.08 * k), 0.1 + 0.4 * easeOut(k), Math.min(1, k * 5), 2.1, 1);
       return;
@@ -93,7 +93,7 @@ export class Spit {
   // ---------- in flight ----------
 
   /** A shot in flight, every frame: head at (x, SHOT_Y, z), flying along (dx, dz). */
-  fly(kind: Kind, p: Projectile, x: number, z: number, dx: number, dz: number): void {
+  fly(kind: Kind, p: Projectile, x: number, z: number, dx: number, dz: number, distance = p.dist): void {
     const { e } = this;
     let s = this.shots.get(p.id);
     if (!s) {
@@ -103,7 +103,8 @@ export class Spit {
     s.seen = true;
     s.dir.set(dx, 0, dz);
     s.head.set(x, SHOT_Y, z);
-    s.dist = p.dist;
+    if (distance < s.dist) s.last = 0;
+    s.dist = distance;
     const head = s.head;
     const dir = s.dir;
     if (kind === "spit" || kind === "back") {
@@ -111,12 +112,12 @@ export class Spit {
       const quads = back ? e.goo : e.shot;
       quads.ax(head, dir, back ? 0.6 : 1.12, back ? 0.42 : 0.72, 1, back ? 3.3 : 1.7, back ? 1 : 0.9);
       if (back) e.glow.bb(head, 0.42, 0.8, 0.5);
-      quads.ax(_a.copy(head).addScaledVector(dir, back ? -0.45 : -0.8), dir, back ? 0.18 : 0.36, back ? 0.12 : 0.25, 1, back ? 6.1 : 2.9, 0.6);
-      if (!back) quads.ax(_a.copy(head).addScaledVector(dir, -1.2), dir, 0.22, 0.15, 1, 4.1, 0.4);
+      if (distance > (back ? 0.45 : 0.8)) quads.ax(_a.copy(head).addScaledVector(dir, back ? -0.45 : -0.8), dir, back ? 0.18 : 0.36, back ? 0.12 : 0.25, 1, back ? 6.1 : 2.9, 0.6);
+      if (!back && distance > 1.2) quads.ax(_a.copy(head).addScaledVector(dir, -1.2), dir, 0.22, 0.15, 1, 4.1, 0.4);
       const step = DRIP[kind];
-      while (s.last + step < p.dist) {
+      while (s.last + step < distance) {
         s.last += step;
-        const behind = p.dist - s.last;
+        const behind = distance - s.last;
         e.fling(_a.copy(head).addScaledVector(dir, -behind), V(rand(-0.4, 0.4), -0.5, rand(-0.4, 0.4)).addScaledVector(dir, 3), back ? 0.06 : rand(0.08, 0.11), {
           of: quads,
           land: (at) => e.splat(at, back ? 0.24 : 0.42, { life: 1.1 }),

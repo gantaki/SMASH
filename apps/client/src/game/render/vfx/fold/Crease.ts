@@ -40,6 +40,7 @@ interface Run {
   end: number | null;
   /** Where the run began, and its direction (a run is straight). */
   from: THREE.Vector3;
+  dir: THREE.Vector3;
 }
 interface Flying {
   sheet: Sheet;
@@ -111,14 +112,15 @@ export class Crease {
     let f = this.flying.get(pr.id);
     if (!f) {
       f = { sheet: this.sheets.take(), dir: V(dx, 0, dz), last: head.clone(), dist: Math.max(0, pr.dist), out: -Infinity, runs: [], seen: true };
-      f.runs.push({ start: f.dist, end: null, from: V(x, 0, z) });
+      f.runs.push({ start: f.dist, end: null, dir: f.dir.clone(), from: V(x, 0, z) });
       this.flying.set(pr.id, f);
       this.p.pop(V(x, SHEET.y, z), HIT.release, HIT.releaseLife, 1, 0.8);
     }
     f.seen = true;
+    const turned = f.dir.x * dx + f.dir.z * dz < 0.9;
     f.dir.set(dx, 0, dz);
     const step = head.distanceTo(f.last);
-    if (step > JUMP) this.passed(c, f, head);
+    if (step > JUMP || turned) this.passed(c, f, head, step > JUMP);
     else f.dist += step;
     f.last.copy(head);
     const d = f.dist;
@@ -138,17 +140,18 @@ export class Crease {
       const to = r.end ?? d;
       const from = Math.max(r.start, d - TRAIL.len);
       if (to - from < 0.05) continue;
-      const a = r.from.clone().addScaledVector(f.dir, from - r.start);
-      const b = r.from.clone().addScaledVector(f.dir, to - r.start);
+      const a = r.from.clone().addScaledVector(r.dir, from - r.start);
+      const b = r.from.clone().addScaledVector(r.dir, to - r.start);
       this.p.floorLine(a, b, TRAIL.w, TRAIL.a, TRAIL.heat);
     }
     if (f.runs.length > 1 && (f.runs[0]!.end ?? d) < d - TRAIL.len) f.runs.shift();
   }
 
-  private passed(c: FxCtx, f: Flying, head: THREE.Vector3): void {
+  private passed(c: FxCtx, f: Flying, head: THREE.Vector3, gate: boolean): void {
     const run = f.runs[f.runs.length - 1];
     if (run) run.end = f.dist;
-    f.runs.push({ start: f.dist, end: null, from: V(head.x, 0, head.z) });
+    f.runs.push({ start: f.dist, end: null, dir: f.dir.clone(), from: V(head.x, 0, head.z) });
+    if (!gate) return;
     f.out = f.dist;
     const side = sideOf(f.dir);
     this.p.seamAt(f.last, { w: 0.7 });

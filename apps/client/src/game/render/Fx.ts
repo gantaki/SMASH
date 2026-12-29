@@ -2,12 +2,14 @@
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import { trapGeometry } from "./trap.ts";
+import { DurationArc, showDeployment } from "./vfx/DurationArc.ts";
+import { TrailSpan } from "./vfx/TrailSpan.ts";
 import { ShotLights, shotLight } from "./vfx/ShotLights.ts";
 import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, championById, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -61,6 +63,8 @@ interface Transient {
 }
 
 interface ProjectileView {
+  trail: TrailSpan;
+  sparks: number;
   light: ReturnType<typeof shotLight>;
   returned?: ChampionFx;
   group: THREE.Group;
@@ -69,7 +73,7 @@ interface ProjectileView {
   /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
   quill: boolean;
   /** Drawn as a bullet: a bright point with a short tracer behind it, turned to the way it flies; nothing else trails it. */
-  bullet: boolean;
+  bullet?: { glow: THREE.Mesh; streak: THREE.Mesh; length: number };
   /** Drawn as a model cut from its champion's (a thrown axe): this part spins flat as it flies, with no trail. */
   prop?: THREE.Object3D;
   /** A prop that flies point first instead (a harpoon): turned to the way it flies, not spun. */
@@ -84,7 +88,8 @@ interface ProjectileView {
 interface GroundView {
   id: number;
   group: THREE.Group;
-  fill: THREE.Mesh;
+  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  timed: boolean;
   closing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** Ultimates drawn by their own effect (vfx/): the Meteor's rock, the ramen pot, the Maelstrom's whirlpool. */
@@ -164,6 +169,11 @@ interface MaulView {
   tick: number;
 }
 
+interface TimedArea {
+  group: THREE.Group;
+  timer: DurationArc;
+}
+
 interface AreaView {
   group: THREE.Group;
   fill?: THREE.Mesh;
@@ -197,7 +207,7 @@ interface ZoneView {
 /** A gate pair held by a companion (the `gate` command): its two rings and the thread between them. */
 interface GateView {
   group: THREE.Group;
-  ends: { ring: THREE.Group; rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; swirl: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }[];
+  ends: { ring: THREE.Group; rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; timer: DurationArc }[];
   link: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 }
 
@@ -245,6 +255,7 @@ export class Fx {
   readonly blinkTrail: BlinkTrail;
   /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
   hidden: ReadonlySet<number> = new Set();
+  focus?: FxCtx["focus"];
   /** The training range's switch: basic attacks' wind-ups are drawn on the ground too (telegraph.ts drawsWindUp). */
   basicTelegraphs = false;
   /** The viewer's champion (set by GameView), or null: an ally's telegraphs are drawn quieter than its own (telegraphVoice). */
@@ -302,15 +313,16 @@ export class Fx {
   /** Melted champions: the area the rise will touch, filling up as it comes. */
   private readonly melts = new Map<number, AreaView>();
   /** Bristling champions: the arc their quills guard. */
-  private readonly bristles = new Map<number, AreaView>();
+  private readonly bristles = new Map<number, TimedArea>();
   /** Rolls spinning up: the path to come. */
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
-  private readonly wells = new Map<number, AreaView>();
+  private readonly wells = new Map<number, TimedArea>();
+  private readonly deployments = new Map<number, TimedArea>();
   /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
   private readonly mines = new Map<number, AreaView>();
   private readonly mineBlasts = new Map<number, AreaView>();
-  private readonly sinks = new Map<number, AreaView>();
+  private readonly sinks = new Map<number, TimedArea>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
   private readonly stakeMarks = new Map<number, AreaView>();
@@ -372,6 +384,8 @@ export class Fx {
       },
       pos,
       hidden: this.hidden,
+      trail: p => this.projectiles.get(p.id)?.trail.distance ?? 0,
+      focus: this.focus,
       seen: (id, x, z) => this.seenAt?.(state ?? self.lastState!, id, x, z) ?? true,
       time,
       viewerTeam: this.viewerTeam,
@@ -554,6 +568,7 @@ export class Fx {
     const prop = creature && runner ? creature.model : !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
+    let tracer: ProjectileView["bullet"];
     const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
@@ -589,6 +604,7 @@ export class Fx {
       const streak = new THREE.Mesh(QUILL.cone, basic(p.visual.core, 0.9, true));
       streak.scale.set(r * 0.7, r * 0.7, len * 0.81);
       streak.rotation.y = Math.PI;
+      tracer = { glow, streak, length: len };
       group.add(glow, streak, head);
     } else if (core) group.add(core.group);
     const owner = state.units.find((u) => u.id === p.credit);
@@ -597,12 +613,14 @@ export class Fx {
     // (telegraph.ts seenByOthers).
     this.group.add(group);
     const view: ProjectileView = {
+      trail: new TrailSpan(),
+      sparks: 0,
       light: returned ? undefined : shotLight(p),
       returned,
       group,
       core,
       quill,
-      bullet,
+      bullet: tracer,
       prop: spin,
       propPointFirst: p.visual.spin === false,
       runner,
@@ -627,10 +645,18 @@ export class Fx {
     const group = new THREE.Group();
     const rim = this.rim(g.radius, team, 0.14);
     const edge = rim.userData.edge as GroundView["edge"];
+    const owner = championById(state, g.owner);
+    const spells = owner && getChampion(owner.champion).abilities;
+    const timed = !!spells && [spells.q, spells.e].some(spell => spell?.id === g.abilityId || spell?.ex?.id === g.abilityId);
+    if (timed) {
+      edge.material.blending = THREE.NormalBlending;
+      edge.renderOrder = 5;
+    }
     const fill = new THREE.Mesh(G.circle, basic(color, 0.42, true));
     fill.position.y = 0.004;
     // The clock reaches the fixed edge at detonation.
-    const closing = new THREE.Mesh(G.hairline, basic(0xffffff, 0.0, true));
+    const closing = new THREE.Mesh(timed ? edgeRing(g.radius, 0.105) : G.hairline, basic(0xffffff, 0, !timed));
+    if (timed) closing.renderOrder = 4;
     closing.position.y = 0.018;
     group.add(rim, fill, closing);
     soften(group);
@@ -640,7 +666,7 @@ export class Fx {
     this.group.add(group);
     // An area drawn by its champion's module has no look of the older effects.
     const look = this.kitCode(g.abilityId) ? undefined : g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
-    const view: GroundView = { id: g.id, group, fill, edge, closing, look, voice, ...this.paletteOf(state, g.owner, color) };
+    const view: GroundView = { id: g.id, group, fill, edge, timed, closing, look, voice, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
 
@@ -822,15 +848,24 @@ export class Fx {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
       const strip = this.makeStrip(u.team, a.color, u.radius * 2, { head: true, chevrons: a.maxRange });
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
-    } else if (a.kind === "firewall") {
-      // The stripe of fire to come: across the line of aim, filling from one end.
-      const base = new THREE.Mesh(G.line, basic(team, 0.6));
-      base.scale.set(a.halfLength * 2, 1, a.halfWidth * 2);
-      base.position.z = -a.halfWidth;
+    } else if (a.kind === "firewall" || a.kind === "wall") {
+      // Boundary posts stay put while the two halves grow out from the centre.
+      const half = a.kind === "wall" ? a.halfWidth : a.halfLength;
+      const depth = a.kind === "wall" ? a.halfDepth : a.halfWidth;
+      const base = new THREE.Mesh(G.line, basic(team, 0.42));
+      base.scale.set(half * 2, 1, depth * 2);
+      base.position.z = -depth;
       const fill = new THREE.Mesh(G.line, basic(a.color, 0.8, true));
-      fill.scale.set(0.01, 1, a.halfWidth * 2);
-      fill.position.set(0, 0.005, -a.halfWidth);
+      fill.scale.set(0.01, 1, depth * 2);
+      fill.position.set(0, 0.005, -depth);
       group.add(base, fill);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(G.line, basic(team, 0.99));
+        post.scale.set(0.18, 1, depth * 2);
+        post.position.set(side * (half - 0.09), 0.012, -depth);
+        post.renderOrder = 5;
+        group.add(post);
+      }
       progress = fill;
     } else if (a.kind === "faultLine") {
       // The line of the shock, as wide as what it hits, and an arrow out to each side: where it throws.
@@ -892,16 +927,6 @@ export class Fx {
       // The crease across the aim and the side that folds over, shaded; the same picture waits out the delay (sync).
       const fold = this.makeFold(u.team, a.color, a.halfLength, a.depth);
       return { group: fold.group, abilityId: a.id, progress: fold.fill!, kind: a.kind };
-    } else if (a.kind === "wall") {
-      // The footprint of the wall: across the line of aim.
-      const base = new THREE.Mesh(G.line, basic(team, 0.75));
-      base.scale.set(a.halfWidth * 2, 1, a.halfDepth * 2);
-      base.position.z = -a.halfDepth;
-      const fill = new THREE.Mesh(G.line, basic(a.color, 0.8, true));
-      fill.scale.set(0.01, 1, a.halfDepth * 2);
-      fill.position.set(0, 0.005, -a.halfDepth);
-      group.add(base, fill);
-      progress = fill;
     } else return null;
     this.group.add(group);
     return { group, abilityId: a.id, progress, kind: a.kind };
@@ -1089,6 +1114,23 @@ export class Fx {
     return new THREE.Mesh(supportBand(radius), basic(0xffdf91, 0.78));
   }
 
+  private timedWell(radius: number, team: 0 | 1, owner: number, color: string, returns = false): TimedArea {
+    const { group } = this.makeArea(radius, team, color, false);
+    const timer = new DurationArc(radius - 0.17, 0.115, color);
+    group.add(timer);
+    if (returns) {
+      // Paired outward points at the fold signal that captured shots will come back.
+      for (const side of [-1, 1]) {
+        const tip = new THREE.Mesh(chevron(0.85, 0.1), basic(0xffce61, 0.94));
+        tip.position.set(side * (radius - 0.38), 0.018, 0);
+        tip.rotation.y = side * Math.PI / 2;
+        group.add(tip);
+      }
+    }
+    hush(group, this.voiceOf(team, owner));
+    return { group, timer };
+  }
+
   private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean, support = false): AreaView {
     const group = new THREE.Group();
     group.add(support ? this.supportEdge(radius) : this.rim(radius, this.teamColor(team), 0.1));
@@ -1144,7 +1186,7 @@ export class Fx {
     return { group, fill };
   }
 
-  /** A gate pair: for each ring a rim in the team colour, a pool in its owner's and a slow ripple; a thread between the two. */
+  /** A gate pair: for each ring a rim in the team colour, a pool and the same time to close; a thread between the two. */
   private makeGate(g: Gate, color: THREE.ColorRepresentation): GateView {
     const tc = this.teamColor(g.team);
     const group = new THREE.Group();
@@ -1155,11 +1197,10 @@ export class Fx {
       rim.position.y = 0.012;
       const pool = new THREE.Mesh(G.circle, basic(color, 0.3));
       pool.scale.setScalar(g.radius * 0.8);
-      const swirl = new THREE.Mesh(G.ring, basic(0xffffff, 0.5, true));
-      swirl.position.y = 0.016;
-      ring.add(pool, rim, swirl);
+      const timer = new DurationArc(g.radius * 0.78, 0.105, 0xffefd4);
+      ring.add(pool, rim, timer);
       group.add(ring);
-      return { ring, rim, pool, swirl };
+      return { ring, rim, pool, timer };
     });
     const link = new THREE.Mesh(G.line, basic(color, 0.22));
     group.add(link);
@@ -1257,10 +1298,16 @@ export class Fx {
       let v = this.projectiles.get(p.id);
       if (!v) this.projectiles.set(p.id, (v = this.makeProjectile(p, state)));
       const q = pos(p);
+      v.trail.update(p, q.x, q.z, dt);
       v.group.position.set(q.x, FLIGHT_Y, q.z);
       const speed = Math.hypot(p.vx, p.vz) || 1;
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
+      if (v.bullet) {
+        const len = Math.min(v.bullet.length, v.trail.distance);
+        v.bullet.glow.scale.z = len;
+        v.bullet.streak.scale.z = len * 0.81;
+      }
       if (v.quill || v.bullet) v.group.rotation.y = Math.atan2(p.vx, p.vz);
       else if (v.prop) v.prop.rotation.y = v.propPointFirst || v.runner ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
       if (v.runner) {
@@ -1276,21 +1323,24 @@ export class Fx {
         continue;
       }
       if (v.light && !(p.tongue && this.hidden.has(p.owner))) {
-        this.shotLights.add(v.light, p, q.x, q.z, p.vx / speed, p.vz / speed);
+        this.shotLights.add(v.light, p, q.x, q.z, p.vx / speed, p.vz / speed, v.trail.distance);
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
       for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;
       // Pyra's fireball is the `flight` of the older code effects; a champion's module draws its own head.
       const shotCode = this.shotCode(p, state);
       if (codeOn(shotCode, "flight") && !codeOn(shotCode, "kit")) {
-        this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
+        this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt, v.trail.distance);
         trailed = true;
       }
       // A bullet's trail is its tracer: nothing is left behind it on the way.
-      if (dt > 0 && !trailed && !v.prop && !v.bullet) {
+      if (dt > 0 && !trailed && !v.prop && !v.bullet && v.trail.distance > 0) {
+        v.sparks += Math.min(dt, 1 / 30) * (v.quill ? 60 : v.heavy ? 180 : 90);
+        const n = Math.floor(v.sparks);
+        v.sparks -= n;
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
-        if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
-        else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
+        if (n && v.quill) this.particles.emit(q.x, 1.15, q.z, { n, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
+        else if (n) this.particles.emit(q.x, 1.15, q.z, { n, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.18 : 0.12, size: v.heavy ? 0.44 : 0.28, size1: 0.025, jit: 0.09 });
       }
       if (v.chain) {
         const owner = state.units.find((u) => u.id === p.owner);
@@ -1338,7 +1388,13 @@ export class Fx {
       v.closing.scale.set(cs, 1, cs);
       // The growing ring is the only clock unless the ability has its own countdown.
       v.closing.visible = !codeOn(abilityById(g.abilityId)?.vfx?.code, "clock");
-      v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha * v.voice;
+      if (v.timed) {
+        // Leave the victim visible until the final 150 ms. The edge never moves or washes out.
+        const peak = THREE.MathUtils.smoothstep(g.t, Math.max(0, g.delay - 0.15), g.delay);
+        v.fill.material.opacity = (0.12 + 0.2 * peak) * v.voice;
+        v.edge.material.opacity = (0.8 + 0.18 * peak) * v.voice;
+        v.closing.material.opacity = (0.36 + 0.34 * k + 0.25 * peak) * v.voice;
+      } else v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha * v.voice;
       if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
@@ -1449,7 +1505,7 @@ export class Fx {
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
-          if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
+          if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt, this.focus?.(u.id));
         }
         if (v && a) {
           seen.add(u.id);
@@ -1854,32 +1910,34 @@ export class Fx {
     }
     this.boulder.retain(seen, resting);
 
-    // Bristling: the guarded side, turning with the champion and thinning out as the stance runs down.
+    // A fixed guarded side, turning with the champion. Only the inner arc counts down.
     // An open maw (MawAbility) is drawn the same way: the arc it swallows from, as far as it reaches.
     seen.clear();
     for (const u of state.units) {
       const maw = u.kind === "champion" && !u.dead && u.inside < 0 && u.maw ? abilityOf(u, u.maw.slot) : undefined;
       // A raised shield (BlockAbility) too: the side it stops, at the bristle's reach.
       const a = u.kind === "champion" && !u.dead ? (stanceAbility(u, "bristle") ?? stanceAbility(u, "block") ?? (maw?.kind === "maw" ? maw : undefined)) : undefined;
-      if (!a || u.kind !== "champion") continue;
+      if (!a || u.kind !== "champion" || !onField(u) || this.hidden.has(u.id)) continue;
       const arc = a.kind === "maw" ? a.reach : BRISTLE_ARC;
       seen.add(u.id);
       let v = this.bristles.get(u.id);
       if (!v) {
         const group = new THREE.Group();
         const half = a.halfAngleDeg * DEG;
-        const base = new THREE.Mesh(sector(half), basic(this.teamColor(u.team), 0.16));
+        const team = this.teamColor(u.team);
+        const base = new THREE.Mesh(sector(half), basic(team, 0.13));
         base.scale.setScalar(arc);
-        const fill = new THREE.Mesh(sector(half), basic(a.color, 0.3, true));
-        fill.position.y = 0.005;
-        group.add(base, fill);
+        const rim = new THREE.Mesh(arcBand(arc - 0.1, arc, half), basic(team, 0.94));
+        const timer = new DurationArc(arc - 0.18, 0.115, a.color, half);
+        group.add(base, rim, timer);
+        hush(group, this.voiceOf(u.team, u.id));
         this.group.add(group);
-        this.bristles.set(u.id, (v = { group, fill }));
+        this.bristles.set(u.id, (v = { group, timer }));
       }
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.group.rotation.y = u.face;
-      v.fill?.scale.setScalar(Math.max(0.01, arc * Math.min(1, (a.kind === "maw" ? (u.maw?.time ?? 0) : statusTime(u, a.kind)) / a.duration)));
+      v.timer.setTime(a.kind === "maw" ? (u.maw?.time ?? 0) : statusTime(u, a.kind), a.duration);
     }
     this.prune(this.bristles, seen);
 
@@ -1924,10 +1982,9 @@ export class Fx {
       if (def?.command.kind !== "well") continue;
       seen.add(c.id);
       let v = this.wells.get(c.id);
-      if (!v) this.wells.set(c.id, (v = this.voiced(this.makeArea(def.command.radius, c.team, def.color, true), c.team, c.owner)));
+      if (!v) this.wells.set(c.id, (v = this.timedWell(def.command.radius, c.team, c.owner, def.color)));
       v.group.position.set(c.x, 0.035, c.z);
-      // The fill breathes inward: things are being pulled to the middle.
-      v.fill?.scale.setScalar(def.command.radius * (1 - ((time * 0.9) % 1)));
+      v.timer.setTime(c.modeTime, def.command.duration);
     }
     this.prune(this.wells, seen);
 
@@ -1952,7 +2009,8 @@ export class Fx {
         let v = this.mines.get(c.id);
         if (!v) this.mines.set(c.id, (v = this.voiced(this.makeArea(cmd.acquireRadius, c.team, def.color, true), c.team, c.owner)));
         v.group.position.set(q.x, 0.035, q.z);
-        const k = c.mode === "arm" ? 1 - Math.max(0, c.modeTime) / cmd.armTime : 1 - ((time * 1.6) % 1) * 0.25;
+        // Ticker already draws the real fuse in dashes once armed.
+        const k = c.mode === "arm" ? 1 - Math.max(0, c.modeTime) / cmd.armTime : 1;
         v.fill?.scale.setScalar(Math.max(0.01, cmd.acquireRadius * k));
       }
     }
@@ -1968,35 +2026,34 @@ export class Fx {
     }
     this.firewall.retain(seen);
 
-    // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
+    // The fan draws the pull. The inner arc counts down to the snap, the outer rim stays fixed.
     seen.clear();
     for (const w of state.wells) {
       seen.add(w.id);
       const a = abilityById(w.abilityId);
       let v = this.sinks.get(w.id);
-      if (!v) this.sinks.set(w.id, (v = this.voiced(this.makeArea(w.radius, w.team, a?.color ?? "#8f73ff", true), w.team, w.owner)));
+      if (!v) this.sinks.set(w.id, (v = this.timedWell(w.radius, w.team, w.owner, a?.color ?? "#8f73ff", w.returns)));
       v.group.position.set(w.x, 0.035, w.z);
-      v.group.rotation.y = -time * 3;
-      v.fill?.scale.setScalar(w.radius * (1 - ((time * 1.4) % 1)));
+      if (a?.kind === "gravityWell") v.timer.setTime(w.time, a.duration);
     }
     this.prune(this.sinks, seen);
 
-    // Gate pairs: two rings and a thread between them. Marked while the companion is on its way (dim), open once it
-    // hangs over its ring (the pools lit, a ripple running in each).
+    // The two gate ends share their companion's lifetime.
     seen.clear();
     for (const g of state.gates) {
       seen.add(g.id);
       let v = this.gates.get(g.id);
       if (!v) this.gates.set(g.id, (v = this.makeGate(g, this.paletteOf(state, g.owner, "#ffb6a3").hex)));
+      const owner = championById(state, g.owner);
+      const holder = owner && companionOf(state, owner);
+      const cmd = owner && getChampion(owner.champion).companion?.command;
       [g.a, g.b].forEach((end, i) => {
         const e = v.ends[i]!;
         e.ring.position.set(end.x, 0.03, end.z);
         e.rim.material.opacity = g.open ? 0.95 : 0.35;
         e.pool.material.opacity = g.open ? 0.5 : 0.08;
-        e.swirl.visible = g.open;
-        const k = (time * 0.9 + i * 0.5) % 1;
-        e.swirl.scale.setScalar(g.radius * (0.2 + 0.7 * k));
-        e.swirl.material.opacity = 0.5 * (1 - k);
+        e.timer.visible = g.open && holder?.mode === "gate";
+        if (holder && cmd?.kind === "gate") e.timer.setTime(holder.modeTime, cmd.duration);
       });
       v.link.position.set(g.a.x, 0.025, g.a.z);
       v.link.rotation.y = Math.atan2(g.b.x - g.a.x, g.b.z - g.a.z);
@@ -2103,6 +2160,10 @@ export class Fx {
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
       const cmd = def?.command;
+      if (def && cmd?.kind !== "double" && c.mode !== "cover" && onField(c) && !this.hidden.has(c.id)) {
+        const p = pos(c);
+        this.shotLights.wake(c, p.x, p.z, def.color);
+      }
       if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
       // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
       const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
@@ -2139,6 +2200,35 @@ export class Fx {
       }
     }
     this.prune(this.paths, seen);
+
+    // A compact lifetime round the foot of a deployed companion. A second push may leave only
+    // part of the original cover time. A double's lifetime is private to its team.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || !showDeployment(c, this.viewerTeam, this.hidden)) continue;
+      const owner = championById(state, c.owner);
+      const def = owner && getChampion(owner.champion).companion;
+      if (!def) continue;
+      const cmd = def.command;
+      const duration = "coverTime" in cmd ? cmd.coverTime : "duration" in cmd ? cmd.duration : 0;
+      if (!duration) continue;
+      seen.add(c.id);
+      let v = this.deployments.get(c.id);
+      if (!v) {
+        const group = new THREE.Group();
+        const r = c.mode === "ride" ? 1.45 : c.radius + 0.42;
+        const track = new THREE.Mesh(ringBand(r - 0.16, r + 0.035), basic(0x2a1e28, 0.6));
+        const timer = new DurationArc(r, 0.11, def.color);
+        group.add(track, timer);
+        hush(group, this.voiceOf(c.team, c.owner));
+        this.group.add(group);
+        this.deployments.set(c.id, (v = { group, timer }));
+      }
+      const p = pos(c);
+      v.group.position.set(p.x, 0.055, p.z);
+      v.timer.setTime(c.modeTime, duration);
+    }
+    this.prune(this.deployments, seen);
 
     // A thrown stake: a ring on the floor where it will go in, filling as it comes down.
     seen.clear();
@@ -2232,6 +2322,7 @@ export class Fx {
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
+    this.prune(this.deployments, none);
     this.prune(this.stakeMarks, none);
     this.prune(this.gates, none);
     this.prune(this.folds, none);

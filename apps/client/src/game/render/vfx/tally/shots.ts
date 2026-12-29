@@ -54,7 +54,7 @@ export class Shots {
   constructor(private readonly kit: Kit) {}
 
   /** Projectile `p`, drawn at (x, z) flying (dx, dz) this frame; `k` thins its halo (1 at full strength). */
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones, look: ShotLook, k = 1): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, t: Tones, look: ShotLook, k = 1, distance?: number): void {
     let s = this.shots.get(p.id);
     if (!s) {
       const halo = beam(t, look.pal, look.width, look.gain, 1.6);
@@ -71,6 +71,11 @@ export class Shots {
     }
     s.head.set(x, SHOT_Y, z);
     s.dir.set(dx, 0, dz);
+    // A new leg starts with no smoke or cooling line through the missing flight.
+    if (distance !== undefined && s.head.distanceTo(s.from) > distance + 0.01) {
+      s.from.copy(s.head).addScaledVector(s.dir, -distance);
+      if (distance === 0) s.t = 0;
+    }
     s.k = k;
     s.seen = true;
   }
