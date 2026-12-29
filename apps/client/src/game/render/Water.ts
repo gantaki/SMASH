@@ -78,13 +78,20 @@ void main() {
   // The same drawing twice, at two sizes, the nearer layer running faster than the deeper one.
   float near = texture2D(uRipples, vec2(vAlong.x - run * 0.9, vAlong.y) * 0.17).r;
   float far = texture2D(uRipples, vec2(vAlong.x - run * 0.55, vAlong.y) * 0.11 + vec2(0.37, 0.61)).r;
-  // Flat tones with hard edges, as the rest of the arena is drawn: deep water, paler shallows, ink-white ripples.
-  vec3 color = mix(uShallow, uDeep, step(0.34, vShore + (far - 0.2) * 0.3));
+  // Broken vertical bands suggest the dark timber and warm windows on the bank.
+  float wobble = sin(vAlong.y*9. + uTime*1.6)*.08 + (far-.4)*.32;
+  float frontage = fract((vAlong.x + wobble)/6.3);
+  float beam = smoothstep(.39,.48,abs(frontage-.5));
+  float windows = smoothstep(.26,.41,cos((frontage-.5)*12.566));
+  float broken = .5+.5*sin(vAlong.y*17.+near*4.+uTime*2.);
+  vec3 color = mix(uShallow, uDeep, smoothstep(.06,.87,vShore + (far-.2)*.26));
+  color *= .79 + .21*broken - .28*beam;
+  color += vec3(.085,.037,.009) * windows * broken * (1.-.78*vShore);
   color = mix(color, uRipple, step(0.5, near) * 0.7 + step(0.5, far) * 0.3 * (1.0 - step(0.5, near)));
   // Break the warm reflection on the same crests as the running water.
-  color = mix(color, vec3(1.0, 0.47, 0.12), vLamp * (0.12 + 0.74 * smoothstep(0.28, 0.68, near + far * 0.28)));
+  color = mix(color, vec3(1.0, 0.47, 0.12), vLamp * (.07+.23*broken+.49*smoothstep(.26,.78,near+far*.28)));
   // Foam along the bank, its edge broken by the ripples running past.
-  color = mix(color, uFoam, step(vShore + (near - 0.3) * 0.12, 0.13));
+  color = mix(color, uFoam, (.53+.38*broken)*(1.-smoothstep(.04,.24,vShore+.14*(near-.3))));
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
