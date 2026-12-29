@@ -977,6 +977,12 @@ function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit |
 }
 
 /**
+ * What such a shot takes for a friend of its own: a champion of its side. A companion never is one, not even its side's
+ * effigy, which `hittables` holds as something to strike: what lands on it is done to the enemy it stands for (ADR 0033).
+ */
+const chainFriend = (p: Projectile, t: Target): t is ChampionUnit => t !== "orb" && t.kind === "champion" && t.team === p.team;
+
+/**
  * A shot that goes on jumping (ChainSpec) has landed on `from`: on it goes, weaker, unless that was its last landing or
  * nobody is within its jump. To a champion of the other side if it can, one it has not struck yet before one it has;
  * else to the orb or a companion of the other side, else to somebody of the same side, those only once. Of friends the
@@ -987,7 +993,7 @@ function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
   const chain = p.chain!;
   const at = targetPos(ctx, from);
   const key = targetKey(from);
-  const friend = from !== "orb" && from.team === p.team;
+  const friend = chainFriend(p, from);
   const hit = p.hop?.hit ?? 1;
   ctx.events.push({ t: "chainHit", unit: p.credit, target: key, hit, ally: friend, x: at.x, z: at.z, abilityId: p.abilityId ?? "" });
   if (hit >= chain.hits || state.phase !== "fight") return;
@@ -995,7 +1001,7 @@ function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
   const far = (t: Target) => Math.hypot(targetPos(ctx, t).x - at.x, targetPos(ctx, t).z - at.z);
   const rankOf = (t: Target): number => {
     const k = targetKey(t);
-    const across = (t !== "orb" && t.team === p.team) !== friend;
+    const across = chainFriend(p, t) !== friend;
     const fighter = t !== "orb" && seemsChampion(state, t);
     if (across && fighter) return struck.includes(k) ? 1 : 0;
     if (struck.includes(k)) return Infinity;
@@ -1005,7 +1011,7 @@ function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
   const all: Target[] = [...hittables(ctx, p.team), ...champions(state).filter((a) => a.team === p.team && onField(a))];
   const near = all
     .filter((t) => targetKey(t) !== key && far(t) < p.jump + targetPos(ctx, t).radius)
-    .map((t) => ({ t, rank: rankOf(t), by: t !== "orb" && t.team === p.team && t.kind === "champion" ? t.hp / t.maxHp - 1 : far(t) }))
+    .map((t) => ({ t, rank: rankOf(t), by: chainFriend(p, t) ? t.hp / t.maxHp - 1 : far(t) }))
     .filter((c) => c.rank < Infinity)
     .sort((a, b) => a.rank - b.rank || a.by - b.by || targetKey(a.t) - targetKey(b.t));
   const to = near[0]?.t;
@@ -1029,7 +1035,7 @@ function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
   };
   state.projectiles.push(next);
   ctx.events.push({ t: "projectileSpawn", id: next.id, owner: next.owner, abilityId: next.abilityId, x: next.x, z: next.z });
-  ctx.events.push({ t: "shotJump", from: key, to: targetKey(to), ally: to !== "orb" && to.team === p.team, abilityId: p.abilityId ?? "" });
+  ctx.events.push({ t: "shotJump", from: key, to: targetKey(to), ally: chainFriend(p, to), abilityId: p.abilityId ?? "" });
 }
 
 /** One tick of a jump of such a shot: it follows whom it jumped to, and lands on them when its time is up, if they are there to be hit. */
@@ -1057,8 +1063,7 @@ function flyHop(ctx: Ctx, p: Projectile, index: number): void {
   p.x = at.x;
   p.z = at.z;
   const source = unitById(state, p.owner) ?? unitById(state, p.credit) ?? null;
-  if (to !== "orb" && to.team === p.team) {
-    if (to.kind !== "champion") return endProjectile(ctx, index, "expired");
+  if (chainFriend(p, to)) {
     if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
     if (p.allyHeal > 0) heal(ctx, to, p.allyHeal, source);
     ctx.events.push({ t: "throughAlly", unit: to.id, x: to.x, z: to.z, abilityId: p.abilityId });

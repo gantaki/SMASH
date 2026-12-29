@@ -5,7 +5,7 @@
 // Allegro and Presto, the Fermata dome, the Da Capo undo) is on the shelf (testKinds.ts) and tested here, lent to him.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pyra, rules, trill, tuningFork, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, effigyOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -595,6 +595,27 @@ describe("Arpeggio (EX): an Aria that jumps on, weaker each time", () => {
     const order = of(ev, "chainHit").map((e) => e.target);
     expect(order[0]).toBe(s.b.id);
     expect([...order].sort((a, b) => a - b)).toEqual([-1, s.b.id, standard.id].sort((a, b) => a - b));
+  });
+
+  it("beside Tenebra it takes her effigy for an enemy: what lands on the doll is done to its victim, and it goes on", () => {
+    const s = scene("grakk", "wick");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -8, 8);
+    place(s.b, -3, 4.5);
+    s.ally!.energy = rules.energy.max;
+    s.press(2, "ultimate", s.b.x, s.b.z);
+    s.run(0.7);
+    const doll = effigyOf(s.state, s.ally!)!;
+    expect(doll.dead).toBe(false);
+    expect(doll.target).toBe(s.b.id);
+    // Nobody but the doll near the enemy: the two on his side stand out of the chord's reach.
+    place(s.b, 0, 4.5);
+    place(doll, 2, 1.5);
+    place(s.ally!, -9, -2);
+    const ev = cast(s);
+    expect(of(ev, "chainHit").map((e) => [e.target, e.ally])).toEqual([[s.b.id, false], [doll.id, false]]);
+    // The chord's own blow, and the share of the second the doll passes on.
+    expect(damageTo(ev, s.b)).toBeGreaterThan(dmg);
   });
 
   it("its tones are in every landing", () => {
