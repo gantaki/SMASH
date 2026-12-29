@@ -112,11 +112,14 @@ function shelved(slot: AbilitySlot, spec: Parameters<typeof lend>[2]): void {
   afterAll(() => back());
 }
 
-/** The enemy Grakk plants his Standard at (x, z): an enemy's companion that stands still. */
+/** The enemy Grakk plants his Standard at (x, z), stepping up to it for the time that takes: an enemy's companion that stands still. */
 function plantStandard(s: Scene, x: number, z: number): CompanionUnit {
+  const stood = { x: s.b.x, z: s.b.z };
+  place(s.b, x, z + 2);
   s.b.energy = rules.energy.max;
   s.press(1, "companion", x, z);
   s.run(1);
+  place(s.b, stood.x, stood.z);
   const standard = companionOf(s.state, s.b)!;
   expect(Math.hypot(standard.x - x, standard.z - z)).toBeLessThan(0.3);
   expect(standard.dead).toBe(false);
