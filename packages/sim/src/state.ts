@@ -153,8 +153,6 @@ export interface StatusState {
   /**
    * A status that walks its bearer (StatusDef.walks): the unit it walks from or toward, when that is not the champion
    * credited (a fear from Efua's hanging Spirit). That unit gone from the field, the champion is the one again.
-   * A rope (StatusDef.tether): the unit that holds its other end, when that is not the champion credited (Grakk's
-   * Standard). That unit gone, the rope is over.
    */
   from?: number;
   /** For a stance: the ability slot that put it on. */

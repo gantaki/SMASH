@@ -515,19 +515,38 @@ describe("Grakk: Shield Bash and his Standard", () => {
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
-  it("the Standard holds a [guard] over him within its ring, and none beyond it", () => {
+  it("the Standard guards him and weakens his enemy within its ring, and neither beyond it", () => {
     const cmd = standard.command;
-    if (cmd.kind !== "post" || !cmd.aura) throw new Error("expected a Standard with an aura");
-    expect(cmd.coverTime).toBe(5);
+    if (cmd.kind !== "post" || !cmd.aura?.enemies) throw new Error("expected a Standard with an aura for both sides");
+    const { radius, status, enemies } = cmd.aura;
     const s = scene("grakk", "pyra", true);
     place(s.a, -10, 4);
-    place(s.b, 10, 10);
-    plant(s, -10, 4 - (cmd.aura.radius - 1));
+    place(s.b, -10, 4 - radius);
+    plant(s, -10, 3);
     s.run(0.2);
-    expect(hasStatus(s.a, "guard")).toBe(true);
-    place(s.a, -10, 4 + cmd.aura.radius + 2);
+    expect(statusOf(s.a, "guard")?.amount).toBe(status[0]!.amount);
+    expect(statusOf(s.b, "weaken")?.amount).toBe(enemies[0]!.amount);
+    expect(hasStatus(s.a, "weaken")).toBe(false);
+    expect(hasStatus(s.b, "guard")).toBe(false);
+    place(s.a, -10, 3 + radius + 2);
+    place(s.b, -10, 3 - radius - 2);
     s.run(1);
     expect(hasStatus(s.a, "guard")).toBe(false);
+    expect(hasStatus(s.b, "weaken")).toBe(false);
+  });
+
+  it("R sets the Standard down no further than its own short reach", () => {
+    const cmd = standard.command;
+    if (cmd.kind !== "post") throw new Error("expected a post");
+    const s = scene("grakk", "pyra", true);
+    place(s.a, -10, 6);
+    place(s.b, 10, 10);
+    s.a.energy = 100;
+    s.press(0, "companion", -10, -4);
+    s.run(0.6);
+    const flag = companionOf(s.state, s.a)!;
+    expect(flag.mode).toBe("cover");
+    expect(Math.hypot(flag.x - s.a.x, flag.z - s.a.z)).toBeLessThan(cmd.maxRange + 0.2);
   });
 
   it("a Cleave within the Standard's ring brings the axe back sooner than one away from it", () => {
@@ -557,69 +576,6 @@ describe("Grakk: Shield Bash and his Standard", () => {
     s.press(0, "e", -10, 2);
     const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-  });
-});
-
-describe("Grakk: the Standard's chain", () => {
-  const cmd = standard.command;
-  if (cmd.kind !== "post" || !cmd.chain) throw new Error("expected a Standard that chains");
-  const chain = cmd.chain;
-  /** Grakk at (-10, 6) throws the Standard to (-10, 0); Pyra stands `off` meters past where it lands. */
-  const thrown = (off: number) => {
-    const s = scene("grakk", "pyra", true);
-    place(s.a, -10, 6);
-    place(s.b, -10, -off);
-    s.a.energy = 100;
-    s.press(0, "companion", -10, 0);
-    const flag = companionOf(s.state, s.a)!;
-    for (let i = 0; i < 60 && flag.mode !== "cover"; i++) s.run(TICK_DT);
-    expect(flag.mode).toBe("cover");
-    return { s, flag };
-  };
-
-  it("ties the enemy it lands beside to itself, not to Grakk", () => {
-    const { s, flag } = thrown(1.8);
-    expect(statusOf(s.b, "tied")).toMatchObject({ amount: chain.status.amount, source: s.a.id, from: flag.id });
-    // He walks far off: the chain is the Standard's, and holds.
-    place(s.a, -10, 12);
-    s.run(0.2);
-    expect(hasStatus(s.b, "tied")).toBe(true);
-    expect(hasStatus(s.b, "root")).toBe(false);
-  });
-
-  it("does not reach one who stands further off, or is in the air as it lands", () => {
-    expect(hasStatus(thrown(chain.radius + 1.5).s.b, "tied")).toBe(false);
-    const s = scene("grakk", "latch", true);
-    place(s.a, -10, 6);
-    place(s.b, -10, -1.5);
-    s.a.energy = 100;
-    s.press(0, "companion", -10, 0);
-    s.run(0.15);
-    s.press(1, "mobility", -10, -2.5);
-    const flag = companionOf(s.state, s.a)!;
-    for (let i = 0; i < 60 && flag.mode !== "cover"; i++) s.run(TICK_DT);
-    expect(s.b.leap).not.toBeNull();
-    expect(hasStatus(s.b, "tied")).toBe(false);
-  });
-
-  it("walking out past its end snaps it into a root", () => {
-    const { s, flag } = thrown(1.8);
-    s.inputs[1].move = { x: 0, z: -1 };
-    const ev = s.run(0.6);
-    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "snapped")).toBe(true);
-    expect(hasStatus(s.b, "root")).toBe(true);
-    expect(statusTime(s.b, "root")).toBeLessThanOrEqual(chain.status.snap!.duration);
-    expect(Math.hypot(s.b.x - flag.x, s.b.z - flag.z)).toBeLessThan(chain.status.amount! + 0.5);
-  });
-
-  it("broken, the Standard lets go with no root", () => {
-    const { s, flag } = thrown(1.8);
-    flag.hp = 1;
-    s.press(1, "primary", flag.x, flag.z);
-    const ev = s.run(0.6);
-    expect(flag.dead).toBe(true);
-    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "broken")).toBe(true);
-    expect(hasStatus(s.b, "root")).toBe(false);
   });
 });
 

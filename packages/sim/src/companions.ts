@@ -569,24 +569,14 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
   }
 }
 
-/**
- * A post that chains (the `post` command's `chain`: Grakk's Standard) has come down: every enemy champion on the ground
- * within its reach is roped to it, not to its owner. A ground strike: no stance turns it, a perch or a jump is above it.
- */
-function chainUp(ctx: Ctx, c: CompanionUnit, chain: { radius: number; status: StatusSpec }): void {
-  for (const e of champions(ctx.state)) {
-    if (e.team === c.team || !onField(e) || isImmaterial(e)) continue;
-    if (Math.hypot(e.x - c.x, e.z - c.z) >= chain.radius + e.radius * rules.areaBodyFactor) continue;
-    applyOnHit(ctx, e, { damage: 0, status: [chain.status] }, c, c.x, c.z, { ground: true, walksFrom: c });
-  }
-}
-
-/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
-function hum(ctx: Ctx, c: CompanionUnit, aura: { radius: number; status: readonly StatusSpec[] }, owner: ChampionUnit): void {
+/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. So does the other side, what is meant for it (the Standard's `enemies`). */
+function hum(ctx: Ctx, c: CompanionUnit, aura: { radius: number; status: readonly StatusSpec[]; enemies?: readonly StatusSpec[] }, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
-    if (u.kind !== "champion" || u.team !== c.team || !onField(u)) continue;
+    if (u.kind !== "champion" || !onField(u)) continue;
+    const put = u.team === c.team ? aura.status : aura.enemies;
+    if (!put || (u.team !== c.team && isImmaterial(u))) continue;
     if (Math.hypot(u.x - c.x, u.z - c.z) >= aura.radius + u.radius * rules.areaBodyFactor) continue;
-    for (const spec of aura.status) applyStatus(ctx, u, spec, { source: owner });
+    for (const spec of put) applyStatus(ctx, u, spec, { source: owner });
   }
 }
 
@@ -1178,7 +1168,6 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           // A post with an aura (Grakk's Standard) holds it at once, then every interval.
           c.attackTimer = 0;
           ctx.events.push({ t: "companionCover", unit: c.id, x: c.x, z: c.z, duration: cmd.coverTime });
-          if (cmd.kind === "post" && cmd.chain && fight) chainUp(ctx, c, cmd.chain);
         } else if (cmd.kind === "well") {
           c.mode = "well";
           c.modeTime = cmd.duration;

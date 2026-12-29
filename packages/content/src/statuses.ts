@@ -349,7 +349,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * no aiming. Jana's Lure.
    */
   /** Tala's Lasso: a rope to her; past its end it snaps into a root. */
-  tied: { category: "control", stacking: "replace", amount: "meters", blocks: {}, tether: true, mote: "feet", description: "Tied to a champion or a Standard. Going further from it than the rope reaches snaps it into a root.", label: "tied", color: "#c98a4b", rank: 3 },
+  tied: { category: "control", stacking: "replace", amount: "meters", blocks: {}, tether: true, mote: "feet", description: "Tied to whoever put it on. Going further from them than the rope reaches snaps it into a root.", label: "tied", color: "#c98a4b", rank: 3 },
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", description: "Walks toward whoever put it on. Can't attack, cast or aim.", label: "lure", color: "#f76cff", rank: 4 },
   /**
    * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under

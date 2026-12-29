@@ -5,13 +5,13 @@ import { withEx } from "./ex.ts";
 const GOLD = "#ffc93c";
 
 /** What a Cleave that lands takes off the Axe Throw's cooldown: twice as much within his Standard's ring. */
-const AXE_SOONER = { slot: "secondary", seconds: 0.5, byCompanion: { radius: 4, seconds: 1 } } as const;
+const AXE_SOONER = { slot: "secondary", seconds: 0.5, byCompanion: { radius: 5, seconds: 1 } } as const;
 
 export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
   role: "Warrior · melee",
-  blurb: "Chains foes to his Standard and outlasts them: what his shield stops, it gives back.",
+  blurb: "Fights by his Standard, where foes hit weaker. What his shield stops, it gives back.",
   playable: true,
   stats: { hp: 220, radius: 0.7 },
   color: GOLD,
@@ -23,7 +23,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). A hit cuts *Axe Throw*'s cooldown by {0.5 s}, or by {1 s} within {4 m} of his *Standard*.",
+      description: "A {0.3 s} wind-up, then a chop ahead ({3 m}, {12 damage}). A hit cuts *Axe Throw*'s cooldown by {0.5 s}, or by {1 s} within {5 m} of his *Standard*.",
       details: [
         "Only a hit on an enemy champion brings the axe back sooner, once a chop. The orb and an enemy's R do not count.",
         "It is Grakk who has to stand by the *Standard*, not the enemy.",
@@ -173,13 +173,13 @@ export const grakk: Champion = {
       kind: "companionCommand",
       id: "grakk.standard",
       name: "Standard",
-      description: "Plants a solid standard up to {9 m} away for {5 s}. Enemies within {2.5 m} are [tied] to it for {2.5 s}: past {4 m}, [root] {0.6 s}. His side within {4 m} has a {40%} [guard].",
+      description: "Plants a solid standard up to {3 m} away for {5 s}. Within {5 m} of it, he and his allies have a {30%} [guard], and enemies have a {30%} [weaken].",
       details: [
-        "The chain takes hold only as it lands, and ends with the *Standard*. A jump over the landing avoids it.",
         "It bars everyone's way, stops enemy shots and is a wall to slam into. Shots of his own side fly past it.",
         "It has {60 health}. An enemy's throw into it takes {20 health} off, his own side's takes nothing.",
         "Broken, even by his own slam, it leaves R off for {15 s}. An enemy gets {20} energy for breaking it.",
-        "Outside the ring the [guard] is gone within {0.75 s}. An enemy's shove can move it, ring and chains with it.",
+        "Outside the ring both are gone within {0.75 s}. An enemy's shove can move it, and its ring goes with it.",
+        "[weaken] cuts an enemy's direct hits and healing, whoever they are for. Burns and pools hurt as before.",
       ],
       icon: "standard",
       cooldown: 12,

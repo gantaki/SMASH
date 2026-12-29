@@ -99,7 +99,7 @@ export interface HurtOptions {
   inside?: boolean;
   /**
    * The unit a status of this hit that walks its bearer (a fear) walks it from, in place of the champion credited
-   * (ApplyOptions.from): a burst round Efua's hanging Spirit. Of a rope (`tied`): who holds it, Grakk's Standard.
+   * (ApplyOptions.from): a burst round Efua's hanging Spirit.
    */
   walksFrom?: Unit;
 }

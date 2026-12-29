@@ -150,7 +150,6 @@ export const grakkFx: ChampionFxFactory = (kit) => {
         case "statusEnd": {
           const u = unitOf(s, e.unit);
           if (u?.kind !== "champion" || c.hidden.has(u.id)) return;
-          if (e.status === "tied" && e.reason === "snapped") return standard.snap(u.id, c.pos(u).x, c.pos(u).z);
           // The shield came down on something stored: what it leaves stands round him now.
           const left = statusOf(u, "shield");
           if (e.status !== "block" || !left?.slot || !is(abilityOf(u, left.slot), "grakk_counter")) return;
@@ -250,13 +249,6 @@ export const grakkFx: ChampionFxFactory = (kit) => {
           hound.run(u.id, p.x, p.z, hidden, col, hex, c.time);
         }
         if (hidden) continue;
-        // The chain from his Standard to whoever it holds.
-        const tied = u.kind === "champion" ? statusOf(u, "tied") : undefined;
-        const holder = tied?.from !== undefined ? unitOf(s, tied.from) : undefined;
-        if (tied && isStandard(holder) && !c.hidden.has(holder.id)) {
-          const { col, hex } = c.palette(holder.owner);
-          standard.chain(u.id, c.pos(holder), p, tied.amount, col, hex, c.time);
-        }
         // What the Hound leaves on the one it pinned: the collar for the root, the column for the scent.
         const root = statusOf(u, "root");
         if (root && houndOwner(s, root.source)) {
@@ -311,7 +303,7 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       bash.blow(0, 0, 0, 1, 3.1, 0.7, "#fff0b0", col, hex);
       bash.struck(5, 0, 2, 0, 1, 0, col);
       bash.slam(5, 0, 4, 0.7, col, hex);
-      standard.warm(col, hex);
+      standard.warm();
       hound.pushOff(0, 0);
       hound.run(3, 0, 0, false, col, hex, 0);
       hound.run(3, 1, 0, false, col, hex, 0);

@@ -2722,7 +2722,7 @@ export class CompanionView {
     } else if (kind === "standard") {
       buildStandard(body, companionPaint(this.mats));
       if (standard.command.kind === "post" && standard.command.aura) {
-        this.lightRing = new THREE.Mesh(G.hairline, basic(0xffc93c, 0.5));
+        this.lightRing = new THREE.Mesh(G.hairline, basic(0xffc93c, 0.25));
         this.lightRing.scale.setScalar(standard.command.aura.radius);
         this.lightRing.position.y = 0.05;
         this.lightRing.visible = false;

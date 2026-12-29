@@ -364,8 +364,7 @@ export interface ApplyOptions {
   slot?: AbilitySlot | null;
   /**
    * For a status that walks its bearer (StatusDef.walks): the unit it walks from or toward in place of the champion
-   * credited (StatusState.from): a fear that runs from Efua's hanging Spirit, not from her. For a rope
-   * (StatusDef.tether): the unit that holds it, Grakk's Standard.
+   * credited (StatusState.from): a fear that runs from Efua's hanging Spirit, not from her.
    */
   from?: Unit | null;
 }
@@ -422,8 +421,8 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
     on.hound = { ...at, bites: 0 };
     on.tick = def.tickInterval!;
   }
-  // Whoever put it on last is whom it walks from, or who holds the rope (as `source` follows the last one, above).
-  if (on && (def.walks || def.tether)) {
+  // Whoever put it on last is whom it walks from (as `source` follows the last one, above).
+  if (on && def.walks) {
     if (opts.from) on.from = opts.from.id;
     else delete on.from;
   }
@@ -698,7 +697,7 @@ function holdTethers(ctx: Ctx, u: Unit): void {
   for (const id of TETHERS) {
     const s = u.status[id];
     if (!s) continue;
-    const holder = unitById(ctx.state, s.from ?? s.source);
+    const holder = unitById(ctx.state, s.source);
     if (!holder || !onField(holder) || !onField(u)) {
       removeStatus(ctx, u, id, "broken");
       continue;

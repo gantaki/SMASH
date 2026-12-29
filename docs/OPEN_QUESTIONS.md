@@ -74,6 +74,12 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   7 m). In part it is how a bot closes in; that the two with reach are the exceptions is worth a look by hand.
 - **Chanchu** with the bigger Spitball: 62% to 67%, within the noise. It hits more (59% to 63% of shots) and is stopped by
   cover more (14% to 20%).
+- **Grakk since then** (220 health, the stored shield, the longer axe slow, the Standard's 5 m ring of 30% guard and 30%
+  weaken). Played again on 29 December 2026 against everyone, five arenas without Mill Quay, both sides, 570 matches a level,
+  beside the same seeds before the change: **30% to 48% on normal, 26% to 39% on hard**. Two strong skews: he beats Gochu,
+  Hystrix, Atrax, Solara and Krom in 97–100% of matches on both levels (Krom and Gochu were 37–73% before), and he still loses
+  to Lune, Trill, Tala, Chanchu and Borza (0–20%). The ring wins the melee he was in already and does nothing to a foe who
+  shoots from outside it. The changes were not played one at a time.
 - **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
   or Chanchu (0–5%); Trill beats Rosmar (90%).
 - **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
