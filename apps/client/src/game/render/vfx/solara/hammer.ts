@@ -96,6 +96,14 @@ export class Hammer {
     kit.group.add(this.group, this.ribbon);
   }
 
+  /**
+   * Put together as soon as its file is in, hidden, whether she is seen or not: the scene's last warm-up before the
+   * fight then compiles it. Built when she first came out of the fog, it compiled its light on that frame.
+   */
+  ready(): void {
+    if (!this.model) this.build();
+  }
+
   /** Puts the model in, with its ink, and over each part of it the same part as light. */
   private build(): void {
     const model = propModel("solara_hammer", HEAD);
@@ -129,7 +137,7 @@ export class Hammer {
     const there = fist(this.at, this.up, this.out);
     this.formed = there ? Math.min(1, Math.max(0, this.formed + (held ? dt / FORM : -dt / FADE))) : 0;
     this.hot += ((charged ? 1 : 0) - this.hot) * Math.min(1, dt * 12);
-    if (!this.model) this.build();
+    this.ready();
     const shown = this.formed > 0;
     this.group.visible = shown;
     if (shown) {
