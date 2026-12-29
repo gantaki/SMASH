@@ -184,8 +184,8 @@ describe("Tenebra's numbers", () => {
     expect(shortDoom.amount).toBe(doom.amount);
     expect(shortDoom.drain).toBe(doom.drain);
     // Whoever lights it, it is the same candle: the seal's is the Hex Candle's, and fills it as the drips feed it.
-    expect(seal.punish.status).toEqual([doom]);
-    expect(seal.punish.fillsDoom).toEqual(feed);
+    expect(seal.punish!.status).toEqual([doom]);
+    expect(seal.punish!.fillsDoom).toEqual(feed);
     // Nothing reaches the puddle: it is no wisp to be hit on the way.
     expect(melt.invulnerable).not.toBe(false);
   });

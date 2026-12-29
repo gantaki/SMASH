@@ -29,7 +29,7 @@ import {
   effigyAbilityOf,
   isEffigy,
   spiritOn,
-  type ChampionUnit,
+  statusOf, type ChampionUnit,
   type CompanionUnit,
   type MatchState,
   type Projectile,
@@ -2119,6 +2119,9 @@ export class GameView {
             this.sound("hex_fade", u.x, u.z, 0.75, u.id, focus(u.id));
           if (u?.kind === "champion" && u.champion === "wick" && e.status === "block" && e.reason === "expired" && !this.unseen(state, u))
             this.sound("seal_cool", u.x, u.z, 0.7, u.id, focus(u.id));
+          // Grakk's shield is down and what it stopped stands round him: the metal rings once.
+          if (u?.kind === "champion" && u.champion === "grakk" && e.status === "block" && statusOf(u, "shield")?.slot === "q" && !this.unseen(state, u))
+            this.sound("shield_punish", u.x, u.z, 0.9, u.id, focus(u.id));
           if (u && e.status === "tied" && e.reason === "snapped" && !this.unseen(state, u))
             this.sound("cable_snap", u.x, u.z, 1, e.unit, focus(e.unit));
           break;
@@ -2584,7 +2587,7 @@ export class GameView {
           break;
         }
         case "shieldBlock": {
-          // A raised shield stopped a hit: sparks off its face, toward whoever struck it; a blow it punishes rings.
+          // A raised shield stopped a hit: sparks off its face, toward whoever struck it.
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
           const by = unit(e.attacker);
@@ -2597,7 +2600,7 @@ export class GameView {
           if (e.blow) overlay.floatText(u.x, 2.8, u.z, t("Blocked!"), "#ffe066", true);
           if (u.kind === "champion" && u.champion === "grakk") {
             this.champs.get(u.id)?.react("guard", -bdx, -bdz);
-            this.sound(e.blow ? "shield_punish" : "shield_stop", sx, sz, e.blow ? 1 : 0.75, u.id, focus(u.id));
+            this.sound("shield_stop", sx, sz, e.blow ? 1 : 0.75, u.id, focus(u.id));
           } else if (u.kind === "champion" && u.champion === "wick") {
             this.champs.get(u.id)?.react("guard", -bdx, -bdz);
             this.sound(getChampion(u.champion).abilities.q?.sfx?.hit, sx, sz, 0.9, u.id, focus(u.id));

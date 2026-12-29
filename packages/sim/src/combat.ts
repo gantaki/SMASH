@@ -41,7 +41,7 @@ import {
   removeStatus,
   snuffDoom,
   prolongStatus,
-  stanceAbility,
+  stanceAbility, storeStopped,
   statFactor,
   statusOf,
   statusSlot,
@@ -99,7 +99,7 @@ export interface HurtOptions {
   inside?: boolean;
   /**
    * The unit a status of this hit that walks its bearer (a fear) walks it from, in place of the champion credited
-   * (ApplyOptions.from): a burst round Efua's hanging Spirit.
+   * (ApplyOptions.from): a burst round Efua's hanging Spirit. Of a rope (`tied`): who holds it, Grakk's Standard.
    */
   walksFrom?: Unit;
 }
@@ -220,7 +220,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A raised shield (BlockAbility) stops a direct hit from in front whole, before anything else is asked: no damage,
   // nothing it carries (a status, a shove, a pull), a touch that deals nothing included. A blow is punished.
   if (source && target !== "orb" && target.kind === "champion" && source.team !== target.team && !target.dead && inBlockArc(target, opts)) {
-    shieldHit(ctx, target, source, !opts.shot);
+    shieldHit(ctx, target, source, !opts.shot, opts.exact ? damage : damage * state.tuning.damage);
     return false;
   }
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
@@ -417,12 +417,13 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 /**
  * A raised shield takes a direct hit from in front (BlockAbility): stopped whole, the stance stays up. A blow that is
  * not a shot gets its dealer the stance's `punish` (which may send the champion's hunter after it); with `punishShots`
- * a shot's dealer gets it too.
+ * a shot's dealer gets it too. With `stores`, the `damage` stopped is counted toward the shield it leaves.
  */
-function shieldHit(ctx: Ctx, t: ChampionUnit, source: Unit, blow: boolean): void {
+function shieldHit(ctx: Ctx, t: ChampionUnit, source: Unit, blow: boolean, damage: number): void {
   ctx.events.push({ t: "shieldBlock", unit: t.id, attacker: source.id, blow });
   const a = stanceAbility(t, "block");
-  if (!a || (!blow && !a.punishShots) || source.dead) return;
+  if (a?.stores) storeStopped(t, damage);
+  if (!a?.punish || (!blow && !a.punishShots) || source.dead) return;
   applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
 }
 

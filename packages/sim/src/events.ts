@@ -316,7 +316,7 @@ export type SimEvent =
   | { t: "spit"; unit: number; what: MouthKind; how: "spit" | "drop" | "cough" | "out"; x: number; z: number }
   /** An open maw (MawAbility) swallowed a blow that was not a shot: negated, and `attacker` punished. */
   | { t: "mawBlock"; unit: number; attacker: number }
-  /** A raised shield (BlockAbility) stopped a direct hit from in front; `blow`: it was not a shot, and is punished. */
+  /** A raised shield (BlockAbility) stopped a direct hit from in front; `blow`: it was not a shot (BlockAbility.punish is for a blow). */
   | { t: "shieldBlock"; unit: number; attacker: number; blow: boolean }
   /** A rider (the `ride` command) settled on `host`. */
   | { t: "companionRide"; unit: number; host: number; x: number; z: number }

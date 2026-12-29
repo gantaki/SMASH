@@ -1159,6 +1159,8 @@ export interface BristleAbility extends AbilityCommon {
  * too, wherever it stood (Tenebra's Wax Seal: whoever strikes it gets her candle). Unlike a counter it is not spent by the
  * first hit and a shove does not break it; it is walked round, struck from below (ground strikes) or waited out.
  * Burns, zones and slams have no side. The caster cannot attack or cast meanwhile. Cancelling (C) drops it.
+ * `stores`: when the stance ends, however it ends, the caster gets a shield worth `share` of the damage it stopped, at
+ * most `max`, for `duration` seconds (Grakk's Shield Wall).
  */
 export interface BlockAbility extends AbilityCommon {
   kind: "block";
@@ -1167,8 +1169,9 @@ export interface BlockAbility extends AbilityCommon {
   halfAngleDeg: number;
   /** Degrees per second. */
   turnRateDeg: number;
-  punish: OnHit;
+  punish?: OnHit;
   punishShots?: boolean;
+  stores?: { share: number; max: number; duration: number };
 }
 
 /**
@@ -1650,6 +1653,11 @@ export type CompanionCommand =
        * owner included); each lasts a little longer than the interval, so stepping out ends it soon after.
        */
       aura?: { radius: number; interval: number; status: readonly StatusSpec[] };
+      /**
+       * As it comes down, every enemy champion on the ground within `radius` gets `status`, a rope (`tied`) held by the
+       * companion itself: it is measured from where it stands and ends when it is gone. A ground strike.
+       */
+      chain?: { radius: number; status: StatusSpec };
     }
   /**
    * A jar (ADR 0059). Thrown to the point over whatever stands between (at the companion's commandSpeed), it stands

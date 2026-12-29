@@ -364,7 +364,8 @@ export interface ApplyOptions {
   slot?: AbilitySlot | null;
   /**
    * For a status that walks its bearer (StatusDef.walks): the unit it walks from or toward in place of the champion
-   * credited (StatusState.from): a fear that runs from Efua's hanging Spirit, not from her.
+   * credited (StatusState.from): a fear that runs from Efua's hanging Spirit, not from her. For a rope
+   * (StatusDef.tether): the unit that holds it, Grakk's Standard.
    */
   from?: Unit | null;
 }
@@ -421,8 +422,8 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
     on.hound = { ...at, bites: 0 };
     on.tick = def.tickInterval!;
   }
-  // Whoever put it on last is whom it walks from (as `source` follows the last one, above).
-  if (on && def.walks) {
+  // Whoever put it on last is whom it walks from, or who holds the rope (as `source` follows the last one, above).
+  if (on && (def.walks || def.tether)) {
     if (opts.from) on.from = opts.from.id;
     else delete on.from;
   }
@@ -446,7 +447,19 @@ export function applyStatuses(ctx: Ctx, u: Unit, specs: readonly StatusSpec[] | 
 export function removeStatus(ctx: Ctx, u: Unit, id: StatusId, reason: StatusEndReason): void {
   const was = u.status[id];
   delete u.status[id];
-  if (was) ctx.events.push({ t: "statusEnd", unit: u.id, status: id, reason });
+  if (!was) return;
+  ctx.events.push({ t: "statusEnd", unit: u.id, status: id, reason });
+  // A raised shield that stores what it stops (BlockAbility.stores): however it ended, it leaves its champion a shield.
+  const stance = id === "block" && u.kind === "champion" && was.slot ? abilityOf(u, was.slot) : undefined;
+  const stores = stance?.kind === "block" ? stance.stores : undefined;
+  const amount = stores ? Math.min(stores.max, (was.stopped ?? 0) * stores.share) : 0;
+  if (stores && amount > 0) applyStatus(ctx, u, { id: "shield", duration: stores.duration, amount }, { source: u, slot: was.slot });
+}
+
+/** A raised shield took a hit of `damage` (BlockAbility.stores): counted toward the shield it leaves. */
+export function storeStopped(u: Unit, damage: number): void {
+  const s = u.status.block;
+  if (s && damage > 0) s.stopped = (s.stopped ?? 0) + damage;
 }
 
 /** Removes control and debuffs. */
@@ -685,7 +698,7 @@ function holdTethers(ctx: Ctx, u: Unit): void {
   for (const id of TETHERS) {
     const s = u.status[id];
     if (!s) continue;
-    const holder = unitById(ctx.state, s.source);
+    const holder = unitById(ctx.state, s.from ?? s.source);
     if (!holder || !onField(holder) || !onField(u)) {
       removeStatus(ctx, u, id, "broken");
       continue;

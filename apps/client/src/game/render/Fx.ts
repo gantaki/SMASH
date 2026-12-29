@@ -2140,16 +2140,17 @@ export class Fx {
     }
     this.prune(this.paths, seen);
 
-    // A thrown stake: a ring on the floor where it will go in, filling as it comes down.
+    // A thrown stake: a ring on the floor where it will go in, filling as it comes down. So does a post that chains
+    // whoever it lands beside (Grakk's Standard): the ring is as wide as the chain reaches.
     seen.clear();
     for (const c of state.units) {
       if (c.kind !== "companion" || c.dead || c.mode !== "go") continue;
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
       const cmd = def?.command;
-      if (!def || cmd?.kind !== "stake") continue;
+      const r = cmd?.kind === "stake" ? cmd.radius + STAKE_MARK : cmd?.kind === "post" && cmd.chain ? cmd.chain.radius : 0;
+      if (!def || (cmd?.kind !== "stake" && cmd?.kind !== "post") || r <= 0) continue;
       seen.add(c.id);
-      const r = cmd.radius + STAKE_MARK;
       let v = this.stakeMarks.get(c.id);
       if (!v) this.stakeMarks.set(c.id, (v = this.voiced(this.makeArea(r, c.team, def.color, true), c.team, c.owner)));
       v.group.position.set(c.tx, 0.035, c.tz);

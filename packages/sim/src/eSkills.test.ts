@@ -560,6 +560,69 @@ describe("Grakk: Shield Bash and his Standard", () => {
   });
 });
 
+describe("Grakk: the Standard's chain", () => {
+  const cmd = standard.command;
+  if (cmd.kind !== "post" || !cmd.chain) throw new Error("expected a Standard that chains");
+  const chain = cmd.chain;
+  /** Grakk at (-10, 6) throws the Standard to (-10, 0); Pyra stands `off` meters past where it lands. */
+  const thrown = (off: number) => {
+    const s = scene("grakk", "pyra", true);
+    place(s.a, -10, 6);
+    place(s.b, -10, -off);
+    s.a.energy = 100;
+    s.press(0, "companion", -10, 0);
+    const flag = companionOf(s.state, s.a)!;
+    for (let i = 0; i < 60 && flag.mode !== "cover"; i++) s.run(TICK_DT);
+    expect(flag.mode).toBe("cover");
+    return { s, flag };
+  };
+
+  it("ties the enemy it lands beside to itself, not to Grakk", () => {
+    const { s, flag } = thrown(1.8);
+    expect(statusOf(s.b, "tied")).toMatchObject({ amount: chain.status.amount, source: s.a.id, from: flag.id });
+    // He walks far off: the chain is the Standard's, and holds.
+    place(s.a, -10, 12);
+    s.run(0.2);
+    expect(hasStatus(s.b, "tied")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(false);
+  });
+
+  it("does not reach one who stands further off, or is in the air as it lands", () => {
+    expect(hasStatus(thrown(chain.radius + 1.5).s.b, "tied")).toBe(false);
+    const s = scene("grakk", "latch", true);
+    place(s.a, -10, 6);
+    place(s.b, -10, -1.5);
+    s.a.energy = 100;
+    s.press(0, "companion", -10, 0);
+    s.run(0.15);
+    s.press(1, "mobility", -10, -2.5);
+    const flag = companionOf(s.state, s.a)!;
+    for (let i = 0; i < 60 && flag.mode !== "cover"; i++) s.run(TICK_DT);
+    expect(s.b.leap).not.toBeNull();
+    expect(hasStatus(s.b, "tied")).toBe(false);
+  });
+
+  it("walking out past its end snaps it into a root", () => {
+    const { s, flag } = thrown(1.8);
+    s.inputs[1].move = { x: 0, z: -1 };
+    const ev = s.run(0.6);
+    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "snapped")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(statusTime(s.b, "root")).toBeLessThanOrEqual(chain.status.snap!.duration);
+    expect(Math.hypot(s.b.x - flag.x, s.b.z - flag.z)).toBeLessThan(chain.status.amount! + 0.5);
+  });
+
+  it("broken, the Standard lets go with no root", () => {
+    const { s, flag } = thrown(1.8);
+    flag.hp = 1;
+    s.press(1, "primary", flag.x, flag.z);
+    const ev = s.run(0.6);
+    expect(flag.dead).toBe(true);
+    expect(of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "tied" && e.reason === "broken")).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(false);
+  });
+});
+
 describe("Grakk: Leap to his Standard", () => {
   const leap = grakk.abilities.mobility!;
   if (leap.kind !== "leap" || !leap.toCompanion) throw new Error("expected a Leap to the Standard");
@@ -609,13 +672,16 @@ describe("Grakk: Shield Wall", () => {
     return s;
   };
 
-  it("stops a shot from in front whole, and its dealer is not punished", () => {
+  /** Shield Wall's `stores`, and what is left on him once the stance has run out. */
+  const stores = wall.stores;
+  if (!stores) throw new Error("expected a Shield Wall that stores what it stops");
+
+  it("stops a shot from in front whole", () => {
     const s = raised("pyra", -2);
     s.press(1, "primary", -10, 4);
     const ev = s.run(0.7);
     expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && !e.blow).length).toBeGreaterThanOrEqual(1);
     expect(s.a.hp).toBe(s.a.maxHp);
-    expect(hasStatus(s.b, "stun")).toBe(false);
     expect(s.state.projectiles.filter((p) => p.team === s.b.team)).toHaveLength(0);
   });
 
@@ -640,14 +706,51 @@ describe("Grakk: Shield Wall", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("a blow on it, even a shove, is stopped whole: its dealer is stunned", () => {
+  it("a blow on it, even a shove, is stopped whole, and its dealer is not stunned", () => {
     const s = raised("grakk", 2.5);
     s.press(1, "e", -10, 4);
     const ev = s.run(0.7);
     expect(of(ev, "shieldBlock").filter((e) => e.unit === s.a.id && e.blow)).toHaveLength(1);
     expect(s.a.hp).toBe(s.a.maxHp);
     expect(s.a.z).toBeCloseTo(4, 1);
-    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+  });
+
+  it("what it stopped comes back as a shield once it is down, not before", () => {
+    const s = raised("grakk", 2.5);
+    s.press(1, "e", -10, 4);
+    s.run(0.6);
+    expect(hasStatus(s.a, "block")).toBe(true);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+    s.run(wall.duration - 0.5);
+    expect(hasStatus(s.a, "block")).toBe(false);
+    const bash = grakk.abilities.e!;
+    if (bash.kind !== "cone") throw new Error("expected Shield Bash to be a cone");
+    expect(statusOf(s.a, "shield")).toMatchObject({ amount: bash.onHit.damage * stores.share, total: stores.duration });
+    s.run(stores.duration);
+    expect(hasStatus(s.a, "shield")).toBe(false);
+  });
+
+  it("the more it stopped the bigger the shield, up to its cap; nothing stopped, no shield", () => {
+    const left = (damage: number) => {
+      const s = raised("pyra", -2);
+      if (damage) statusOf(s.a, "block")!.stopped = damage;
+      s.run(wall.duration + 0.05);
+      return statusOf(s.a, "shield")?.amount ?? 0;
+    };
+    expect(left(0)).toBe(0);
+    expect(left(20)).toBe(20 * stores.share);
+    expect(left(40)).toBe(40 * stores.share);
+    expect(left(1000)).toBe(stores.max);
+  });
+
+  it("lowered early by a cancel, it still leaves what it stored", () => {
+    const s = raised("pyra", -2);
+    statusOf(s.a, "block")!.stopped = 20;
+    s.inputs[0].cancel = true;
+    s.run(2 * TICK_DT);
+    expect(hasStatus(s.a, "block")).toBe(false);
+    expect(statusOf(s.a, "shield")?.amount).toBe(20 * stores.share);
   });
 
   it("a strike on the ground passes under it", () => {
@@ -657,7 +760,7 @@ describe("Grakk: Shield Wall", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("holds him to a slow walk, and drops when it runs out", () => {
+  it("slows his walk, and drops when it runs out", () => {
     const s = raised("pyra", -8);
     const z = s.a.z;
     s.inputs[0].move = { x: 0, z: 1 };
