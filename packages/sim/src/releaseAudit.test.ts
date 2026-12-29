@@ -37,7 +37,8 @@ describe("kit release audit", () => {
           const shot = state.projectiles.find(p => p.owner === u.id && p.abilityId === a.id);
           expect(shot?.speed).toBe(a.speed);
           expect(shot?.dist).toBeCloseTo(a.speed * TICK_DT);
-          expect(shot?.range).toBe(a.range);
+          // (Its caster's own weapon goes to the cursor, 5 m away here.)
+          expect(shot?.range).toBe(a.thrown ? 5 : a.range);
           expect(shot?.radius).toBe(a.radius);
         }
       }
@@ -72,7 +73,7 @@ function lane(hero: string, distance: number) {
   return { u, foe, advance };
 }
 
-const straight = cases.filter(({ ability: a }) => a.kind === "projectile" && !a.tongue && !a.fan && !a.burst && !a.charge && !a.magneticReturn);
+const straight = cases.filter(({ ability: a }) => a.kind === "projectile" && !a.tongue && !a.fan && !a.burst && !a.charge && !a.magneticReturn && !a.thrown);
 it.each(straight)("checks flight time to first contact for $ability.id", ({ hero, slot, ability: a, ex }) => {
   if (a.kind !== "projectile") throw new Error(a.id);
   const { u, foe, advance } = lane(hero, 6);

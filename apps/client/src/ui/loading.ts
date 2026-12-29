@@ -99,7 +99,7 @@ export function loadingTips(): string[] {
     t("Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {{{damage}} damage}.", { damage: rules.bump.damage }),
     t("Tip: every attack shows its wind-up on the ground. Step out of it."),
     t("Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.", { rate: e.center.perSecond }),
-    t("Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.", { cost: e.exCost }),
+    t("Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}. A few cost {{{dear}}}.", { cost: e.exCost, dear: e.dearExCost }),
     t("Tip: press up to {{{time}} s} early. A blue key means the ability is queued.", { time: rules.pressGrace }),
     t("Tip: Q or Space can interrupt your own attack wind-up. An ultimate locks them out for {{{time}} s}.", { time: rules.ultimateCommit }),
     t("Tip: press C to cancel a wind-up. Its cooldown is not spent."),

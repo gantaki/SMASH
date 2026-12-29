@@ -262,6 +262,8 @@ export class Fx {
   viewer: number | null = null;
   /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
+  /** Where a champion's weapon hand is on screen (FxCtx.fist): the view's, which has the models. */
+  fistOf?: (id: number, at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3) => boolean;
   /** Plays a Spine effect once (set by GameView: its SpineFx and camera), for a module's FxCtx.spine. */
   playSpine?: (id: string | undefined, x: number, z: number, dx: number, dz: number) => boolean;
   readonly fireShots: FireShots;
@@ -391,6 +393,7 @@ export class Fx {
       viewerTeam: this.viewerTeam,
       palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
       spine: (id, x, z, dx = 1, dz = 0) => this.playSpine?.(id, x, z, dx, dz) ?? false,
+      fist: (id, at, up, out) => this.fistOf?.(id, at, up, out) ?? false,
     };
   }
 
@@ -1583,6 +1586,12 @@ export class Fx {
             const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
             this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "projectile" && a.thrown) {
+            // It lies where the cursor is: the lane ends there.
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            this.setCastLane(v, discRange(u, a));
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);

@@ -88,8 +88,10 @@ export interface AbilityClip {
   alternate?: string;
   /** Same contact time, longer recovery as the last round leaves the drum. */
   lastRound?: string;
-  /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's. */
+  /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's or the wind-up's. */
   leap?: string;
+  /** Where in the `leap` clip the champion comes down (a fraction): the rest of it plays after the landing. */
+  lands?: number;
   /** The shortest it may be fitted to (s), when shorter than the usual shortest (Units.ts CLIP_MIN): a lightning strike. */
   min?: number;
   /**
@@ -510,10 +512,15 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.87, run: 6.95, walkBack: 2.23, runBack: 5.83 },
       abilities: {
-        "solara.spark": { clip: "spark", strike: 0.5 },
+        // Keyed with key_clips.py (solara_clips.py): the sun hammer (vfx/solara/hammer.ts) swung from her right, then
+        // back from her left; charged, from overhead in both hands. The blow at frame 8 of 18, and at 14 of 28.
+        "solara.spark": { clip: "swingR", alternate: "swingL", strike: 8 / 18, empowered: { clip: "smite", strike: 14 / 28 } },
         "solara.gift": { clip: "gift", charge: "gather" },
-        "solara.rise": "rise",
-        "solara.rise.ex": { clip: "wind", strike: 0.2 },
+        "solara.rise": "surge",
+        // Comet, thrown overhand (let go at 11 of 22). Sunfall: gathered in the wind-up, then over the leap a clip whose
+        // blow (18 of 32) falls as she lands.
+        "solara.gift.ex": { clip: "hurl", strike: 0.5 },
+        "solara.rise.ex": { clip: "coil", strike: 9 / 16, leap: "sunfall", lands: 18 / 32 },
         "solara.cover": "cover",
         "solara.flare": { clip: "flare", strike: 0.25 },
         "solara.disc": "disc",
@@ -638,9 +645,10 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
  * Props cut from a champion's model (tools/characters/extract_prop.py), served from assets/characters/<id>.glb: a
  * thrown weapon drawn as the one in hand (a projectile's `visual.prop`), or the R's thing drawn as the one in hand
  * (Trill's Fork, Units.ts). Laid out for flight: the long axis along +z,
- * flat in XZ, the origin at the centre of mass.
+ * flat in XZ, the origin at the centre of mass. Solara's hammer is not cut from her: it is a model of its own
+ * (tools/blender/sun_hammer.py) that forms in her empty fist, its origin where she holds it (vfx/solara/hammer.ts).
  */
-const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk", haul_harpoon: "haul", trill_fork: "trill" };
+const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk", haul_harpoon: "haul", trill_fork: "trill", solara_hammer: "solara" };
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 const loader = gltfLoader(new THREE.LoadingManager());

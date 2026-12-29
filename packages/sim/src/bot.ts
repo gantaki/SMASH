@@ -25,7 +25,7 @@ import { powerReady, abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isM
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { outsideZone, riftDanger } from "./hazards.ts";
-import { casterIsThere } from "./projectiles.ts";
+import { casterIsThere, lyingWeapon } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
@@ -41,6 +41,12 @@ import { champions, companionOf, lanternCharges, doublesOf, emptyInput, isDouble
 const EDGE_MARGIN = 3.5;
 /** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
 const PRESS_MARGIN = 0.8;
+/** A dash through bodies ends this far past the enemy (meters). */
+const PASS_BEYOND = 1.4;
+/** Its own disc is on the way to the enemy when it lies this much toward them (a cosine). */
+const PASS_AHEAD = 0.6;
+/** A disc that is dashed through is set this far ahead of the bot, toward the enemy (meters). */
+const SUN_AHEAD = 2.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -99,6 +105,8 @@ const CANCEL_RATE = 12;
 const COMMAND_ENERGY_CAP = 60;
 /** Energy above which a bot pays for an EX version only when it buys a slam. */
 const EX_ENERGY_CAP = 60;
+/** Meters past the enemy a bot throws a weapon that comes back (ProjectileSpec.thrown): it returns through them. */
+const THROW_PAST = 1.5;
 /** Further than this from the enemy, a bristle stance is raised in its EX version (its answer reaches). */
 const EX_BRISTLE_RANGE = 4.5;
 /** An EX blink arrives this far short of touching the enemy. */
@@ -128,6 +136,14 @@ const SHARD_PULL = 2;
 const SHARD_REST = 0.25;
 /** Going round what stands between a bot and a shard: how far clear of its end or its side the bot aims, beyond its own radius. */
 const ROUND_CLEARANCE = 0.8;
+/** How many times what is found in the way joins what is gone round (wayTo), and how close to a turn a bot has made it. */
+const WAY_ROUNDS = 4;
+const WAY_NEAR = 0.25;
+/** Room a body wants beside it in a gap it is to walk through, and how long it walks to a turn at most before it looks for the way again (s). */
+const WAY_SLACK = 0.1;
+const WAY_KEEP = 1.5;
+/** How hard a ranged bot heads round what hides the enemy: over its lean toward the dais and off whatever it brushes. */
+const ROUND_PULL = 2.5;
 /** A shot with a wind-up at least this long is a heavy one to line up: fired eagerly at an enemy who cannot step aside. */
 const SLOW_SHOT = 0.7;
 /** A drum is unloaded at once (a blast that shoves hardest up close) from this close, with at least this many rounds in it. */
@@ -278,35 +294,82 @@ interface Target {
   radius: number;
 }
 
-/**
- * Where to walk to get to `goal`: straight at it when nothing stands in the way, otherwise at the nearer way round
- * what does: past the end of a wall on the goal's side of it, or beside a pillar. Shards lie behind walls, so a
- * straight line at one is a walk into the wall's face.
- */
-function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
-  const o = blocker(state, from, goal, undefined, true);
-  if (!o) return goal;
-  const clear = from.radius + ROUND_CLEARANCE;
-  let ways: Vec2[];
+/** Places to turn at when walking round `o`, `clear` metres off its sides: past a wall's corners, or all round a pillar. */
+function turnsRound(o: Obstacle, clear: number): Vec2[] {
   if (o.shape === "box") {
     const co = Math.cos(o.rot);
     const si = Math.sin(o.rot);
-    // The goal's side of the wall, in the wall's own frame (x along it, z across it).
-    const side = -(goal.x - o.x) * si + (goal.z - o.z) * co >= 0 ? 1 : -1;
     const along = o.halfWidth + clear;
-    const across = side * (o.halfDepth + clear);
-    ways = [1, -1].map((end) => ({ x: o.x + end * along * co - across * si, z: o.z + end * along * si + across * co }));
-  } else {
-    const dx = goal.x - from.x;
-    const dz = goal.z - from.z;
-    const l = Math.hypot(dx, dz) || 1;
-    const r = o.radius + clear;
-    ways = [1, -1].map((s) => ({ x: o.x - ((s * dz) / l) * r, z: o.z + ((s * dx) / l) * r }));
+    const across = o.halfDepth + clear;
+    return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, c]) => ({ x: o.x + a! * along * co - c! * across * si, z: o.z + a! * along * si + c! * across * co }));
   }
-  const length = (w: Vec2) => Math.hypot(w.x - from.x, w.z - from.z) + Math.hypot(goal.x - w.x, goal.z - w.z);
+  // The corners of an octagon whose sides clear it.
+  const r = (o.radius + clear) / Math.cos(Math.PI / 8);
+  return Array.from({ length: 8 }, (_, k) => ({ x: o.x + Math.sin((k * TAU) / 8) * r, z: o.z + Math.cos((k * TAU) / 8) * r }));
+}
+
+/**
+ * Where to walk to get to `goal`: straight at it when nothing stands in the way, otherwise at the first turn of the
+ * shortest way round what does. Several things that stand together (the Mill Quay's guardian and its two hedges) are gone
+ * round as one: whatever is found in the way of going round the first joins it. No way found: straight on.
+ */
+export function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
+  const body = from.radius + WAY_SLACK;
+  const touches = (o: Obstacle, at: Vec2): boolean => !!obstaclePenetration(o, at.x, at.z, body);
+  /** What stands in the way of a body walking from `a` to `b`; one it stands against already, at either end, is only brushed. */
+  const between = (a: Vec2, b: Vec2): Obstacle | null => {
+    const o = blocker(state, a, b, undefined, true);
+    if (o) return o;
+    const wide = blocker(state, a, b, body, true);
+    return wide && !touches(wide, a) && !touches(wide, b) ? wide : null;
+  };
+  const first = between(from, goal);
+  if (!first) return goal;
   const shape = arenaShape(state);
-  const inside = ways.filter((w) => wallDistance(shape, w.x, w.z).distance > arena.wallMargin + from.radius);
-  return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
+  const inWay = new Set<Obstacle>([first]);
+  for (let round = 0; round < WAY_ROUNDS; round++) {
+    const met = new Set<Obstacle>();
+    const nodes: { at: Vec2; cost: number; turn: Vec2; done: boolean }[] = [];
+    for (const o of inWay) {
+      for (const at of turnsRound(o, from.radius + ROUND_CLEARANCE)) {
+        if (wallDistance(shape, at.x, at.z).distance <= arena.wallMargin + from.radius) continue;
+        const taken = state.obstacles.find((q) => q.alive && !OBSTACLES[q.kind].groundOnly && obstaclePenetration(q, at.x, at.z, from.radius));
+        if (taken) met.add(taken);
+        else if (Math.hypot(at.x - from.x, at.z - from.z) > WAY_NEAR) nodes.push({ at, cost: Infinity, turn: at, done: false });
+      }
+    }
+    /** Nothing in the way of walking from `a` to `b`; whatever is, is remembered. */
+    const open = (a: Vec2, b: Vec2): boolean => {
+      const o = between(a, b);
+      if (o) met.add(o);
+      return !o;
+    };
+    for (const n of nodes) if (open(from, n.at)) n.cost = Math.hypot(n.at.x - from.x, n.at.z - from.z);
+    // Dijkstra: the nearest turn first, each step remembering the first turn of its way.
+    let best: Vec2 | null = null;
+    let bestCost = Infinity;
+    for (;;) {
+      const n = nodes.reduce<(typeof nodes)[number] | null>((a, q) => (!q.done && q.cost < (a?.cost ?? bestCost) ? q : a), null);
+      if (!n) break;
+      n.done = true;
+      const end = n.cost + Math.hypot(goal.x - n.at.x, goal.z - n.at.z);
+      if (end < bestCost && open(n.at, goal)) {
+        best = n.turn;
+        bestCost = end;
+      }
+      for (const q of nodes) {
+        const cost = n.cost + Math.hypot(q.at.x - n.at.x, q.at.z - n.at.z);
+        if (q.done || cost >= q.cost || cost >= bestCost || !open(n.at, q.at)) continue;
+        q.cost = cost;
+        q.turn = n.turn;
+      }
+    }
+    if (best) return best;
+    const known = inWay.size;
+    for (const o of met) inWay.add(o);
+    if (inWay.size === known) break;
+  }
+  return goal;
 }
 
 function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot | null {
@@ -607,7 +670,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
     // the enemy; thrown to an ally or the Fork past it, it is still thrown.
     if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
     // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
-    if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
+    if (a.kind === "scurry") return (!!a.shoves || !!a.through) && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
     // A companion sent rolling with a blow (Rosmar's anchor) strikes whom it meets on its line from where it lies.
     if (a.kind === "companionCommand") {
       const def = getChampion(b.champion).companion;
@@ -890,7 +953,25 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   let fx = 0;
   let fz = 0;
   const los = clearLine(state, b, p);
-  if (ranged) {
+  // Out of sight, or seen past something no shot goes through: round it to them, not into its face (a hedge hides them
+  // and lets shots through, so `los` alone does not say so). The turn picked is walked to: looked for again on every
+  // step, two ways about as long would have the bot dither between them. However near they are: backing off from
+  // somebody no shot reaches, only to lose sight of them and come again, is a pendulum.
+  let round: Vec2 | null = null;
+  if (ranged && !pressed && walled) {
+    if (ai.way) ai.way.time -= dt;
+    if (!ai.way || ai.way.time <= 0 || Math.hypot(ai.way.x - b.x, ai.way.z - b.z) < WAY_NEAR || blocker(state, b, ai.way, undefined, true)) {
+      const to = wayTo(state, b, p);
+      if (to === p) delete ai.way;
+      else ai.way = { x: to.x, z: to.z, time: WAY_KEEP };
+    }
+    round = ai.way ?? null;
+  } else delete ai.way;
+  if (round) {
+    const rl = Math.hypot(round.x - b.x, round.z - b.z) || 1;
+    fx += ((round.x - b.x) / rl) * ROUND_PULL;
+    fz += ((round.z - b.z) / rl) * ROUND_PULL;
+  } else if (ranged) {
     if (d > profile.keepRange.max + 1.5) {
       fx += nx;
       fz += nz;
@@ -1102,6 +1183,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   for (const pr of state.projectiles) {
     // (A shot only the other side's champions catch is nothing to step out of; one that hits enemies too is.)
     if (pr.team === b.team || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
+    // (A thrown weapon lying on the floor is not on its way to anybody.)
+    if (pr.disc?.weapon && pr.disc.phase === "pause") continue;
     const rx = b.x - pr.x;
     const rz = b.z - pr.z;
     const v2 = pr.vx * pr.vx + pr.vz * pr.vz;
@@ -1590,7 +1673,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
-      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x, z: b.z });
+      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
       // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
       if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
@@ -1749,6 +1832,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "projectile": {
+          if (a.thrown) {
+            // Its own weapon (Solara's Comet): thrown past an enemy out of its swing, so that it flies back through them;
+            // eagerly at one who keeps away from it, below the cap.
+            if (block || d < profile.keepRange.max + 1 || d > a.range - 0.5 || sleeper || b.energy >= EX_ENERGY_CAP) break;
+            if (rng.next() < dt * 5 * rate) {
+              const at = leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale));
+              return press(slot, { x: at.x + nx * THROW_PAST, z: at.z + nz * THROW_PAST }, true);
+            }
+            break;
+          }
           if (a.onHit.status?.some((st) => st.id === "bleed")) {
             // A shot that bleeds (Borza's Barbed Bolt): below the cap, at an enemy not bleeding yet; eagerly at one on
             // the run, whose wound bleeds the faster for it.
@@ -1865,8 +1958,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             if (b.hp < b.maxHp * HITCH_ESCAPE_HEALTH && d < HITCH_ESCAPE_RANGE && rng.next() < dt * 3 * rate) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
             break;
           }
-          // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           const base = kitAbility(b, slot);
+          // A leap in place of another way in, that throws whoever it lands on (Solara's Sunfall): at an enemy held or
+          // busy, or one the landing would throw into something solid. Half a bar is not spent on a maybe.
+          if (base?.kind !== "leap" && a.landing.onHit.knockback) {
+            if (blocked(b, "mobility") || sleeper || d < 3 || d > a.maxRange) break;
+            const slam = shoveOutcome(state, p, nx, nz, a.landing.onHit.knockback.distance).slam;
+            const at = leadAim(b, ai, D, p, (a.castTime ?? 0) + a.duration);
+            // Down on the near side of them, so they fly on the way it came.
+            if (rng.next() < dt * (slam ? 3 : controlled ? 2 : 0.4) * rate) return press(slot, { x: at.x - nx, z: at.z - nz }, true);
+            break;
+          }
+          // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           if (base?.kind !== "leap" || !a.offWall?.always || ranged || blocked(b, "mobility") || sleeper) break;
           if (d > base.maxRange + 0.5 && d < leapReach(a, true) - 0.5 && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.5 * rate) {
             return press(slot, leadAim(b, ai, D, p, a.duration), true);
@@ -2157,6 +2260,30 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "scurry": {
         if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
+        // One that goes through bodies: past the enemy, for the blow and the strike it arms; first through its own disc
+        // standing on the way, which gives it back.
+        if (a.through) {
+          const end = Math.min(a.maxRange, d + PASS_BEYOND);
+          const pet = a.through.companion ? companionOf(state, b) : undefined;
+          const fresh = !!pet && onField(pet) && pet.mode === "stand" && !b.gaveBack?.some((g) => g.id === pet.id);
+          const petAt = fresh ? Math.hypot(pet.x - b.x, pet.z - b.z) : 0;
+          const viaPet = fresh && petAt > 0.5 && petAt < a.maxRange - 1 && ((pet.x - b.x) * nx + (pet.z - b.z) * nz) / petAt > PASS_AHEAD;
+          const meets = d > 1.6 && d < a.maxRange - 0.5;
+          // Its weapon lies by the enemy: through it, for the dash back and the strike.
+          const mine = a.through.weapon ? lyingWeapon(state, b) : undefined;
+          const mineAt = mine ? Math.hypot(mine.x - b.x, mine.z - b.z) : 0;
+          if (mine && mineAt > 1 && mineAt < a.maxRange && Math.hypot(mine.x - p.x, mine.z - p.z) < 3 && rng.next() < dt * 2 * dive * D.rate) {
+            const onto = jump(slot, { x: mine.x, z: mine.z });
+            if (onto) return onto;
+          }
+          if (powerReady(b) || (!meets && !viaPet)) break;
+          if (rng.next() < dt * (viaPet ? 5 : 2.5) * Math.max(dive, viaPet ? 1 : 0) * D.rate) {
+            const k = viaPet && !meets ? Math.min(a.maxRange, petAt + 1.2) / petAt : 0;
+            const onto = jump(slot, k ? { x: b.x + (pet!.x - b.x) * k, z: b.z + (pet!.z - b.z) * k } : { x: b.x + nx * end, z: b.z + nz * end });
+            if (onto) return onto;
+          }
+          break;
+        }
         if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * dive * D.rate) {
           const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;

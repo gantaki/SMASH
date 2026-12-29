@@ -1807,6 +1807,25 @@ export class ChampionView {
     });
   }
 
+  private knuckles: THREE.Object3D[] | null | undefined;
+
+  /** The fist of its weapon hand (FxCtx.fist), off the hand's own bones; false on a model without them, or a hidden one. */
+  fist(at: THREE.Vector3, up: THREE.Vector3, out: THREE.Vector3): boolean {
+    const anim = this.rig.anim;
+    if (this.knuckles === undefined) {
+      const found = anim ? ["", "Index1", "Pinky1", "Middle1"].map((n) => anim.root.getObjectByName(anim.setup.weapon + n)) : [];
+      this.knuckles = found.length && found.every((b) => !!b) ? (found as THREE.Object3D[]) : null;
+    }
+    if (!this.knuckles || !this.root.visible) return false;
+    const [hand, index, pinky, middle] = this.knuckles as [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D];
+    hand.getWorldPosition(at);
+    index.getWorldPosition(up).sub(pinky.getWorldPosition(this.tmp)).normalize();
+    middle.getWorldPosition(this.tmp);
+    out.copy(this.tmp).sub(at).normalize();
+    at.lerp(this.tmp, 0.9);
+    return true;
+  }
+
   /** A scurry the model draws as a slide on its body (Rosmar's Belly Slide, `slide` in characters.ts). */
   private slidingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
@@ -1943,7 +1962,7 @@ export class ChampionView {
         // goes (attack), so it is not marked as played here.
         // A leap out of the ability with a clip of its own (a counter's vault) plays it over the leap.
         if (action === u.leap && entry.leap) {
-          this.playClip(a, u.leap.duration, false, entry.leap);
+          this.playClip(a, u.leap.duration / (entry.lands ?? 1), false, entry.leap);
           this.clipFor = a.id;
         } else if (u.cast && entry.charge) {
           const bloom = a.kind === "groundAoe" && a.allies?.bloom;

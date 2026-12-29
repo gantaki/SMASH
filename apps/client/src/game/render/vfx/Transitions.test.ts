@@ -19,7 +19,7 @@ function setup() {
   const kit = new Kit(new Particles());
   const c: FxCtx = {
     state, kit, hidden, seen: id => !hidden.has(id), time: 1, pos: u => u, viewerTeam: 0,
-    palette: () => ({ col: [[1, 1, 1], [1, 1, 1]], hex: "#ffffff" }), spine: () => false,
+    palette: () => ({ col: [[1, 1, 1], [1, 1, 1]], hex: "#ffffff" }), spine: () => false, fist: () => false,
   };
   const wax = wickFx(kit), paper = foldFx(kit);
   const visible = () => {

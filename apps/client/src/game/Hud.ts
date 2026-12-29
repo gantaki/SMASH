@@ -6,7 +6,7 @@
 import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -477,10 +477,11 @@ export class Hud {
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
       const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
       const blocker = me.dead ? null : (abilityBlocker(me, slot, shown) ?? (dry ? "reload" : null));
+      // So does a weapon that is out of her hand (Solara's hammer, thrown).
       // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
       // them out): struck through in the ability's own colour, as no status is behind it.
       const emptyPull = shown.kind === "groundAoe" && !!shown.unravel && !shown.unravel.extras && !me.sewing?.pins.length;
-      const stuffed = !me.dead && !blocker && (emptyPull || (mouthBlocks(me, shown) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
+      const stuffed = !me.dead && !blocker && (emptyPull || lacksWeapon(me, slot, shown) || (mouthBlocks(me, shown) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
       view.el.classList.toggle("blocked", !!blocker || stuffed);
       if (stuffed) {
         view.el.style.setProperty("--bar", a.color);

@@ -1,8 +1,8 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
-import { ABILITY_SLOTS, arena, getChampion, rules, type AbilitySlot, type OnHit } from "@smash/content";
+import { ABILITY_SLOTS, arena, getChampion, rules, type Ability, type AbilitySlot, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, isReady, rewindOf, shoot } from "./abilities.ts";
-import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, dropCarried, heal, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { hidden, scurryIntoJar } from "./jar.ts";
@@ -15,9 +15,9 @@ import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { runHuntWindows } from "./hunt.ts";
-import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
+import { lyingWeapon, spawnFan, spawnProjectile, spawnZone, takeWeapon } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, spotlightBlink, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { chargeShareOf, spotlightBlink, champions, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cooldownRate, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -310,6 +310,56 @@ function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scur
   }
 }
 
+/** What a dash through its caster's own weapon goes by in `gaveBack` and `passed` (a unit goes by its id). */
+const WEAPON = -2;
+
+/**
+ * A dash that goes through bodies (ScurryAbility.through): each enemy, the orb and a companion of theirs takes the blow,
+ * each ally (and its caster's own companion standing) heals the two of them and gives the dash back. Once a dash each.
+ */
+function passThrough(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scurry"]>, a: Extract<Ability, { kind: "scurry" }>): void {
+  const spec = a.through;
+  if (!spec || ctx.state.phase !== "fight") return;
+  const passed = (S.passed ??= []);
+  const touches = (x: number, z: number, radius: number): boolean => Math.hypot(x - u.x, z - u.z) < u.radius + radius + DASH_PAD;
+  const speed = Math.hypot(S.vx, S.vz) || 1;
+  for (const t of hittables(ctx, u.team)) {
+    const id = t === "orb" ? SHOVED_ORB : t.id;
+    const pos = targetPos(ctx, t);
+    if (passed.includes(id) || !touches(pos.x, pos.z, pos.radius)) continue;
+    passed.push(id);
+    ctx.events.push({ t: "passThrough", unit: u.id, target: id, who: "foe", again: false, x: pos.x, z: pos.z, abilityId: a.id });
+    applyOnHit(ctx, t, spec.onHit, u, pos.x - S.vx / speed, pos.z - S.vz / speed, { ability: a.id });
+    if (spec.empowers) u.weapon.power = S.slot;
+  }
+  const pet = spec.companion ? companionOf(ctx.state, u) : undefined;
+  const friends: Unit[] = champions(ctx.state).filter((t) => t !== u && t.team === u.team && onField(t));
+  if (pet && onField(pet) && pet.mode === "stand") friends.push(pet);
+  const thrown = spec.weapon ? lyingWeapon(ctx.state, u) : undefined;
+  const friendly: { id: number; x: number; z: number; radius: number; unit?: Unit }[] = friends.map((t) => ({ id: t.id, x: t.x, z: t.z, radius: t.radius, unit: t }));
+  if (thrown) friendly.push({ id: WEAPON, x: thrown.x, z: thrown.z, radius: thrown.radius });
+  for (const { unit: t, ...f } of friendly) {
+    if (passed.includes(f.id) || !touches(f.x, f.z, f.radius)) continue;
+    // Its caster is healed with the first of them only.
+    const first = !passed.includes(u.id);
+    passed.push(f.id, ...(first ? [u.id] : []));
+    for (const who of [t?.kind === "champion" ? t : null, first ? u : null]) {
+      if (!who) continue;
+      heal(ctx, who, spec.allies.heal, u);
+      applyStatuses(ctx, who, spec.allies.status, { source: u });
+    }
+    const lately = (u.gaveBack ??= []);
+    const again = !lately.some((g) => g.id === f.id);
+    if (again) {
+      lately.push({ id: f.id, time: spec.again.wait });
+      u.cooldowns[S.slot] = 0;
+    }
+    if (spec.empowers) u.weapon.power = S.slot;
+    ctx.events.push({ t: "passThrough", unit: u.id, target: f.id, who: !t ? "weapon" : t.kind === "companion" ? "companion" : "ally", again, x: f.x, z: f.z, abilityId: a.id });
+    if (!t) takeWeapon(ctx, u);
+  }
+}
+
 /** What stops a slide that shoves: the wall, anything solid but a crate (it is shoved off), resting cover. Not the orb. */
 function slideBlocked(ctx: Ctx, u: ChampionUnit): boolean {
   return !!contactAt(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id, skipMovable: true });
@@ -334,6 +384,10 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
   S.time -= ctx.dt;
   const shoves = a.kind === "scurry" ? a.shoves : undefined;
   if (shoves) shoveAside(ctx, u, S, shoves);
+  if (a.kind === "scurry" && a.through) {
+    passThrough(ctx, u, S, a);
+    if (u.scurry !== S) return;
+  }
   // Into its own jar standing in the way: in it goes, before the jar stops it as anything solid would (jar.ts).
   if (a.kind === "scurry" && a.hidesInCompanion && scurryIntoJar(ctx, u, S.slot)) return;
   if (shoves ? slideBlocked(ctx, u) : hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
@@ -613,6 +667,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     if (u.chargeLocks?.[s]) u.chargeLocks[s] = dec(u.chargeLocks[s]!, pace);
     if (u.spent[s] > 0 && u.cooldowns[s] <= 0) recharge(ctx, u, s);
   }
+  if (u.gaveBack) u.gaveBack = u.gaveBack.filter((g) => (g.time -= dt) > 1e-9);
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
   u.mirrors = dec(u.mirrors, dt);

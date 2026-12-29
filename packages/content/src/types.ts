@@ -165,8 +165,21 @@ export interface MagneticReturn {
   repeatDamage?: number;
 }
 
+/**
+ * The caster's own weapon, thrown (Dawnbreaker's Celestial Hammer; Solara's Comet): it flies to the cursor through
+ * whoever is on the way and lies where it stopped (there, or before something solid or a raised shield) for `lies`
+ * seconds. Then it flies to its caster at `speed`, wherever they are by then, through walls and whoever stands between,
+ * who takes `onHit`. Until it is back in hand they have no basic attack and cannot throw it again.
+ */
+export interface ThrownWeapon {
+  lies: number;
+  speed: number;
+  onHit: OnHit;
+}
+
 export interface ProjectileSpec {
   magneticReturn?: MagneticReturn;
+  thrown?: ThrownWeapon;
   speed: number;
   range: number;
   radius: number;
@@ -209,6 +222,8 @@ export interface FanSpec {
 export interface AbilitySfx {
   /** A returning projectile locks its path, reverses, then reaches its receiver. */
   lock?: string;
+  /** A thrown weapon comes to rest. */
+  lie?: string;
   return?: string;
   catch?: string;
   /** A deployed companion leaves the field. */
@@ -342,7 +357,7 @@ interface AbilityCommon {
   vfx?: AbilityVfx;
   /**
    * The EX version of this ability: an enhanced or changed version, played from the same button with the EX modifier
-   * held (Shift) and paid for with energy (`energyCost`: rules.energy.exCost, a quarter of the bar). It is a whole
+   * held (Shift) and paid for with energy (`energyCost`: rules.energy.exCost, a quarter of the bar, or `dearExCost`). It is a whole
    * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
    * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown;
    * an EX with an `exCooldown` also waits that out before it can be played again.
@@ -747,6 +762,8 @@ export interface LeapAbility extends AbilityCommon {
    * comes down beside it on the side the caster leapt from (`companionLanding` in the sim).
    */
   toCompanion?: { reach: number; snap: number };
+  /** The caster's weapon, thrown (ProjectileSpec.thrown), is back in hand as the leap starts: it lands with it. */
+  recallsWeapon?: boolean;
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -1055,6 +1072,23 @@ export interface ScurryAbility extends AbilityCommon {
    * Neither stops the slide.
    */
   shoves?: { onHit: OnHit; cratePush: number };
+  /**
+   * What passing through a body does (Battlerite's Intervene; Solara's Sunrise). An enemy it goes through (its
+   * companion, the orb) takes `onHit`. An allied champion gets `allies`, and so does its caster, once a dash. With
+   * `companion`, the caster's own companion standing on the field is passed as an ally is (nothing is done to it).
+   * `again`: passing an ally gives the button back at once, from the same one not sooner than `wait` seconds later.
+   * `empowers`: passing through anybody arms the caster's next empowered strike. Each body once a dash.
+   * `weapon`: its caster's weapon lying where it was thrown (ProjectileSpec.thrown) is an ally on the way too, and is
+   * taken up.
+   */
+  through?: {
+    onHit: OnHit;
+    allies: { heal: number; status?: readonly StatusSpec[] };
+    companion?: boolean;
+    weapon?: boolean;
+    again: { wait: number };
+    empowers?: boolean;
+  };
   /**
    * Held to slide (Rosmar's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
    * long as its key is held, at `maxRange / duration` m/s, to `maxRange` at most. Let go sooner, it ends, but never
@@ -2282,7 +2316,8 @@ export interface MatchRules {
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).
-   * `exCost` is what an EX ability costs (AbilityCommon.ex): one part of the bar as well.
+   * `exCost` is what an EX ability costs (AbilityCommon.ex): one part of the bar as well. `dearExCost`: what one of a
+   * champion's two may cost instead.
    */
   energy: {
     max: number;
@@ -2290,6 +2325,7 @@ export interface MatchRules {
     start: number;
     commandCost: number;
     exCost: number;
+    dearExCost: number;
     perDamage: number;
     perCompanionDamage: number;
     /**
