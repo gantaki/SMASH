@@ -88,8 +88,10 @@ export interface AbilityClip {
   alternate?: string;
   /** Same contact time, longer recovery as the last round leaves the drum. */
   lastRound?: string;
-  /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's. */
+  /** The clip of a leap out of the ability (a counter's vault), fitted to the leap; `clip` stays the stance's or the wind-up's. */
   leap?: string;
+  /** Where in the `leap` clip the champion comes down (a fraction): the rest of it plays after the landing. */
+  lands?: number;
   /** The shortest it may be fitted to (s), when shorter than the usual shortest (Units.ts CLIP_MIN): a lightning strike. */
   min?: number;
   /**
@@ -515,6 +517,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "solara.spark": { clip: "swingR", alternate: "swingL", strike: 8 / 18, empowered: { clip: "smite", strike: 14 / 28 } },
         "solara.gift": { clip: "gift", charge: "gather" },
         "solara.rise": "surge",
+        // Comet, thrown overhand (let go at 11 of 22). Sunfall: gathered in the wind-up, then over the leap a clip whose
+        // blow (18 of 32) falls as she lands.
+        "solara.gift.ex": { clip: "hurl", strike: 0.5 },
+        "solara.rise.ex": { clip: "coil", strike: 9 / 16, leap: "sunfall", lands: 18 / 32 },
         "solara.cover": "cover",
         "solara.flare": { clip: "flare", strike: 0.25 },
         "solara.disc": "disc",

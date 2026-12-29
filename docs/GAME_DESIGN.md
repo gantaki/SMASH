@@ -332,7 +332,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
 | A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
-| Seven abilities and two EX versions | Seven buttons and one or two EX (Ferro has two) |
+| Seven abilities and two EX versions | Seven buttons and one or two EX (Ferro and Solara have two) |
 
 Rules that follow from this:
 
@@ -499,13 +499,13 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
 - **One or two EX per champion**, on two different buttons of the five on a cooldown (LMB to E), never on R or the ultimate,
-  which are paid with energy already. Today Ferro has two and everybody else one. A second is not owed to a kit: it is
+  which are paid with energy already. Today Ferro and Solara have two and everybody else one. A second is not owed to a kit: it is
   added for an idea the kit has no button for.
 - **One of the two may cost 50**, half the bar; the other costs 25, and so does the EX of a champion who has only one. 50 is
   half an ultimate or two commands of R, so it buys something that turns a fight by itself (an answer to a kit it
-  otherwise loses to, a save, a way in), not the 25 one with bigger numbers. No EX costs that much yet.
+  otherwise loses to, a save, a way in), not the 25 one with bigger numbers. Solara's Sunfall is the first.
 - **F casts one of them**, the other is on Shift alone (`shiftOnly`): for Ferro F is Crosscut, and Remanence is Shift +
-  Space.
+  Space; for Solara F is Comet, and Sunfall is Shift + Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -536,7 +536,8 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
-| Solara | Shift + Space | **Solar Wind** | The dash through bodies up to 10 m: a slow for the enemies on the way, 14 shield for the allies and herself |
+| Solara | Shift + RMB | **Comet** | Throws her hammer to the cursor, up to 10 m: 12 damage. It lies there for 2 s, then flies back to her for 14 damage and a 3 m knockback toward her. She has no basic attack meanwhile |
+| Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |

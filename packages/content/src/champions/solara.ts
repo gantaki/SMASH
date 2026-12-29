@@ -1,5 +1,5 @@
-import type { Champion, CompanionDef, ScurryAbility } from "../types.ts";
-import { withEx } from "./ex.ts";
+import { rules } from "../arena.ts";
+import type { Champion, CompanionDef, LeapAbility, ProjectileAbility } from "../types.ts";
 
 const sun = "#ffcd44";
 const light = "#fff6bc";
@@ -20,6 +20,73 @@ const disc: CompanionDef = {
   links: ["secondary", "q", "ultimate"],
   // A stationary aura like Trill's, spent on demand. No periodic status or triggered pulse.
   command: { kind: "sanctuary", maxRange: 8, duration: 7, radius: 4 },
+};
+
+/** RMB's cooldown, shared with its EX. */
+const BLOOM_COOLDOWN = 6;
+/** Space's, shared with its EX. */
+const RISE_COOLDOWN = 7;
+
+/**
+ * Shift + RMB, Comet: Dawnbreaker's Celestial Hammer. Her reach, and what it costs her: while the hammer is out there is
+ * no Sun Sweep. Where it lies decides whom it brings to her on the way back.
+ */
+const comet: ProjectileAbility = {
+  kind: "projectile",
+  vfx: { code: "solara_sun" },
+  id: "solara.gift.ex",
+  name: "Comet",
+  icon: "giftOfLife",
+  description:
+    "Throws the hammer to the cursor (up to {10 m}, {12 damage}). It lies there for {2 s}, then flies back to her: {14 damage}, *Knockback* {3 m} toward her. No *Sun Sweep* until then.",
+  details: [
+    "It spends a charge of *Solar Bloom* and flies through everyone, the orb too. A wall or a raised shield stops it: it lies there.",
+    "On the way back it follows her, flies through walls and can hit the same enemy again.",
+    "*Sunrise* through the lying hammer works as through an ally, and she takes it up. It resets *Sunrise* once in {4 s}.",
+    "*Sunfall* calls it into her hand at once. She has one hammer: no second throw until it is back.",
+    "If she dies, or an enemy swallows or turns it, it is in her hand again.",
+  ],
+  cooldown: BLOOM_COOLDOWN,
+  energyCost: rules.energy.exCost,
+  castTime: 0.35,
+  castMoveMultiplier: 0.35,
+  speed: 30,
+  range: 10,
+  radius: 0.55,
+  onHit: { damage: 12 },
+  thrown: { lies: 2, speed: 24, onHit: { damage: 14, knockback: { distance: 3, duration: 0.2 } } },
+  cratePush: 6,
+  visual: { core: sun, glow: sun, size: 0.5, heavy: true },
+  color: sun,
+  sfx: { cast: "windup_swing", fire: "sun_sweep", hit: "sun_touch", lie: "sun_land", return: "sun_return", catch: "sun_disc" },
+};
+
+/** Shift + Space, Sunfall, for half the bar: a way in that lands as a blow, out of reach until it does. */
+const sunfall: LeapAbility = {
+  kind: "leap",
+  vfx: { code: "solara_sun" },
+  id: "solara.rise.ex",
+  name: "Sunfall",
+  // F throws the hammer.
+  shiftOnly: true,
+  icon: "sunrise",
+  description:
+    "After {0.2 s} leaps up to {9 m}, *Airborne* for {0.6 s}, and brings the hammer down: {20 damage} within {3 m} and *Knockback* {3 m} away from the landing.",
+  details: [
+    "Unlike *Sunrise*, it heals nobody, and passing over an ally or her disc does nothing.",
+    "A hammer thrown with *Comet* is back in her hand as she takes off.",
+    "It neither gives nor spends [empowered]. The orb and an enemy's R are hit too.",
+  ],
+  cooldown: RISE_COOLDOWN,
+  energyCost: rules.energy.dearExCost,
+  castTime: 0.2,
+  castMoveMultiplier: 0.3,
+  maxRange: 9,
+  duration: 0.6,
+  recallsWeapon: true,
+  landing: { radius: 3, onHit: { damage: 20, knockback: { distance: 3, duration: 0.25 } }, cratePush: 8 },
+  color: sun,
+  sfx: { cast: "windup_swing", fire: "leap", hit: "sun_land" },
 };
 
 export const solara: Champion = {
@@ -75,8 +142,9 @@ export const solara: Champion = {
         "If the price would take her last health, a full charge gives the small heal.",
         "The small heal's excess gives [shield] too. A stronger [shield] stays in place.",
       ],
-      cooldown: 6,
+      cooldown: BLOOM_COOLDOWN,
       uses: 2,
+      ex: comet,
       castTime: 0.25,
       castMoveMultiplier: 0.45,
       maxRange: 9,
@@ -90,55 +158,33 @@ export const solara: Champion = {
       color: blue,
       sfx: { cast: "sun_gather", fire: "sun_bloom" },
     },
-    mobility: withEx<ScurryAbility>(
-      {
-        // Battlerite's Intervene (Ulric): through a friend it heals both and comes back, through anybody it charges the
-        // hammer. Her disc is a friend to it, so the kit turns over in a duel too.
-        kind: "scurry",
-        vfx: { code: "solara_sun" },
-        id: "solara.rise",
-        name: "Sunrise",
-        icon: "sunrise",
-        description:
-          "Dashes up to {7 m} through everyone, *Immaterial*: enemies take {10 damage}, an ally and she heal {8}. An ally or her disc on the way resets it. Then *Sun Sweep* is [empowered].",
-        details: [
-          "Her disc counts as an ally: a dash through it heals her and resets *Sunrise*, in a duel too.",
-          "The same ally, or the disc, resets it again only after {4 s}. They are still healed each time.",
-          "Touching a body is enough to count as passing it. The dash ends at the cursor, but goes at least {3 m}.",
-          "Passing through the orb or an enemy's R hurts them and gives [empowered] too.",
-          "Walls and obstacles stop it.",
-        ],
-        immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
-        minRange: 3,
-        maxRange: 7,
-        duration: 0.35,
-        cooldown: 7,
-        through: { onHit: { damage: 10 }, allies: { heal: 8 }, companion: true, again: AGAIN, empowers: true },
-        color: sun,
-        sfx: { fire: "sun_land" },
-      },
-      {
-        vfx: { code: "solara_sun" },
-        id: "solara.rise.ex",
-        name: "Solar Wind",
-        description:
-          "As *Sunrise*, but up to {10 m}. Enemies also get a fading {50%} [slow] for {1.5 s}; she and the allies on her way get a [shield] of {14} for {2 s}.",
-        details: [
-          "The [shield] is hers only if she passes through an ally or her disc. A stronger one already on stays in place.",
-        ],
-        castTime: 0.1,
-        castMoveMultiplier: 0.7,
-        maxRange: 10,
-        duration: 0.45,
-        through: {
-          onHit: { damage: 10, status: [{ id: "slow", amount: 0.5, duration: 1.5, fading: true }] },
-          allies: { heal: 8, status: [{ id: "shield", duration: 2, amount: 14 }] },
-          companion: true,
-          again: AGAIN,
-          empowers: true,
-        },
-      },
-    ),
+    mobility: {
+      // Battlerite's Intervene (Ulric): through a friend it heals both and comes back, through anybody it charges the
+      // hammer. Her disc is a friend to it, so the kit turns over in a duel too.
+      kind: "scurry",
+      vfx: { code: "solara_sun" },
+      id: "solara.rise",
+      name: "Sunrise",
+      icon: "sunrise",
+      description:
+        "Dashes up to {7 m} through everyone, *Immaterial*: enemies take {10 damage}, an ally and she heal {8}. An ally or her disc on the way resets it. Then *Sun Sweep* is [empowered].",
+      details: [
+        "Her disc and her thrown hammer count as allies: a dash through one heals her and resets *Sunrise*.",
+        "The same ally, the disc or the hammer, resets it again only after {4 s}. They are still healed each time.",
+        "Touching a body is enough to count as passing it. The dash ends at the cursor, but goes at least {3 m}.",
+        "Passing through the orb or an enemy's R hurts them and gives [empowered] too.",
+        "Walls and obstacles stop it.",
+      ],
+      immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
+      minRange: 3,
+      maxRange: 7,
+      duration: 0.35,
+      cooldown: RISE_COOLDOWN,
+      ex: sunfall,
+      through: { onHit: { damage: 10 }, allies: { heal: 8 }, companion: true, weapon: true, again: AGAIN, empowers: true },
+      color: sun,
+      sfx: { fire: "sun_land" },
+    },
     q: {
       kind: "buff",
       vfx: { code: "solara_sun" },

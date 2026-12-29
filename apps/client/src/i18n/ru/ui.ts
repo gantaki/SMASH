@@ -314,8 +314,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "призвать у курсора компаньона, духа или тотем за {{cost}} энергии",
   "ultimate: the whole bar, {{max}} energy": "ультимейт: вся шкала, {{max}} энергии",
   "cast the EX directly, for {{cost}} energy": "применить EX за {{cost}} энергии",
-  "hold with a marked ability to cast its EX for {{cost}} energy":
-    "зажать вместе с отмеченным умением для EX за {{cost}} энергии",
+  "hold with a marked ability to cast its EX for {{cost}} or {{dear}} energy":
+    "зажать вместе с отмеченным умением для EX за {{cost}} или {{dear}} энергии",
   "cancel a wind-up; the cooldown is not spent": "отменить подготовку; перезарядка не тратится",
   "hold for abilities, score and heal caps. Add Shift for EX versions":
     "удерживать для просмотра умений, счёта и предела лечения. С Shift — EX-версии",
@@ -561,8 +561,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Tip: every attack shows its wind-up on the ground. Step out of it.": "Совет: подготовка каждой атаки видна на земле. Выйдите из неё.",
   "Tip: hold the stone dais alone and each of you on it charges {{{rate}} energy} a second.":
     "Совет: удерживайте каменный помост без врагов — каждый из вас на нём получает {{{rate}} энергии} в секунду.",
-  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}.":
-    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}.",
+  "Tip: press F or hold Shift with the marked ability to cast its EX for {{{cost}} energy}. A few cost {{{dear}}}.":
+    "Совет: нажмите F или Shift вместе с отмеченным умением, чтобы применить EX за {{{cost}} энергии}. Некоторые стоят {{{dear}}}.",
   "Tip: press up to {{{time}} s} early. A blue key means the ability is queued.": "Совет: нажмите на {{{time}} с} раньше. Голубая клавиша означает, что умение в очереди.",
   "Tip: Q or Space can interrupt your own attack wind-up. An ultimate locks them out for {{{time}} s}.": "Совет: Q или пробел прервут вашу атаку. Ульту можно прервать только спустя {{{time}} с}.",
   "Tip: press C to cancel a wind-up. Its cooldown is not spent.": "Совет: нажмите C, чтобы отменить подготовку. Перезарядка не тратится.",

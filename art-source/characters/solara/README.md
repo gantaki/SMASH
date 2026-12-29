@@ -65,7 +65,7 @@ cp art-source/characters/solara/build/solara.glb assets/characters/solara.glb
 node tools/characters/pack.ts solara
 ```
 
-Удары и рывок заданы вручную в `tools/blender/solara_clips.py`: несколько поз на клип, в каждой указано, куда смотрит
+Удары, бросок, прыжок и рывок заданы вручную в `tools/blender/solara_clips.py`: несколько поз на клип, в каждой указано, куда смотрит
 молот. `key_clips.py` добавляет их к готовой модели и убирает старые `spark`, `rise` и `wind`. Вместо Blender подойдёт
 модуль `bpy` 4.3 для Python 3.11 (`pip install bpy==4.3.0 "numpy<2"`), как в команде выше. Для правки одних ударов
 хватит последних четырёх команд. В `build/solara.blend` этих клипов нет.

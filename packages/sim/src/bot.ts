@@ -25,7 +25,7 @@ import { powerReady, abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isM
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
 import { outsideZone, riftDanger } from "./hazards.ts";
-import { casterIsThere } from "./projectiles.ts";
+import { casterIsThere, lyingWeapon } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
@@ -105,6 +105,8 @@ const CANCEL_RATE = 12;
 const COMMAND_ENERGY_CAP = 60;
 /** Energy above which a bot pays for an EX version only when it buys a slam. */
 const EX_ENERGY_CAP = 60;
+/** Meters past the enemy a bot throws a weapon that comes back (ProjectileSpec.thrown): it returns through them. */
+const THROW_PAST = 1.5;
 /** Further than this from the enemy, a bristle stance is raised in its EX version (its answer reaches). */
 const EX_BRISTLE_RANGE = 4.5;
 /** An EX blink arrives this far short of touching the enemy. */
@@ -1108,6 +1110,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   for (const pr of state.projectiles) {
     // (A shot only the other side's champions catch is nothing to step out of; one that hits enemies too is.)
     if (pr.team === b.team || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
+    // (A thrown weapon lying on the floor is not on its way to anybody.)
+    if (pr.disc?.weapon && pr.disc.phase === "pause") continue;
     const rx = b.x - pr.x;
     const rz = b.z - pr.z;
     const v2 = pr.vx * pr.vx + pr.vz * pr.vz;
@@ -1755,6 +1759,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "projectile": {
+          if (a.thrown) {
+            // Its own weapon (Solara's Comet): thrown past an enemy out of its swing, so that it flies back through them;
+            // eagerly at one who keeps away from it, below the cap.
+            if (block || d < profile.keepRange.max + 1 || d > a.range - 0.5 || sleeper || b.energy >= EX_ENERGY_CAP) break;
+            if (rng.next() < dt * 5 * rate) {
+              const at = leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale));
+              return press(slot, { x: at.x + nx * THROW_PAST, z: at.z + nz * THROW_PAST }, true);
+            }
+            break;
+          }
           if (a.onHit.status?.some((st) => st.id === "bleed")) {
             // A shot that bleeds (Borza's Barbed Bolt): below the cap, at an enemy not bleeding yet; eagerly at one on
             // the run, whose wound bleeds the faster for it.
@@ -1871,8 +1885,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             if (b.hp < b.maxHp * HITCH_ESCAPE_HEALTH && d < HITCH_ESCAPE_RANGE && rng.next() < dt * 3 * rate) return press(slot, { x: b.x - nx * a.maxRange, z: b.z - nz * a.maxRange }, true);
             break;
           }
-          // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           const base = kitAbility(b, slot);
+          // A leap in place of another way in, that throws whoever it lands on (Solara's Sunfall): at an enemy held or
+          // busy, or one the landing would throw into something solid. Half a bar is not spent on a maybe.
+          if (base?.kind !== "leap" && a.landing.onHit.knockback) {
+            if (blocked(b, "mobility") || sleeper || d < 3 || d > a.maxRange) break;
+            const slam = shoveOutcome(state, p, nx, nz, a.landing.onHit.knockback.distance).slam;
+            const at = leadAim(b, ai, D, p, (a.castTime ?? 0) + a.duration);
+            // Down on the near side of them, so they fly on the way it came.
+            if (rng.next() < dt * (slam ? 3 : controlled ? 2 : 0.4) * rate) return press(slot, { x: at.x - nx, z: at.z - nz }, true);
+            break;
+          }
+          // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
           if (base?.kind !== "leap" || !a.offWall?.always || ranged || blocked(b, "mobility") || sleeper) break;
           if (d > base.maxRange + 0.5 && d < leapReach(a, true) - 0.5 && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.5 * rate) {
             return press(slot, leadAim(b, ai, D, p, a.duration), true);
@@ -2172,10 +2196,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const petAt = fresh ? Math.hypot(pet.x - b.x, pet.z - b.z) : 0;
           const viaPet = fresh && petAt > 0.5 && petAt < a.maxRange - 1 && ((pet.x - b.x) * nx + (pet.z - b.z) * nz) / petAt > PASS_AHEAD;
           const meets = d > 1.6 && d < a.maxRange - 0.5;
-          // Its longer EX, at an enemy the plain dash would not reach.
-          const long = exOf(slot);
-          if (!powerReady(b) && !meets && long?.kind === "scurry" && d < long.maxRange - 0.5 && d > a.maxRange - 0.5 && rng.next() < dt * 1.5 * dive * D.rate) {
-            return press(slot, { x: b.x + nx * (d + PASS_BEYOND), z: b.z + nz * (d + PASS_BEYOND) }, true);
+          // Its weapon lies by the enemy: through it, for the dash back and the strike.
+          const mine = a.through.weapon ? lyingWeapon(state, b) : undefined;
+          const mineAt = mine ? Math.hypot(mine.x - b.x, mine.z - b.z) : 0;
+          if (mine && mineAt > 1 && mineAt < a.maxRange && Math.hypot(mine.x - p.x, mine.z - p.z) < 3 && rng.next() < dt * 2 * dive * D.rate) {
+            const onto = jump(slot, { x: mine.x, z: mine.z });
+            if (onto) return onto;
           }
           if (powerReady(b) || (!meets && !viaPet)) break;
           if (rng.next() < dt * (viaPet ? 5 : 2.5) * Math.max(dive, viaPet ? 1 : 0) * D.rate) {

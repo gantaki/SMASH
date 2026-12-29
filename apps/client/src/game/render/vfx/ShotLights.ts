@@ -9,10 +9,9 @@ type Attack = "primary" | "secondary";
 const slots = new Map<string, Attack>();
 for (const c of championList) {
   for (const slot of ["primary", "secondary"] as const) {
+    // (A shot can be the EX of a button that fires none: Solara's Comet.)
     const a = c.abilities[slot];
-    if (a?.kind !== "projectile") continue;
-    slots.set(a.id, slot);
-    if (a.ex?.kind === "projectile") slots.set(a.ex.id, slot);
+    for (const shot of [a, a?.ex]) if (shot?.kind === "projectile") slots.set(shot.id, slot);
   }
 }
 

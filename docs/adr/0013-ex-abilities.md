@@ -68,5 +68,4 @@ One EX a champion was where to start, not a limit (Context). Ferro's second went
 rule: **a champion may have one or two EX, on different buttons, and one of the two may cost 50 energy** instead of 25.
 The bar stays in quarters (`rules.energy.max % exCost` is 0), so a 50 is weighed against two commands or half an ultimate.
 Everything else above stands: a version of a button, on its cooldown, never on R or the ultimate. F casts one of the two;
-the other is on Shift alone (`shiftOnly`). No EX costs 50 yet: what the code needs with the first one is in
-`ADDING_CONTENT.md` "New EX ability".
+the other is on Shift alone (`shiftOnly`). The first for 50 (`rules.energy.dearExCost`) is Solara's Sunfall.

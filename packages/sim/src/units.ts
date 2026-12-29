@@ -15,7 +15,7 @@ import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { landOnTop, touchDown, updatePerch } from "./perch.ts";
 import { runHuntWindows } from "./hunt.ts";
-import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
+import { lyingWeapon, spawnFan, spawnProjectile, spawnZone, takeWeapon } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, spotlightBlink, champions, companionOf, enemiesOf, holdCharge, kitAbility, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cooldownRate, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
@@ -310,6 +310,9 @@ function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scur
   }
 }
 
+/** What a dash through its caster's own weapon goes by in `gaveBack` and `passed` (a unit goes by its id). */
+const WEAPON = -2;
+
 /**
  * A dash that goes through bodies (ScurryAbility.through): each enemy, the orb and a companion of theirs takes the blow,
  * each ally (and its caster's own companion standing) heals the two of them and gives the dash back. Once a dash each.
@@ -332,24 +335,28 @@ function passThrough(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scu
   const pet = spec.companion ? companionOf(ctx.state, u) : undefined;
   const friends: Unit[] = champions(ctx.state).filter((t) => t !== u && t.team === u.team && onField(t));
   if (pet && onField(pet) && pet.mode === "stand") friends.push(pet);
-  for (const t of friends) {
-    if (passed.includes(t.id) || !touches(t.x, t.z, t.radius)) continue;
+  const thrown = spec.weapon ? lyingWeapon(ctx.state, u) : undefined;
+  const friendly: { id: number; x: number; z: number; radius: number; unit?: Unit }[] = friends.map((t) => ({ id: t.id, x: t.x, z: t.z, radius: t.radius, unit: t }));
+  if (thrown) friendly.push({ id: WEAPON, x: thrown.x, z: thrown.z, radius: thrown.radius });
+  for (const { unit: t, ...f } of friendly) {
+    if (passed.includes(f.id) || !touches(f.x, f.z, f.radius)) continue;
     // Its caster is healed with the first of them only.
     const first = !passed.includes(u.id);
-    passed.push(t.id, ...(first ? [u.id] : []));
-    for (const who of [t.kind === "champion" ? t : null, first ? u : null]) {
+    passed.push(f.id, ...(first ? [u.id] : []));
+    for (const who of [t?.kind === "champion" ? t : null, first ? u : null]) {
       if (!who) continue;
       heal(ctx, who, spec.allies.heal, u);
       applyStatuses(ctx, who, spec.allies.status, { source: u });
     }
     const lately = (u.gaveBack ??= []);
-    const again = !lately.some((g) => g.id === t.id);
+    const again = !lately.some((g) => g.id === f.id);
     if (again) {
-      lately.push({ id: t.id, time: spec.again.wait });
+      lately.push({ id: f.id, time: spec.again.wait });
       u.cooldowns[S.slot] = 0;
     }
     if (spec.empowers) u.weapon.power = S.slot;
-    ctx.events.push({ t: "passThrough", unit: u.id, target: t.id, who: t === pet ? "companion" : "ally", again, x: t.x, z: t.z, abilityId: a.id });
+    ctx.events.push({ t: "passThrough", unit: u.id, target: f.id, who: !t ? "weapon" : t.kind === "companion" ? "companion" : "ally", again, x: f.x, z: f.z, abilityId: a.id });
+    if (!t) takeWeapon(ctx, u);
   }
 }
 

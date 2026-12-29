@@ -18,6 +18,13 @@ const CHARGED = 1.18;
 /** Seconds it takes to form in her hand, and to go out. */
 const FORM = 0.12;
 const FADE = 0.18;
+/** Thrown: how much larger than in hand, how fast it spins (radians a second), the seconds it takes to come to rest, and
+ * how high its middle flies and its head lies (m). */
+const OUT = 1.3;
+const SPIN = 21;
+const REST = 0.1;
+const FLY_Y = 1.1;
+const REST_Y = 0.24;
 /** Points of the ribbon, and how long each lasts (s). */
 const POINTS = 18;
 const LAST = 0.2;
@@ -47,6 +54,7 @@ void main() {
 }`;
 
 const Y = new THREE.Vector3(0, 1, 0);
+const side = new THREE.Vector3();
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 
 export class Hammer {
@@ -67,6 +75,10 @@ export class Hammer {
   /** The way its head goes round her, eased (radians a second, + to her left), and where it was. */
   private turning = 0;
   private yaw: number | null = null;
+  /** Thrown: how far it has come to rest (0 spinning, 1 on its head on the floor), and the turn of its spin. */
+  private rest = 0;
+  private grow = 1;
+  private spin = 0;
   /** Where the middle of its head is. */
   readonly tip = new THREE.Vector3();
 
@@ -122,7 +134,7 @@ export class Hammer {
     this.group.visible = shown;
     if (shown) {
       const k = smooth(this.formed);
-      const size = SIZE * k * (1 + (CHARGED - 1) * this.hot);
+      const size = this.grow * SIZE * k * (1 + (CHARGED - 1) * this.hot);
       this.face.crossVectors(this.up, this.out).normalize();
       this.out.crossVectors(this.up, this.face);
       this.basis.makeBasis(this.out, this.up, this.face);
@@ -146,6 +158,30 @@ export class Hammer {
       this.trail.unshift(p);
     } else this.yaw = null;
     this.drawRibbon(dt);
+  }
+
+  /**
+   * One frame out of her hand: over (`x`, `z`), flying along (`dx`, `dz`), or `lying` there, its head sunk where it fell and
+   * the haft sticking up the way it came.
+   */
+  fly(x: number, z: number, dx: number, dz: number, lying: boolean, dt: number): void {
+    this.rest = lying ? Math.min(1, this.rest + dt / REST) : 0;
+    if (!lying) this.spin += SPIN * dt;
+    const k = smooth(this.rest);
+    this.formed = 1;
+    const size = SIZE * OUT;
+    this.grow = OUT;
+    this.update(true, false, false, { x, z }, (at, up, out) => {
+      // Its head goes round flat in the air; at rest it points at the floor.
+      up.set(Math.sin(this.spin) * (1 - k) + 0.85 * dx * k, 0.12 * (1 - k) - 0.5 * k, Math.cos(this.spin) * (1 - k) + 0.85 * dz * k).normalize();
+      // The emblem on its side looks up, to the camera.
+      side.crossVectors(up, Y).normalize();
+      out.crossVectors(side, up);
+      side.set(x, FLY_Y + (REST_Y - FLY_Y) * k, z);
+      at.copy(side).addScaledVector(up, -HAFT * size * (0.62 + 0.38 * k));
+      return true;
+    }, dt);
+    this.grow = 1;
   }
 
   private drawRibbon(dt: number): void {

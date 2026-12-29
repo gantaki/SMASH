@@ -1530,6 +1530,12 @@ export class Fx {
             const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
             this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "projectile" && a.thrown) {
+            // It lies where the cursor is: the lane ends there.
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            this.setCastLane(v, discRange(u, a));
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.charge) {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { rules, solara, type Ability, type AbilitySlot } from "@smash/content";
+import { rules, solara, type Ability, type AbilitySlot, type ProjectileAbility } from "@smash/content";
 import { TICK_DT, champions, companionOf, createMatch, emptyInput, isImmaterial, isReady, powerReady, step, statusOf, type SimEvent } from "./index.ts";
 import { hurt } from "./combat.ts";
+import { lyingWeapon } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
+import { setStatus } from "./status.ts";
 
 function scene() {
   const players = ["solara", "pyra", "grakk", "cairn"].map((champion) => ({ champion, controller: "human" as const }));
@@ -260,15 +262,22 @@ describe("Solara", () => {
       expect(isImmaterial(a)).toBe(false);
     });
 
-    it("EX: further, slows whom it goes through, shields her and the friend on the way", () => {
-      const { a, foe, ally, cast } = scene();
-      Object.assign(ally, { x: 0, z: 3 });
-      cast("mobility", { x: 0, z: -6 }, 0.7, true);
-      expect(a.z).toBeCloseTo(-5, 0);
-      expect(statusOf(foe, "slow")).toBeDefined();
-      expect(statusOf(a, "shield")?.amount).toBe(14);
-      expect(statusOf(ally, "shield")?.amount).toBe(14);
-      expect(a.energy).toBeLessThan(100);
+    it("EX, Sunfall: up out of reach, down with a blow that throws them from the landing, for half the bar", () => {
+      const { a, foe, ally, cast, run } = scene();
+      ally.x = -10;
+      const ev = cast("mobility", { x: 0, z: 2 }, 0.5, true);
+      expect(a.leap).toBeTruthy();
+      expect(isImmaterial(a)).toBe(true);
+      expect(a.energy).toBe(50);
+      ev.push(...run(0.4));
+      expect(a.z).toBeCloseTo(2, 0);
+      expect(foe.hp).toBe(foe.maxHp - 20);
+      run(0.4);
+      expect(foe.z).toBeCloseTo(-2, 0);
+      expect(powerReady(a)).toBe(false);
+      a.cooldowns.mobility = 0;
+      a.energy = 49;
+      expect(isReady(a, "mobility", true)).toBe(false);
     });
 
     it("the armed hammer winds up longer, hits harder and stuns, once", () => {
@@ -284,6 +293,114 @@ describe("Solara", () => {
       run(1);
       cast("primary", foe, 0.4);
       expect(foe.hp).toBe(foe.maxHp - 34);
+    });
+  });
+
+  describe("Comet (EX of Solar Bloom)", () => {
+    const comet = solara.abilities.secondary!.ex as ProjectileAbility;
+    const { lies } = comet.thrown!;
+    const phases = (ev: SimEvent[]) => ev.filter((e) => e.t === "discPhase").map((e) => e.phase).filter((p) => p !== "lie");
+
+    it("strikes on the way out, lies at the cursor, and comes back on its own, throwing them toward her", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      ally.x = -10;
+      cast("secondary", { x: 0, z: -2 }, 0.75, true);
+      expect(a.energy).toBe(75 + 12 * rules.energy.perDamage);
+      expect(a.spent.secondary).toBe(1);
+      expect(foe.hp).toBe(foe.maxHp - 12);
+      expect(foe.z).toBeCloseTo(1);
+      const lying = lyingWeapon(ctx.state, a)!;
+      expect(lying.z).toBeCloseTo(-2, 1);
+      expect(phases(run(lies - 0.4))).toEqual([]);
+      // She has moved meanwhile: it goes to where she is.
+      Object.assign(a, { x: 0, z: 7 });
+      expect(phases(run(1))).toEqual(["return", "catch"]);
+      expect(foe.hp).toBe(foe.maxHp - 26);
+      expect(foe.z).toBeCloseTo(1 + comet.thrown!.onHit.knockback!.distance, 0);
+      expect(ctx.state.projectiles).toHaveLength(0);
+    });
+
+    it("leaves her without a swing and a second throw until it is back; the Bloom's other charge is hers", () => {
+      const { a, foe, ally, cast, run } = scene();
+      foe.x = 10;
+      a.hp -= 40;
+      cast("secondary", { x: 0, z: -2 }, 0.8, true);
+      expect(a.unarmed).toBe(true);
+      const fired = [...cast("primary", { x: 0, z: 2 }, 0.5), ...cast("secondary", { x: 0, z: 0 }, 0.5, true)];
+      expect(fired.filter((e) => e.t === "abilityFire")).toHaveLength(0);
+      Object.assign(ally, { x: 1, z: 4 });
+      const hp = a.hp;
+      cast("secondary", a, 0.4);
+      expect(a.hp).toBe(hp + 11);
+      run(1.5);
+      expect(a.unarmed).toBeUndefined();
+      expect(cast("primary", { x: 0, z: 2 }, 0.5).some((e) => e.t === "abilityFire")).toBe(true);
+    });
+
+    it("a dash through it as it lies takes it up: a heal, the dash again, the hammer armed", () => {
+      const { a, foe, ally, ctx, cast } = scene();
+      foe.x = 10;
+      ally.x = -10;
+      a.hp -= 40;
+      cast("secondary", { x: 0, z: 1 }, 0.8, true);
+      const hp = a.hp;
+      const ev = cast("mobility", { x: 0, z: -1 }, 0.5);
+      expect(ev.filter((e) => e.t === "passThrough")).toMatchObject([{ who: "weapon", again: true }]);
+      expect(a.hp).toBe(hp + 8);
+      expect(a.cooldowns.mobility).toBe(0);
+      expect(powerReady(a)).toBe(true);
+      expect(a.unarmed).toBeUndefined();
+      expect(ctx.state.projectiles).toHaveLength(0);
+    });
+
+    it("Sunfall calls it into her hand", () => {
+      const { a, foe, ctx, cast } = scene();
+      foe.x = 10;
+      cast("secondary", { x: 0, z: -2 }, 0.8, true);
+      cast("mobility", { x: 4, z: 5 }, 0.4, true);
+      expect(a.leap).toBeTruthy();
+      expect(a.unarmed).toBeUndefined();
+      expect(ctx.state.projectiles).toHaveLength(0);
+    });
+
+    it("falls before a wall, and flies back through it", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      foe.x = -10;
+      ally.x = -10;
+      // The test ground's concrete wall stands at x = 8 for z in [-3, 3].
+      Object.assign(a, { x: 3, z: 2 });
+      cast("secondary", { x: 12, z: 2 }, 0.9, true);
+      const lying = lyingWeapon(ctx.state, a)!;
+      expect(lying.x).toBeLessThan(8);
+      expect(lying.x).toBeGreaterThan(5);
+      Object.assign(a, { x: 12, z: 2 });
+      expect(phases(run(2.5))).toEqual(["return", "catch"]);
+    });
+
+    it("a raised shield stops it where it is, and it still comes back", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      foe.x = 10;
+      Object.assign(ally, { x: 0, z: 0, team: 1, face: 0 });
+      setStatus(ally, "block", { time: 3, slot: "q" });
+      ally.aim = { x: 0, z: 5 };
+      cast("secondary", { x: 0, z: -4 }, 0.7, true);
+      expect(ally.hp).toBe(ally.maxHp);
+      expect(lyingWeapon(ctx.state, a)!.z).toBeGreaterThan(0);
+      run(2.5);
+      expect(a.unarmed).toBeUndefined();
+    });
+
+    it("is in her hand again if she falls or it is swallowed", () => {
+      for (const how of ["dead", "gone"] as const) {
+        const { a, foe, ally, ctx, cast, run } = scene();
+        foe.x = 10;
+        cast("secondary", { x: 0, z: -2 }, 0.8, true);
+        if (how === "dead") hurt(ctx, a, 999, ally.team === a.team ? foe : ally);
+        else ctx.state.projectiles = [];
+        run(0.1);
+        expect(ctx.state.projectiles).toHaveLength(0);
+        expect(a.unarmed).toBeUndefined();
+      }
     });
   });
 

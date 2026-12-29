@@ -1936,7 +1936,7 @@ export class ChampionView {
         // goes (attack), so it is not marked as played here.
         // A leap out of the ability with a clip of its own (a counter's vault) plays it over the leap.
         if (action === u.leap && entry.leap) {
-          this.playClip(a, u.leap.duration, false, entry.leap);
+          this.playClip(a, u.leap.duration / (entry.lands ?? 1), false, entry.leap);
           this.clipFor = a.id;
         } else if (u.cast && entry.charge) {
           const bloom = a.kind === "groundAoe" && a.allies?.bloom;

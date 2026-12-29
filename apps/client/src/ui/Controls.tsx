@@ -20,7 +20,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string; vars?: Vars }[
   },
   { keys: ["X"], text: tKey("ultimate: the whole bar, {{max}} energy"), vars: { max: rules.energy.max } },
   { keys: ["F"], text: tKey("cast the EX directly, for {{cost}} energy"), vars: { cost: rules.energy.exCost } },
-  { keys: ["Shift"], text: tKey("hold with a marked ability to cast its EX for {{cost}} energy"), vars: { cost: rules.energy.exCost } },
+  { keys: ["Shift"], text: tKey("hold with a marked ability to cast its EX for {{cost}} or {{dear}} energy"), vars: { cost: rules.energy.exCost, dear: rules.energy.dearExCost } },
   { keys: ["C"], text: tKey("cancel a wind-up; the cooldown is not spent") },
   { keys: ["Tab"], text: tKey("hold for abilities, score and heal caps. Add Shift for EX versions") },
   { keys: ["Esc", "P"], text: tKey("pause") },

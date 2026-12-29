@@ -2,7 +2,7 @@
 // lit from the side it came from. Blue glass marks protection and healing,
 // gold marks damage or a cost. The disc pays at its own position.
 import { solara } from "@smash/content";
-import { companionOf, isImmaterial, onField, powerReady, statusOf, unitById } from "@smash/sim";
+import { abilityOf, companionOf, isImmaterial, onField, powerReady, statusOf, unitById } from "@smash/sim";
 import { rgb } from "../gfx.ts";
 import type { ChampionFxFactory } from "./kits.ts";
 import { Hammer } from "./solara/hammer.ts";
@@ -12,13 +12,18 @@ const primary = solara.abilities.primary!;
 const gift = solara.abilities.secondary!;
 const dawn = solara.abilities.ultimate!;
 const flare = solara.abilities.e!;
+const comet = gift.ex!;
+const sunfall = solara.abilities.mobility!.ex!;
+const swings = new Set([primary.id, comet.id, solara.abilities.mobility!.id, sunfall.id]);
 const sanctuary = solara.companion!.command;
 const gold = rgb("#ffac23"),
   azure = rgb("#31ccff"),
   cream = rgb("#fffad6");
 const floor = -Math.PI / 2;
+/** Seconds before the hammer flies back that its way to her is lit. */
+const WARN = 0.6;
 const ease = (t: number) => 1 - (1 - t) ** 2;
-const claimed = new Set(["abilityFire", "meleeHit", "buff", "groundBurst", "nova", "passThrough"]);
+const claimed = new Set(["abilityFire", "meleeHit", "buff", "groundBurst", "nova", "passThrough", "projectileEnd", "projectilePierce", "leapLand"]);
 
 export const solaraFx: ChampionFxFactory = (kit) => {
   const light = new Sunlight(kit);
@@ -92,12 +97,57 @@ export const solaraFx: ChampionFxFactory = (kit) => {
       draw("wave", hx, 0.1, hz, (0.5 + 1.1 * ease(k)) / 0.845, fade, 0, k);
     });
   }
+  /** Sunfall comes down: the floor lit out to the reach of the blow, and a shaft where the head struck. */
+  function fall(x: number, z: number, r: number) {
+    impact(x, z, 3, 0, 0.45);
+    ring(x, z, r, 0, 0.5);
+    play(0.55, (k) => {
+      const fade = 1 - k * k;
+      draw("seal", x, 0.08, z, (r * (0.55 + 0.45 * ease(Math.min(1, k * 3)))) / 0.84, 0.95 * fade);
+      draw("dawnFront", x, 0.12, z, (r * ease(Math.min(1, k * 2.5))) / 0.845, fade, 0, k);
+      shaft(x, z, 5 * (1 - 0.4 * k), 1.35, 0, 1 - k);
+    });
+  }
   const hammers = new Map<number, Hammer>();
+  /** The hammers out of their hands, drawn this frame: by whom they were thrown. */
+  const out = new Set<number>();
+  /** Her hammer, turned by an enemy or spat out of a well: another's shot, drawn with one of its own. */
+  let stray: Hammer | null = null;
+  let strayFlew = false;
+  let step = 0;
   /** Seconds the hammer stays in her hand after a swing or a dash: through a run of swings it does not go. */
   const HELD = 1;
   /** What is left of it, by unit. */
   const lingers = new Map<number, number>();
   return {
+    head: (p) => p.abilityId === comet.id,
+    projectile(p, x, z, dx, dz, c) {
+      if (p.abilityId !== comet.id) return false;
+      const mine = !!p.disc?.weapon;
+      const h = mine ? hammers.get(p.owner) : stray;
+      if (!h) return true;
+      const lying = p.disc?.phase === "pause";
+      h.fly(x, z, dx, dz, lying, step);
+      if (mine) out.add(p.owner);
+      else strayFlew = true;
+      if (!lying) {
+        spark(x, 1.1, z, 0.95, 0, 0.75);
+        return true;
+      }
+      // The ring round it closes as its time runs out; then the way it will come lights up between it and her.
+      const { pause } = p.disc!.spec;
+      const k = 1 - Math.max(0, p.disc!.time) / pause;
+      draw("seal", x, 0.07, z, 1.75 - 0.95 * k, 0.55 + 0.4 * k);
+      const warn = Math.max(0, 1 - p.disc!.time / WARN);
+      const to = unitById(c.state, p.owner);
+      if (warn > 0 && to && !c.hidden.has(to.id)) {
+        const q = c.pos(to);
+        const lx = q.x - x, lz = q.z - z, len = Math.hypot(lx, lz);
+        if (len > 0.5) draw("flow", (x + q.x) / 2, 0.1, (z + q.z) / 2, 1, 0.75 * warn, 0, 0, Math.atan2(lx, lz), floor, len).scale.set(p.radius, len * 0.5, 1);
+        spark(x, 0.5, z, 0.7 + 0.6 * warn, 0, warn);
+      }
+      return true;
+    },
     warm() {
       light.warm();
       new Hammer(kit).warm();
@@ -146,16 +196,34 @@ export const solaraFx: ChampionFxFactory = (kit) => {
               play(0.3, (k) => slice(e.x, e.z, face, 0.3 + 0.7 * k, way));
             }
           }
-          if (e.abilityId === gift.id) impact(e.x + 0.8 * Math.sin(face), e.z + 0.8 * Math.cos(face), 0.72, 1);
+          if (e.abilityId === gift.id || e.abilityId === comet.id) impact(e.x + 0.8 * Math.sin(face), e.z + 0.8 * Math.cos(face), 0.72, e.abilityId === gift.id ? 1 : 0);
           if (e.slot === "mobility") {
-            const ex = e.abilityId.endsWith(".ex");
+            const ex = e.abilityId === sunfall.id;
             lingers.set(e.unit, HELD);
             ring(e.x, e.z, ex ? 1.9 : 1.4, 0, 0.33);
-            if (ex) ring(e.x, e.z, 2.5, 1, 0.45);
             play(0.4, (k) => shaft(e.x, e.z, 3 * (1 - k), 0.9, 0, 0.8 * (1 - k)));
           }
           break;
         }
+        case "projectilePierce":
+          impact(e.x, e.z, 1.9);
+          break;
+        case "projectileEnd":
+          if (e.reason === "hit" || e.reason === "blocked") impact(e.x, e.z, 1.7);
+          break;
+        case "discPhase":
+          if (e.phase === "lie") {
+            impact(e.x, e.z, 1.8, 0, 0.35);
+            ring(e.x, e.z, 1.7, 0, 0.35);
+          } else if (e.phase === "return") ring(e.x, e.z, 1.5, 0, 0.3);
+          else if (e.owner !== undefined && c.seen(e.owner, e.x, e.z)) {
+            lingers.set(e.owner, HELD);
+            impact(e.x, e.z, 1.1);
+          }
+          break;
+        case "leapLand":
+          fall(e.x, e.z, e.radius);
+          break;
         case "meleeHit": {
           const target = unitById(c.state, e.target);
           if (target && !c.hidden.has(e.target)) impact(target.x, target.z, 1.86);
@@ -295,15 +363,28 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         const pet = companionOf(c.state, u);
         if (pet?.dead && pet.respawn <= 0)
           draw("seal", x - 0.32 * Math.sin(u.face), 2.12 + h, z - 0.32 * Math.cos(u.face), 0.58, 0.84, 0, 0, u.face, -1.15);
-        const charged = powerReady(u) && !u.dead;
+        const charged = powerReady(u) && !u.dead && !u.unarmed;
         let hammer = hammers.get(u.id);
         if (!hammer) hammers.set(u.id, (hammer = new Hammer(kit)));
         const linger = Math.max(0, (lingers.get(u.id) ?? 0) - dt);
         lingers.set(u.id, linger);
-        // (Her other buttons are done with open hands.)
-        const busy = !!u.cast && u.cast.slot !== "primary" && u.cast.slot !== "mobility";
-        hammer.update(!busy && !u.dead && (charged || u.cast?.slot === "primary" || linger > 0), charged, isImmaterial(u), { x, z }, (at, up, out) => c.fist(u.id, at, up, out), dt);
+        if (!stray) stray = new Hammer(kit);
         held.add(u.id);
+        if (u.unarmed) {
+          // Out where she threw it (projectile above), or not on screen yet.
+          if (!out.has(u.id)) hammer.hide();
+          continue;
+        }
+        // (Her other buttons are done with open hands.)
+        const swing = u.cast ? swings.has(abilityOf(u, u.cast.slot)?.id ?? "") : !!u.leap && u.leap.slot === "mobility";
+        const busy = !!u.cast && !swing;
+        hammer.update(!busy && !u.dead && (charged || swing || linger > 0), charged || !!u.leap, isImmaterial(u), { x, z }, (at, up, dir) => c.fist(u.id, at, up, dir), dt);
+        if (u.leap?.slot === "mobility") {
+          // Up on the same wings as the dash's, spread wide.
+          const k = u.leap.t / u.leap.duration;
+          const open = Math.sin(Math.min(1, k * 1.15 + 0.1) * Math.PI);
+          draw("wings", x - 0.4 * Math.sin(u.face), 1.4 + h, z - 0.4 * Math.cos(u.face), 1, open, 0, k, u.face, floor).scale.set(2 + 0.9 * open, 1.9, 1);
+        }
         if (u.scurry) {
           // The wings of the dash, laid back along the way she goes; full while she cannot be touched.
           const k = 1 - Math.max(0, u.scurry.time) / u.scurry.total;
@@ -319,12 +400,17 @@ export const solaraFx: ChampionFxFactory = (kit) => {
           spark(g.x, 0.91 + 1.13 * k, g.z, 0.44 + k, 0);
         }
       for (const [id, h] of hammers) if (!held.has(id)) h.hide();
+      if (!strayFlew) stray?.hide();
+      out.clear();
+      strayFlew = false;
+      step = dt;
       light.finish();
     },
     clear() {
       flashes.length = 0;
       lingers.clear();
       for (const h of hammers.values()) h.hide();
+      stray?.hide();
       light.finish(true);
     },
   };

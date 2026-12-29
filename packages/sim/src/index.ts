@@ -25,6 +25,7 @@ export {
   overWalls,
   isInvulnerable,
   isMobility,
+  lacksWeapon,
   isUnstoppable,
   setStatus,
   sightRange,

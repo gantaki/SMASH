@@ -317,6 +317,8 @@ export interface ChampionUnit extends UnitBase {
   scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; passed?: number[]; least?: number } | null;
   /** Who gave its dash back lately (ScurryAbility.through.again): each does it again only once its time is out. */
   gaveBack?: { id: number; time: number }[];
+  /** Its weapon is out of its hand (ProjectileSpec.thrown): no basic attack and no second throw until it is back. */
+  unarmed?: boolean;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -632,6 +634,8 @@ export interface Projectile {
     personal?: boolean;
     /** It turned back toward an enemy under `magnet` (STATUSES.magnet): nobody catches it at its address. */
     magnet?: boolean;
+    /** Its caster's own weapon (ProjectileSpec.thrown): it goes back to them alone, at this speed. */
+    weapon?: { speed: number };
   };
   id: number;
   /** Unit that fired it (champion or companion). */
@@ -1281,6 +1285,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
   delete u.cover;
   delete u.dawn;
   delete u.gaveBack;
+  delete u.unarmed;
   Object.assign(u, {
     x,
     z,
