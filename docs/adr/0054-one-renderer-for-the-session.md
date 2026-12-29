@@ -41,8 +41,8 @@ all of them at once (about 150 ms in software).
    (`LOADING_WEIGHT.arenas`) and still leaves at `LOADING_MAX_S` (15 s): what is not warmed by then goes on behind the
    menu, preparing without drawing, so it never draws over the demo. It starts once the first demo's models are in
    (they come first), loads its models without taking the roster that `preloadMatchCharacters` gives a match
-   (`loadCharacters`), and stops for good, between arenas, as soon as a match starts: a match's own loading screen
-   prepares what it needs. While another tab of the browser is in a room (`roomInAnotherTab`, read off the seat that
+   (`loadCharacters`), and stops for good as soon as a match starts, the arena under way dropped where it stands: a
+   match's own loading screen prepares what it needs. While another tab of the browser is in a room (`roomInAnotherTab`, read off the seat that
    tab keeps alive in localStorage, ADR 0055) it begins no arena and waits: every tab of a browser draws through one
    GPU process, so a menu opened beside a match, or to come back to it, would take the GPU from that match. The title
    screen does not wait for it meanwhile.
@@ -59,7 +59,8 @@ all of them at once (about 150 ms in software).
    run. Warm-ups going on at once (a match's scene, its effects, each champion's two passes) take their slices in
    turn, one queue for the page, and the page runs between any two of them: side by side their waits followed one
    another with nothing between, a freeze of many seconds in a 2v2. A view draws nothing until its own scene is
-   compiled (`sceneCompiled`). Where the extension exists it is `compileAsync`, as before. A menu opened while another tab of
+   compiled (`sceneCompiled`). Where the extension exists all of them are handed out at once and
+   waited for without holding the page (`programsReady`: every variant of a material, which `compileAsync` does not ask after). A menu opened while another tab of
    the browser is in a room compiles nothing at all (`holdCompiles`, set by `App.tsx`): each program it compiled would
    be one that tab's match waits behind (one GPU process draws every tab) and seconds this tab is frozen for, so its
    demo is not drawn until that tab has left its room or this one starts a match.

@@ -4,7 +4,7 @@ import { CLOSE_TAKEN_OVER, MATCH_FOUND_MS, PROTOCOL_VERSION, RESUME_GRACE_MS, pa
 import type { ChampionId } from "@smash/content";
 import { championOfSlot, createRng, emptyInput, TICK_DT } from "@smash/sim";
 import { GameServer, LIST_PUSH_MS, type CloseInfo, type PlayerConnection } from "./game.ts";
-import { LOAD_WAIT_S } from "./match.ts";
+import { LOAD_WAIT_S, RELOAD_WAIT_S } from "./match.ts";
 
 /** A player's client, as the server sees it: messages in, messages out. */
 class FakeClient {
@@ -404,18 +404,18 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     expect(a.last("room")!.room.players.every((p) => p.away === undefined)).toBe(true);
   });
 
-  it("gives a page loading the match again LOAD_WAIT_S at most before the fight goes on", () => {
+  it("gives a page loading the match again RELOAD_WAIT_S at most before the fight goes on", () => {
     const { server, a, b } = fighting();
     b.drop();
     b.resume(true);
     const tick = matchOf(server).state.tick;
-    server.advance(LOAD_WAIT_S + 0.5);
+    server.advance(RELOAD_WAIT_S + 0.5);
     play(server, [a], 10);
     expect(matchOf(server).state.tick).toBeGreaterThan(tick);
     expect(a.last("hold")?.held).toBe(false);
   });
 
-  it("counts each page's LOAD_WAIT_S on its own: a second reload does not lengthen the first's", () => {
+  it("counts each page's RELOAD_WAIT_S on its own: a second reload does not lengthen the first's", () => {
     const { server, a, b } = fighting();
     a.drop();
     a.resume(true);
@@ -425,8 +425,8 @@ describe("game server: a dropped connection and its return (ADR 0055)", () => {
     server.advance(5);
     b.say({ t: "loaded", matchId: b.matchId });
     expect(matchOf(server).isHeld).toBe(true);
-    // A's page has been loading for LOAD_WAIT_S: the fight goes on without waiting more.
-    server.advance(LOAD_WAIT_S - 25 + 0.5);
+    // A's page has been loading for RELOAD_WAIT_S: the fight goes on without waiting more.
+    server.advance(RELOAD_WAIT_S - 25 + 0.5);
     expect(matchOf(server).isHeld).toBe(false);
   });
 

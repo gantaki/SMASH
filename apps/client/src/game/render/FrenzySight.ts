@@ -10,6 +10,7 @@
 
 import * as THREE from "three";
 import { noiseTexture } from "./kit/noiseTexture.ts";
+import { drawLayerOver } from "./programs.ts";
 import type { MatchState, Unit } from "@smash/sim";
 import { arenaShape, seesEnemies, wallCorners } from "@smash/sim";
 import { OBSTACLES } from "@smash/content";
@@ -576,26 +577,13 @@ void main() {
   draw(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene?: THREE.Scene): void {
     if (this.k <= 0) return;
     this.pass(renderer, camera, this.hunted);
-    if (scene) this.above(renderer, camera, scene);
-  }
-
-  /** What is on ABOVE_FRENZY, drawn again over the pass: the scene seen through that layer alone, without its background. */
-  private above(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
-    const auto = renderer.autoClear;
-    const mask = camera.layers.mask;
-    const background = scene.background;
-    renderer.autoClear = false;
-    camera.layers.set(ABOVE_FRENZY);
-    scene.background = null;
-    renderer.render(scene, camera);
-    scene.background = background;
-    camera.layers.mask = mask;
-    renderer.autoClear = auto;
+    if (scene) drawLayerOver(renderer, scene, camera, ABOVE_FRENZY);
   }
 
   /**
    * Draws every pass once over the frame, with `roots` as the hunted (every champion of the match: skinned, rigid,
-   * morphed), so that no program compiles when it is first cast. The next frame draws over it.
+   * morphed; one the fog hides now, and a part it has put away, like any other), so that no program compiles when it is
+   * first cast. The next frame draws over it.
    */
   warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, roots: HuntedView[]): void {
     const k = this.k;
@@ -612,7 +600,11 @@ void main() {
     this.smoke.geometry.setDrawRange(0, 6);
     for (const g of [this.contours.geometry, this.smoke.geometry]) for (const a of Object.values(g.attributes)) (a as THREE.BufferAttribute).needsUpdate = true;
     this.built = Number.NaN;
-    this.pass(renderer, camera, roots.filter((r) => r.root.visible));
+    const hidden: THREE.Object3D[] = [];
+    for (const r of roots) r.root.traverse((o) => !o.visible && hidden.push(o));
+    for (const o of hidden) o.visible = true;
+    this.pass(renderer, camera, roots);
+    for (const o of hidden) o.visible = false;
     this.halos[0]!.visible = false;
     this.shots.count = 0;
     this.uniforms.uK.value = k;

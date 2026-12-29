@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as THREE from "three";
-import { SOFTWARE, compileInSlices, holdCompiles, nextBudget } from "./programs.ts";
+import * as THREE from "three";
+import { SOFTWARE, compileInSlices, drawLayerOver, holdCompiles, nextBudget } from "./programs.ts";
 
 /** A program as the renderer lists it: when it was waited for (getUniforms), counted against what the GPU was given. */
 interface FakeProgram {
@@ -158,16 +158,37 @@ describe("compiling a renderer's programs in slices", () => {
 
   it("holds the background compile too, where the GPU has one", async () => {
     vi.useFakeTimers();
-    const compileAsync = vi.fn(async () => {});
-    const renderer = { info: { programs: [] }, extensions: { has: () => true }, compileAsync } as unknown as THREE.WebGLRenderer;
+    const compile = vi.fn(() => new Set<THREE.Material>());
+    const renderer = { info: { programs: [] }, extensions: { has: () => true }, compile } as unknown as THREE.WebGLRenderer;
     let hold = true;
     holdCompiles(() => hold);
     void compileInSlices(renderer, sceneOf(4, 2), camera, scene, null);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(compileAsync).not.toHaveBeenCalled();
+    expect(compile).not.toHaveBeenCalled();
     hold = false;
     await vi.advanceTimersByTimeAsync(2000);
-    expect(compileAsync).toHaveBeenCalledOnce();
+    expect(compile).toHaveBeenCalledOnce();
+  });
+
+  it("waits for every program handed to a GPU that compiles in the background, whatever its material draws with meanwhile", async () => {
+    vi.useFakeTimers();
+    const program = () => ({ done: false, usedTimes: 1, isReady() { return this.done; } });
+    const plain = program();
+    const voided = program();
+    const material = {} as THREE.Material;
+    const held = { currentProgram: voided, programs: new Map([["plain", plain], ["void", voided]]) };
+    const renderer = { info: { programs: [] }, extensions: { has: () => true }, properties: { get: () => held }, compile: () => new Set([material]) } as unknown as THREE.WebGLRenderer;
+    let finished = false;
+    void compileInSlices(renderer, sceneOf(1, 1), camera, scene, null).then(() => (finished = true));
+    await vi.advanceTimersByTimeAsync(100);
+    // A frame behind the loading screen has put the material back to its plain program, ready long ago.
+    plain.done = true;
+    held.currentProgram = plain;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(finished).toBe(false);
+    voided.done = true;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(finished).toBe(true);
   });
 
   it("grows the budget after quick waits and cuts it after slow ones", () => {
@@ -187,5 +208,50 @@ describe("a software renderer (drawnInSoftware)", () => {
       expect(SOFTWARE.test(name), name).toBe(true);
     for (const name of ["ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)", "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)", "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)", "Apple GPU", "Mali-G78"])
       expect(SOFTWARE.test(name), name).toBe(false);
+  });
+});
+
+describe("a layer drawn again over the frame (drawLayerOver)", () => {
+  const LAYER = 5;
+  /** A renderer that notes, for each render, how many lights and meshes the camera's layers let through, and whether shadows are drawn. */
+  function setup() {
+    const renders: { lights: number; meshes: number; shadows: boolean; background: unknown }[] = [];
+    const renderer = {
+      autoClear: true,
+      shadowMap: { autoUpdate: true },
+      render(s: THREE.Scene, c: THREE.Camera) {
+        const seen = { lights: 0, meshes: 0, shadows: this.shadowMap.autoUpdate, background: s.background };
+        s.traverseVisible((o) => {
+          if (!o.layers.test(c.layers)) return;
+          if ((o as THREE.Light).isLight) seen.lights++;
+          if ((o as THREE.Mesh).isMesh) seen.meshes++;
+        });
+        renders.push(seen);
+      },
+    };
+    const world = new THREE.Scene();
+    world.background = new THREE.Color(0x123456);
+    const mark = new THREE.Mesh();
+    mark.layers.enable(LAYER);
+    world.add(new THREE.HemisphereLight(), new THREE.DirectionalLight(), new THREE.PointLight(), new THREE.Mesh(), mark);
+    return { renders, renderer, world, mark, eye: new THREE.PerspectiveCamera() };
+  }
+
+  it("sees every light of the frame, so no program is made for a scene without them, and draws no shadows again", () => {
+    const { renders, renderer, world, eye } = setup();
+    renderer.render(world, eye);
+    drawLayerOver(renderer as unknown as THREE.WebGLRenderer, world, eye, LAYER);
+    expect(renders).toHaveLength(2);
+    expect(renders[1]).toEqual({ lights: renders[0]!.lights, meshes: 1, shadows: false, background: null });
+  });
+
+  it("puts back what it changed, and draws nothing when nothing is on the layer", () => {
+    const { renders, renderer, world, mark, eye } = setup();
+    const { mask } = eye.layers;
+    drawLayerOver(renderer as unknown as THREE.WebGLRenderer, world, eye, LAYER);
+    expect([renderer.autoClear, renderer.shadowMap.autoUpdate, eye.layers.mask, world.background !== null]).toEqual([true, true, mask, true]);
+    mark.visible = false;
+    drawLayerOver(renderer as unknown as THREE.WebGLRenderer, world, eye, LAYER);
+    expect(renders).toHaveLength(1);
   });
 });

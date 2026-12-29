@@ -53,6 +53,26 @@ it("makes each hero available independently and gives the latest roster priority
   expect(characterModelStatus("owl")).toBe("ready");
 });
 
+it("holds the other champions' models while a match is on, never the match's own, and goes on after", async () => {
+  vi.useFakeTimers();
+  try {
+    const { preloadMatchCharacters, holdBackgroundModels } = await import("./characters.ts");
+    load.mockResolvedValue({ scene: new Group(), animations: [] });
+    let fighting = true;
+    holdBackgroundModels(() => fighting);
+    const match = preloadMatchCharacters(["pyra", "grakk"], ["hound"]);
+    await match.ready;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load.mock.calls.map(([url]) => url)).toEqual(["/characters/pyra.glb", "/characters/grakk.glb", "/characters/hound.glb", "/characters/grakk_axe.glb"]);
+    fighting = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    await match.background;
+    expect(load.mock.calls.length).toBeGreaterThan(20);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("starts all six heroes in a 3v3 roster before either companion", async () => {
   const { preloadMatchCharacters } = await import("./characters.ts");
   load.mockResolvedValue({ scene: new Group(), animations: [] });

@@ -324,6 +324,11 @@ export const solaraFx: ChampionFxFactory = (kit) => {
       }
       const held = new Set<number>();
       for (const u of c.state.units) {
+        if (u.kind === "champion" && u.champion === "solara") {
+          if (!hammers.has(u.id)) hammers.set(u.id, new Hammer(kit));
+          hammers.get(u.id)!.ready();
+          (stray ??= new Hammer(kit)).ready();
+        }
         if (!onField(u) || c.hidden.has(u.id)) continue;
         const { x, z } = c.pos(u);
         if (u.kind === "companion") {
@@ -364,11 +369,9 @@ export const solaraFx: ChampionFxFactory = (kit) => {
         if (pet?.dead && pet.respawn <= 0)
           draw("seal", x - 0.32 * Math.sin(u.face), 2.12 + h, z - 0.32 * Math.cos(u.face), 0.58, 0.84, 0, 0, u.face, -1.15);
         const charged = powerReady(u) && !u.dead && !u.unarmed;
-        let hammer = hammers.get(u.id);
-        if (!hammer) hammers.set(u.id, (hammer = new Hammer(kit)));
+        const hammer = hammers.get(u.id)!;
         const linger = Math.max(0, (lingers.get(u.id) ?? 0) - dt);
         lingers.set(u.id, linger);
-        if (!stray) stray = new Hammer(kit);
         held.add(u.id);
         if (u.unarmed) {
           // Out where she threw it (projectile above), or not on screen yet.

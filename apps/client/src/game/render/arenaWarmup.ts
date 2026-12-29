@@ -25,7 +25,7 @@ let warmup: ArenaWarmup | null = null;
  * same warm-up. `roster` is in the order the champions are to be warmed (the featured one first). A view draws on the
  * canvas only while `covered` says the title screen hides it; after that it still prepares, but draws nothing, so the
  * menu's demo is never drawn over. Its models load without taking a match's place (GameView `warmup`), and no arena
- * is begun once `allowed` says no (a match is loading: what is left is not worth its bandwidth and GPU). While `held`
+ * is begun or gone on with once `allowed` says no (a match is loading: what is left is not worth its bandwidth and GPU). While `held`
  * says so (another tab of the browser is in a room: the graphics card is that tab's match's, and every tab of a
  * browser draws through one GPU process), no arena is begun either, but the warm-up waits and goes on after; the title
  * screen is not kept up for it meanwhile.
@@ -60,7 +60,17 @@ export function warmArenas(
       // prepare() counts frames drawn: the first ones build what the scene shows from the start.
       let raf = 0;
       let time = 0;
+      let gone = false;
+      const go = (): void => {
+        if (gone) return;
+        gone = true;
+        cancelAnimationFrame(raf);
+        view.dispose();
+      };
       const frame = (): void => {
+        // A match is loading: this arena is dropped where it stands, or the rest of it would compile, and switch
+        // every material to the void and back (zone.ts), in that match's first seconds.
+        if (!allowed()) return go();
         view.drawn = covered();
         view.render(state, 1, 0, (time += 1 / 60), { x: 0, z: 0 }, 1 / 60);
         raf = requestAnimationFrame(frame);
@@ -71,8 +81,7 @@ export function warmArenas(
       } catch (e) {
         console.warn(`[arena warm-up] ${arena}`, e);
       } finally {
-        cancelAnimationFrame(raf);
-        view.dispose();
+        go();
       }
       share = (i + 1) / ARENA_IDS.length;
     }

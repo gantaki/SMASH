@@ -656,6 +656,19 @@ const loader = gltfLoader(new THREE.LoadingManager());
 const inFlight = new Map<string, Promise<void>>();
 let latestRoster = 0;
 
+let held: () => boolean = () => false;
+/** While the background models are held, they look again this often whether they may go on, in milliseconds. */
+const HOLD_POLL_MS = 1000;
+
+/**
+ * Holds the background download of the other champions' models while `when` says so (a match is on: App.tsx). A model
+ * is unpacked on the main thread, 20 to 90 ms each: twenty of them one after another were as many frozen frames in the
+ * first seconds of a fight. A match's own models are never held.
+ */
+export function holdBackgroundModels(when: () => boolean): void {
+  held = when;
+}
+
 export function characterModelStatus(id: string): "waiting" | "ready" | "unavailable" {
   const model = cache.get(id);
   if (model) return "ready";
@@ -714,6 +727,7 @@ export function preloadMatchCharacters(heroes: readonly string[], companions: re
   });
   const background = ready.then(async () => {
     for (const id of assetIds) {
+      while (held() && roster === latestRoster) await new Promise((resolve) => setTimeout(resolve, HOLD_POLL_MS));
       if (roster !== latestRoster) return;
       if (!wanted.has(id)) await loadCharacter(id);
     }
