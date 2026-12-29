@@ -32,6 +32,36 @@ export function finishPrograms(renderer: THREE.WebGLRenderer): void {
   for (const p of renderer.info.programs ?? []) (p as unknown as { getUniforms(): unknown }).getUniforms();
 }
 
+/** How often programs being compiled in the background are asked whether they are ready, in milliseconds. */
+const READY_POLL_MS = 10;
+
+/** A program as three.js keeps it (WebGLProgram): isReady asks the GPU without waiting for it. */
+interface GpuProgram {
+  isReady(): boolean;
+}
+
+/** Every program these materials have been given, all their variants (instanced and not, in the void and out of it). */
+function programsOf(renderer: THREE.WebGLRenderer, materials: Iterable<THREE.Material>): Set<GpuProgram> {
+  const properties = (renderer as unknown as { properties: { get(m: THREE.Material): { programs?: Map<string, GpuProgram> } } }).properties;
+  const out = new Set<GpuProgram>();
+  for (const m of materials) for (const p of properties.get(m).programs?.values() ?? []) out.add(p);
+  return out;
+}
+
+/**
+ * Resolves once all of these programs are ready, asking the GPU without waiting for it. In place of three.js's
+ * compileAsync, which asks after the one program each material has at the time: a material switched meanwhile (to the
+ * void and back, or drawn by the frame behind the loading screen) answered for another of its programs, ready long ago,
+ * and the warm-up ended with hundreds still compiling.
+ */
+async function programsReady(programs: Set<GpuProgram>, alive: () => boolean = () => true): Promise<void> {
+  for (;;) {
+    for (const p of programs) if (p.isReady()) programs.delete(p);
+    if (programs.size === 0 || !alive()) return;
+    await new Promise((resolve) => setTimeout(resolve, READY_POLL_MS));
+  }
+}
+
 /** What a compile is done under, and for how long it is worth doing (compileInSlices). */
 export interface SliceOptions {
   /** Sets what the programs are compiled for (sudden death's void, zone.ts) and returns what puts it back. */
@@ -78,7 +108,7 @@ export function holdCompiles(when: () => boolean): void {
 
 /**
  * Compiles the programs of `root`, in the light of `scene`, and keeps them (with `kept`). Where the GPU compiles in the
- * background (KHR_parallel_shader_compile) that is compileAsync, all at once. Where it does not (Firefox, Safari, a
+ * background (KHR_parallel_shader_compile) they are handed out all at once and waited for (programsReady). Where it does not (Firefox, Safari, a
  * software renderer), three.js hands the GPU every program at once and the first call that needs one of them waits
  * for all of them on the main thread: a page frozen for seconds on a good GPU, for over a minute in software beside
  * another tab's fight, the loading screen's own limit included. So it goes a few programs at a time (as many as the
@@ -98,10 +128,11 @@ export async function compileInSlices(
   if (!programs || renderer.extensions.has("KHR_parallel_shader_compile")) {
     if (!(await mayCompile(opts))) return;
     const undo = opts.under?.();
-    const done = renderer.compileAsync(root, camera, scene);
+    const materials = renderer.compile(root, camera, scene);
+    const made = programsOf(renderer, materials);
     if (kept) keepPrograms(renderer, kept);
     undo?.();
-    await done;
+    await programsReady(made, opts.alive);
     return;
   }
   const drawn: THREE.Object3D[] = [];
@@ -133,6 +164,35 @@ export async function compileInSlices(
       release();
     }
   }
+}
+
+/**
+ * Draws what of `scene` is on `layer` again over the frame just drawn, without its background, and nothing when nothing
+ * visible is on it. The scene's lights are put on the layer too. three.js keeps one count of lights a scene, part of every
+ * lit program's key: a pass that sees none resets it, so the shadows drawn next were compiled again for no lights in
+ * the middle of the fight, and every lit material looked its program up twice a frame for as long as the pass went on
+ * (Atrax's Frenzy). The shadows are the frame's own, not drawn again.
+ */
+export function drawLayerOver(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, layer: number): void {
+  let any = false;
+  scene.traverseVisible((o) => {
+    if ((o as THREE.Light).isLight) o.layers.enable(layer);
+    else if (o.layers.isEnabled(layer)) any = true;
+  });
+  if (!any) return;
+  const auto = renderer.autoClear;
+  const shadows = renderer.shadowMap.autoUpdate;
+  const mask = camera.layers.mask;
+  const background = scene.background;
+  renderer.autoClear = false;
+  renderer.shadowMap.autoUpdate = false;
+  camera.layers.set(layer);
+  scene.background = null;
+  renderer.render(scene, camera);
+  scene.background = background;
+  camera.layers.mask = mask;
+  renderer.shadowMap.autoUpdate = shadows;
+  renderer.autoClear = auto;
 }
 
 /** The layer the objects of a slice of drawOnce are put on: nothing else in the game uses it. */
@@ -219,14 +279,14 @@ const DRAW_LOT = 32;
 /** A geometry of this many vertices goes up on its own account, whatever else is drawn like it. */
 const OWN_UPLOAD = 1000;
 
-/** What two objects share when drawing one readies the GPU for the other: program, vertex format, shadow. Null: nothing to draw. */
+/** What two objects share when drawing one readies the GPU for the other: program, how it is blended (part of the pipeline on Metal), vertex format, shadow. Null: nothing to draw. */
 function drawKey(renderer: THREE.WebGLRenderer, o: THREE.Object3D): string | null {
   const mesh = o as THREE.Mesh;
   if (!mesh.material) return null;
   const properties = (renderer as unknown as { properties: { get(m: THREE.Material): { currentProgram?: { id: number } } } }).properties;
-  const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => `${properties.get(m).currentProgram?.id ?? m.uuid}:${m.side}:${m.blending}`);
+  const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => `${properties.get(m).currentProgram?.id ?? m.uuid}:${m.side}:${m.blending}:${m.blendSrc}:${m.blendDst}:${m.blendEquation}:${m.premultipliedAlpha}:${m.colorWrite}`);
   const g = mesh.geometry as THREE.BufferGeometry | undefined;
-  const format = g?.attributes ? Object.entries(g.attributes).map(([name, a]) => `${name}${a.itemSize}${a.array.constructor.name}`).join() : "";
+  const format = g?.attributes ? Object.entries(g.attributes).map(([name, a]) => `${name}${a.itemSize}${a.array.constructor.name}${a.normalized}`).join() : "";
   const own = (g?.attributes?.position?.count ?? 0) >= OWN_UPLOAD ? g!.uuid : "";
   return [o.type, mats.join(), format, own, mesh.castShadow, !!(o as THREE.InstancedMesh).isInstancedMesh].join("|");
 }

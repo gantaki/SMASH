@@ -65,6 +65,7 @@ import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, fainterLook, type Pose, type VeilLook } from "./Units.ts";
 import { anchorLine } from "./anchorLay.ts";
+import { MATCH_LOAD_MAX_S } from "../matchLoading.ts";
 import { characterModelStatus, loadCharacters, preloadMatchCharacters, propModel, propsOf } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
@@ -194,16 +195,19 @@ export class GameView {
    * the warm-up (tools/perf/cast_programs.cjs) waits for this, not for the fight.
    */
   prepared = false;
-  /** Every file the fight needs is in: what is left of prepare() is this machine's own work (Game.load). */
-  filesIn = false;
   /** What takes away the views built only to be warmed (warmAside), held until they have been drawn once; null: at once. */
   private asides: (() => void)[] | null = null;
   /** The scene's programs are compiled: no frame is drawn before (the first would compile them all at once). */
   private sceneCompiled = false;
+  /**
+   * Behind the loading screen (it hides the canvas) no frame is drawn until every warm-up has compiled: a frame drawing
+   * one thing whose program is not ready holds the page until the GPU is through all it was handed before it.
+   */
+  private compilingAll = false;
   /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
   private readonly compiling: Promise<unknown>[] = [];
-  /** The Spine sheets loaded and warmed (or failed). */
-  private readonly spineReady: Promise<unknown>;
+  /** The Spine sheets loaded (or failed); their warm-up is one of `compiling` from then on. */
+  private readonly spineIn: Promise<unknown>;
   /** The glTF models loaded and swapped in for the placeholders (or failed). */
   readonly modelsReady: Promise<void>;
   /** Frames drawn so far, and who waits for the next one. */
@@ -395,6 +399,7 @@ export class GameView {
     this.objectives = new ObjectivesView(viewerTeam, this.turned, this.reducedMotion);
     this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
+    this.compiling.push(this.fog.compile(this.keptPrograms, this.alive));
     // Every code effect's shaders compiled in the background now, and kept for the session: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
     const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state), this.alive, [this.fx.warmViews(state)]);
@@ -449,11 +454,13 @@ export class GameView {
       this.flights.set(p.id, { hit: vfx.hit, dx, dz, size: p.visual.size });
       return this.spine.hold(vfx.loop, p.id, this.camera, x, z, dx, dz, coreScale(vfx.loop, p.visual.size));
     };
-    this.spineReady = this.spine
+    this.spineIn = this.spine
       .load()
       .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
       // What loaded compiles and uploads now, not on the first effect played.
-      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene, this.alive)));
+      .then(() => {
+        if (!this.disposed) this.compiling.push(this.spine.warm(this.renderer, this.camera, scene, this.alive));
+      });
 
     this.applySettings();
     this.unsubscribe = settings.subscribe(() => this.applySettings());
@@ -483,25 +490,34 @@ export class GameView {
    * place of their placeholders, the Spine sheets, every texture three.js is fetching, each warm-up's shaders
    * compiled, and a last pass over the whole scene (hidden things included) once all of that is in. Draw frames
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
+   * Files are waited for MATCH_LOAD_MAX_S at most: one that is stuck must not keep the rest from being compiled. What
+   * is compiled and drawn after them is waited for to its end; it is Game.load that gives up on it, if anybody does.
    * `drawAll`: everything is drawn once at the end (drawOnce), by default wherever there is a GPU to ready for it.
    */
   async prepare(onProgress: (share: number) => void = () => {}, drawAll = !drawnInSoftware(this.renderer)): Promise<void> {
     const drawing = drawAll && this.drawn && !this.warmup;
     if (drawing) this.asides = [];
-    const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
-    const total = steps.length + 2;
+    this.compilingAll = !this.warmup;
+    const files: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineIn, loadsSettled()];
+    const total = files.length + 4;
     let done = 0;
     const tick = () => onProgress(Math.min(1, ++done / total));
-    await Promise.all(steps.map((p) => p.then(tick)));
-    // What came in meanwhile (a model, a picture) may have started loading more, and its views compile too.
-    await loadsSettled();
-    this.filesIn = true;
-    await Promise.all(this.compiling);
+    // What came in meanwhile (a model, a picture) may have started loading more.
+    const filesIn = Promise.all(files.map((p) => p.then(tick))).then(loadsSettled);
+    await Promise.race([filesIn, new Promise((r) => setTimeout(r, MATCH_LOAD_MAX_S * 1000))]);
+    await this.nextFrames(2);
+    tick();
+    // Every warm-up, those that the files and the frames above started included.
+    for (let seen = -1; seen !== this.compiling.length; ) {
+      seen = this.compiling.length;
+      await Promise.all(this.compiling);
+    }
     tick();
     if (this.disposed) return;
     // The whole scene once more, with everything in: every program and every texture the fight starts with.
     this.hiddenWarm = false;
     await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { alive: this.alive });
+    if (this.disposed) return;
     // Frenzy's passes drawn once over the frame (FrenzySight.ts): their programs, and the red one for every champion's
     // model, compiled now and not on the frame it is cast. Before the void's: a handful of programs that a fight can
     // need before its sudden death, and the void's warm-up is the longest step, the one the loading screen's maximum
@@ -516,9 +532,11 @@ export class GameView {
     const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms, { under, alive: this.alive })];
     if (this.warm) voided.push(compileInSlices(this.renderer, this.warm, this.camera, this.scene, this.keptPrograms, { under, alive: this.alive }).catch((e: unknown) => console.warn("[void warm-up]", e)));
     await Promise.all(voided);
+    tick();
     if (this.disposed) return;
     // Every program checked and its uniforms looked up now, not on the frame that first draws with it (vfx/warm.ts).
     finishPrograms(this.renderer);
+    this.compilingAll = false;
     // And everything drawn once, out of the void and in it; the champions see-through as well (veiled, or melting in the
     // void). Not for the title screen's round of the arenas: that is many times over what one match shows.
     if (drawing) {
@@ -552,6 +570,8 @@ export class GameView {
 
   /** The fight starts: the champions speak from now on. */
   begin(): void {
+    // (Begun before the warm-up is over, on a machine too slow for the loading screen's maximum: it is drawn all the same.)
+    this.compilingAll = false;
     if (this.voice || !this.voiceDirector || this.disposed) return;
     this.voice = new MatchVoice(
       this.voiceDirector,
@@ -565,8 +585,9 @@ export class GameView {
     );
   }
 
-  /** Resolves after `n` more frames are drawn. */
+  /** Resolves after `n` more frames are drawn; at once in a hidden tab, which draws none and must not hold the match. */
   private nextFrames(n: number): Promise<void> {
+    if (document.hidden) return Promise.resolve();
     const until = this.framesDrawn + n;
     return new Promise((resolve) => {
       const wait = () => (this.disposed || this.framesDrawn >= until ? resolve() : this.frameWaiters.push(wait));
@@ -1248,7 +1269,7 @@ export class GameView {
   /** Draws the frame, and what the player's settings lay over it. */
   private present(): void {
     const { renderer, timer } = this;
-    if (!this.drawn || !this.sceneCompiled) {
+    if (!this.drawn || !this.sceneCompiled || this.compilingAll) {
       keepPrograms(renderer, this.keptPrograms);
       return;
     }

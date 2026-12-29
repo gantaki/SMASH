@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { ArenaShape } from "@smash/content";
 import { blocksSight, overWalls, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard, freeMaterial } from "./gfx.ts";
+import { compileInSlices } from "./programs.ts";
 
 // Enough for the arena's walls and everything four Kroms can have standing at once (a Colosseum is ten pieces, plus
 // two raised walls each): 6 + 4 × 12 = 54. Past the limit the nearest blockers to the eyes are drawn first.
@@ -189,6 +190,8 @@ export class Fog {
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
   private readonly ghosts: Ghost[] = [];
   private level = 0;
+  /** The mask's programs are compiled (`compile`): it is not drawn before, or that frame would wait for them. */
+  private ready = false;
 
   /** `shape`: the arena wall's outline, which the sheet of fog covers. */
   constructor(
@@ -263,6 +266,23 @@ export class Fog {
     this.group.add(this.sheet);
   }
 
+  /**
+   * Compiles the mask's programs, which are drawn in a scene of their own that no other warm-up reaches (and are others
+   * for every size of a team). Into the mask, not the screen: what is drawn into is part of a program's key.
+   */
+  async compile(kept: WeakSet<object>, alive: () => boolean): Promise<void> {
+    const r = this.renderer;
+    const passes = new THREE.Group();
+    for (const m of [this.maskMat, this.blurMat]) passes.add(new THREE.Mesh(this.quad.geometry, m));
+    const under = (): (() => void) => {
+      const before = r.getRenderTarget();
+      r.setRenderTarget(this.maskA);
+      return () => r.setRenderTarget(before);
+    };
+    await compileInSlices(r, passes, this.quadCamera, this.quadScene, kept, { under, alive });
+    this.ready = true;
+  }
+
   /** The three passes of the mask: who sees what, blurred across, blurred down. */
   private drawMask(): void {
     const r = this.renderer;
@@ -326,7 +346,7 @@ export class Fog {
       }
       m.uBoxCount!.value = nb;
       m.uCircleCount!.value = nc;
-      this.drawMask();
+      if (this.ready) this.drawMask();
     }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i]!;

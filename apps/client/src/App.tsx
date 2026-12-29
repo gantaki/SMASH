@@ -7,7 +7,7 @@ import { teamOfSlot } from "@smash/sim";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
-import { loadCharacters } from "./game/render/characters.ts";
+import { holdBackgroundModels, loadCharacters } from "./game/render/characters.ts";
 import { holdCompiles } from "./game/render/programs.ts";
 import { dropStage } from "./game/render/stage.ts";
 import { MATCH_PORTRAIT_WAIT_S, lineupFor, roomPicks, type Lineup } from "./game/matchLoading.ts";
@@ -174,6 +174,8 @@ export function App() {
   // that match would wait behind each program on the GPU all tabs share, and where it cannot compile in the background
   // this tab would freeze too.
   useEffect(() => holdCompiles(() => inMenu.current && roomInAnotherTab()), []);
+  // The other champions' models come in behind the menu only: unpacking one in a fight is a frozen frame.
+  useEffect(() => holdBackgroundModels(() => !inMenu.current), []);
   const lobbyRoom = online.lobby?.room ?? null;
   const roomPick = lobbyRoom ? online.me.champion : null;
   useEffect(() => {

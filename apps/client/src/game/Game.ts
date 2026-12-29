@@ -263,9 +263,9 @@ export class Game {
         view = share;
         if (!this.disposed) this.opts.onLoadProgress?.(view * 0.9);
       }),
-      this.opts.audio.settled(),
+      Promise.race([this.opts.audio.settled(), sleep(MATCH_LOAD_MAX_S)]),
     ]).then(() => !this.disposed && this.opts.onLoadProgress?.(1));
-    await Promise.race([work, sleep(MATCH_LOAD_MAX_S).then(() => (this.view.filesIn ? sleep(MATCH_COMPILE_MAX_S) : undefined))]);
+    await Promise.race([work, sleep(MATCH_LOAD_MAX_S + MATCH_COMPILE_MAX_S)]);
     const waited = (performance.now() - started) / 1000;
     if (waited < MATCH_LOAD_MIN_S) await sleep(MATCH_LOAD_MIN_S - waited);
     if (this.disposed || this.begun) return;
