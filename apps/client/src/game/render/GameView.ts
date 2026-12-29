@@ -2,7 +2,7 @@
 // It never mutates sim state (architecture rule 4).
 
 import * as THREE from "three";
-import { OBSTACLES, STATUSES, abilityById, arena, exBaseOf, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { OBSTACLES, STATUSES, abilityById, arena, exBaseOf, getChampion, rules, type Ability, type AbilitySlot } from "@smash/content";
 import { drawsWindUp, isBasicAttack, privateCast } from "./telegraph.ts";
 import { showsDamageNumber } from "./damageNumbers.ts";
 import {
@@ -38,6 +38,7 @@ import {
   outsideZone,
 } from "@smash/sim";
 import { placeSound, type SoundFocus } from "../../audio/mix.ts";
+import { arpeggioCue, chordCues, toneCue } from "../../audio/tune.ts";
 import { soundFocus } from "./soundFocus.ts";
 import type { AudioEngine, PlayOptions } from "../../audio/AudioEngine.ts";
 import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
@@ -159,6 +160,9 @@ function inVoid(on: boolean): () => () => void {
     return () => setVoid(was);
   };
 }
+
+/** A shot whose landings are heard as the tones of a tune (`tone`, `chainHit`), with no plain hit under them. */
+const playsTones = (a: Ability | undefined): boolean => a?.kind === "projectile" && (!!a.melody || !!a.jump?.chain);
 
 export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
@@ -1896,7 +1900,7 @@ export class GameView {
                 if (!group) this.quillContacts.set(salvo, { tick: state.tick, count: 1, x: e.x, z: e.z, owner: e.owner, focus: focus(e.owner) });
                 else if (group.count) group.count++;
               }
-            } else if (!a?.sfx?.championHit && a?.id !== "quill.quillSpray" && a?.id !== "lune.moonshard" && a?.id !== "latch.dragline" && a?.kind !== "bristle") {
+            } else if (!a?.sfx?.championHit && !playsTones(a) && a?.id !== "quill.quillSpray" && a?.id !== "lune.moonshard" && a?.id !== "latch.dragline" && a?.kind !== "bristle") {
               this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8, e.owner, focus(e.owner));
             }
           } else if (e.reason === "split") {
@@ -2640,6 +2644,30 @@ export class GameView {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
           p.emit(e.x, 1.6, e.z, { n: 18, spd: 5, dx: e.dx, dz: e.dz, cone: 0.5, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 0.45, size: 0.4 });
+          break;
+        }
+        case "tone": {
+          // A note of a tune landed: its tone, higher with every one in a row. Never where the viewer does not see the target.
+          const target = e.target === -1 ? undefined : unit(e.target);
+          if (target && this.unseen(state, target)) break;
+          this.sound(toneCue(e.hits), e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "melodyEnd": {
+          const u = unit(e.unit);
+          if (u && !this.unseen(state, u)) this.sound("trill_mute", e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "chord":
+          // Over the shot's own voice: one more for each tone it plays.
+          for (const cue of chordCues(e.tones)) this.sound(cue, e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        case "chainHit": {
+          const target = e.target === -1 ? undefined : unit(e.target);
+          if (target && this.unseen(state, target)) break;
+          const a = abilityById(e.abilityId);
+          const hits = a?.kind === "projectile" ? (a.jump?.chain?.hits ?? 1) : 1;
+          this.sound(arpeggioCue(e.hit, hits), e.x, e.z, 1, e.unit, focus(e.unit));
           break;
         }
         case "shotJump": {

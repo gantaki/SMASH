@@ -108,7 +108,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     epithet: tKey("The Fiddler of Fate"),
     group: "support",
     weakness: tKey("An ally in the way takes the note meant for an enemy."),
-    pair: ["e", "primary", tKey("Slow enemy cooldowns, then add time with a note.")],
+    pair: ["primary", "secondary", tKey("Land three notes in a row, then play them as one full chord.")],
     advanced: ["e", "primary", tKey("Slow cooldowns near the Fork. Shoot through it to push.")],
   },
   haul: {

@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { arenaShape, obstaclePenetration, onField, wallDistance, type MatchState, type Projectile, type SimEvent, type Unit } from "@smash/sim";
 import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
+import { isChord } from "./codes.ts";
 import { Engine, UP, V, easeOut } from "./engine.ts";
 import { GLYPH, SHOT_Y, Trails, aimStrip, type Trail } from "./parts.ts";
 
@@ -108,7 +109,7 @@ export class Note {
     const d = f.dist;
     const { e } = this;
     const bob = 0.05 * Math.sin(d * 2.6);
-    if (p.abilityId === "trill.aria") {
+    if (isChord(p.abilityId)) {
       e.note(_b.copy(head).addScaledVector(UP, bob), NOTE.fly * 1.22, 1, .14, -.14, GLYPH.chord);
       for (const side of [-1, 1]) {
         const h = .31 + .075 * Math.cos(d * 2);

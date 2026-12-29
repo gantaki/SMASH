@@ -80,7 +80,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Turn a foe into a frog and drive them into a wall with the wave.": "Преврати врага в лягушку и прижми волной к стене.",
   "Catch shots in the fold, then fire a dart through the gates.": "Поймай выстрелы складкой и пусти дротик через врата.",
   "An ally in the way takes the note meant for an enemy.": "Нота попадёт в союзника, если он стоит на линии огня.",
-  "Slow enemy cooldowns, then add time with a note.": "Замедли перезарядку врага и продли её нотой.",
+  "Land three notes in a row, then play them as one full chord.": "Попади тремя нотами подряд и сыграй их одним полным аккордом.",
   "Slow cooldowns near the Fork. Shoot through it to push.": "Замедли откаты у камертона. Стреляй сквозь него, чтобы оттолкнуть.",
   "If the harpoon misses, his gaff has very little reach.": "После промаха гарпуном до врага трудно достать багром.",
   "Stop escapes with the rope, then pull the foe in.": "Лиши врага рывков верёвкой и притяни гарпуном.",

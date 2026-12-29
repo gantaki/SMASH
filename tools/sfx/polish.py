@@ -39,7 +39,7 @@ Sound("blubber", .38).tone(0, 250, 83, .102).tone(.072, 98, 187, .08, .65).air(0
 # Trill uses one tuning. Zari has a pluck, a tightening thread and a short snap.
 Sound("flutter", .37).air(0, 630, 2950, .064).air(.06, 860, 5400, .063).bell(.042, 880, .068, .48).save()
 Sound("allegro", .49).bell(0, 440, .11).bell(.046, 659.25, .11).bell(.092, 880, .132, .71).air(0, 770, 4100, .055).save()
-Sound("aria", .45).bell(0, 329.63, .14).bell(.032, 493.88, .13).air(0, 500, 3100, .086).save()
+# (Aria is with the tune it plays: melody.py.)
 Sound("pluck", .27).tone(0, 460, 390, .059).tone(0, 1260, 1175, .038, .41).air(0, 2100, 6900, .024, 1.45).save()
 Sound("thread_pull", .34).tone(0, 244, 690, .091, .41).air(0, 650, 3500, .069).air(.044, 2400, 6200, .047, .71).save()
 Sound("thread_snap", .25).air(0, 1600, 7400, .019, 1.8, .001).tone(0, 670, 187, .046).air(.024, 430, 2300, .03, 1.45).save()

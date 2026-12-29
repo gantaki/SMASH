@@ -30,6 +30,7 @@ import {
   type StatusSpec,
   type TetherSpec,
   type Tuning,
+  type ChainSpec,
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
@@ -401,6 +402,11 @@ export interface ChampionUnit extends UnitBase {
    */
   streak: { target: number; count: number; tick: number };
   /**
+   * The tune its basic attack's hits in a row have made (ProjectileAbility.melody, melody.ts): how many hits (more than
+   * the tones that count, so the tune can go on), and the seconds left to land the next one.
+   */
+  melody: { hits: number; time: number };
+  /**
    * Its hunter's whistle is open (the `pounce` command's `whistle`): the command key again sends it to a new point.
    * The seconds left of the window.
    */
@@ -721,6 +727,15 @@ export interface Projectile {
   stopsOnAlly: boolean;
   /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump); 0: none. */
   jump: number;
+  /** It goes on jumping where it lands (ProjectileAbility.jump.chain). */
+  chain?: ChainSpec;
+  /**
+   * In the middle of such a jump: on its way to `to` (a unit's id, -1 the orb), there in `left` seconds, over everything
+   * on the floor. It will be landing number `hit`; `struck` are the ones it has struck so far, the last one last.
+   */
+  hop?: { to: number; left: number; hit: number; struck: number[] };
+  /** It has landed on somebody, or rung its owner's fork: for a shot of a tune (ProjectileAbility.melody), no miss. */
+  sounded?: boolean;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
    * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
@@ -1341,6 +1356,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     reel: null,
     recast: null,
     streak: { target: -1, count: 0, tick: 0 },
+    melody: { hits: 0, time: 0 },
     whistle: null,
     recent: [],
     past: [],

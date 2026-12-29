@@ -234,7 +234,7 @@ describe("champion content", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
         // An EX's own timer belongs to the EX.
         for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
-        expect(withEx, c.id).toHaveLength(c.id === "ferro" ? 2 : 1);
+        expect(withEx, c.id).toHaveLength(["ferro", "trill"].includes(c.id) ? 2 : 1);
         expect(withEx.filter(slot => !c.abilities[slot]!.ex!.shiftOnly)).toHaveLength(1);
         for (const slot of withEx) {
           const base = c.abilities[slot]!;

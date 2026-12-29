@@ -11,7 +11,7 @@ import type { Projectile, SimEvent } from "@smash/sim";
 import type { ChampionFxFactory, FxCtx } from "../kits.ts";
 import { Allegro } from "./Allegro.ts";
 import { Aria } from "./Aria.ts";
-import { abilityWithCode, trillCode, type TrillCode } from "./codes.ts";
+import { abilityWithCode, isChord, trillCode, type TrillCode } from "./codes.ts";
 import { Engine } from "./engine.ts";
 import { Flutter } from "./Flutter.ts";
 import { ForkFx } from "./Fork.ts";
@@ -56,7 +56,7 @@ export const trillFx: ChampionFxFactory = (kit) => {
     event(e: SimEvent, c: FxCtx): void {
       switch (e.t) {
         case "shotJump":
-          if (e.abilityId === "trill.aria") jump(e, c);
+          if (isChord(e.abilityId)) jump(e, c);
           return;
         case "companionStand":
           if (fork.owns(c.state, e.unit)) fork.stand(e, c);
@@ -135,7 +135,7 @@ export const trillFx: ChampionFxFactory = (kit) => {
     cast(unit: number, x: number, z: number, dx: number, dz: number, a: Ability, k: number, c: FxCtx, dt: number): void {
       switch (trillCode(a.id)) {
         case "trill_note":
-          note.cast(c, unit, x, z, dx, dz, k, a.id === "trill.aria");
+          note.cast(c, unit, x, z, dx, dz, k, isChord(a.id));
           break;
         case "trill_aria":
           if (a.kind === "groundAoe") aria.cast(c, unit, x, z, dx, dz, a, k, dt);

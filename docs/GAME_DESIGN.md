@@ -498,8 +498,9 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 **Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
 [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-- **One EX per champion, two for Ferro**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
-  are paid with energy already. F casts Crosscut for Ferro. Remanence uses Shift + Space.
+- **One EX per champion, two for Ferro and Trill**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
+  are paid with energy already. F casts the one on RMB for both (Crosscut, Arpeggio); the one on Space
+  (Remanence, Sforzando) is Shift + Space only.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -528,6 +529,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage and a steady 50% slow for 1 s, without a stun |
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
+| Trill | Shift + RMB | **Arpeggio** | Aria goes on jumping between enemies and allies, three landings at most: 16 / 12 / 8 damage or 14 / 10 / 6 health |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
 | Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 14 shield for nearby allies and herself |

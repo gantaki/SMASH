@@ -150,6 +150,17 @@ export type SimEvent =
    * other side: an ally (`ally`) healed, or an enemy struck. -1 is the orb, everyone's enemy (it is jumped off and to).
    */
   | { t: "shotJump"; from: number; to: number; ally: boolean; abilityId: string }
+  /**
+   * A shot that goes on jumping (ChainSpec) landed on `target` (-1 the orb) at (x, z), an ally (`ally`) or not: its
+   * landing number `hit`, of champion `unit`'s.
+   */
+  | { t: "chainHit"; unit: number; target: number; hit: number; ally: boolean; x: number; z: number; abilityId: string }
+  /** A shot of champion `unit`'s tune (ProjectileAbility.melody) landed on `target` (-1 the orb): `hits` in a row now. */
+  | { t: "tone"; unit: number; target: number; hits: number; x: number; z: number }
+  /** Champion `unit`'s tune ended with `tones` held: a shot landed on nobody, or too long passed. */
+  | { t: "melodyEnd"; unit: number; tones: number; x: number; z: number }
+  /** Champion `unit` fired its chord with `tones` of its tune in it (ProjectileAbility.chord). */
+  | { t: "chord"; unit: number; tones: number; x: number; z: number }
   | { t: "cloudTouch"; id: number; unit: number; ally: boolean; x: number; z: number; radius: number; abilityId: string }
   /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
   | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string; landing?: boolean }

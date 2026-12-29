@@ -1,6 +1,6 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { abilityById, BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { abilityById, BODY_IMPACT, COOLDOWN_SLOTS, type ChainSpec, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, movable, nudgeBarrel, pull, pushCrates, shoveOrb, targetPos, type Target } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
@@ -13,6 +13,7 @@ import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
+import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
 import { feedSpirit, spiritEnemyHost, spiritHolds } from "./spirit.ts";
@@ -53,6 +54,8 @@ export interface ProjectileOptions {
   stopsOnAlly?: boolean;
   /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump). */
   jump?: number;
+  /** It goes on jumping from there (ProjectileAbility.jump.chain). */
+  chain?: ChainSpec;
   /** A shot only allies catch (Projectile.encore). */
   encore?: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number };
 }
@@ -114,6 +117,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
     jump: opts.jump ?? 0,
+    ...(opts.chain ? { chain: opts.chain } : {}),
     encore: opts.encore ?? null,
   };
   // Fired from up on a wall (status `perch`): it starts over that wall, not in it.
@@ -202,6 +206,7 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { 
     const owner = unitById(ctx.state, p.owner);
     if (owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p);
   }
+  endTone(ctx, p);
   ctx.state.projectiles.splice(index, 1);
   const quillHit = quillTarget === undefined ? {} : { quillHit: { salvo: p.salvo, target: quillTarget } };
   ctx.events.push({ t: "projectileEnd", id: p.id, ...quillHit, ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, ...(typeof reason === "string" ? { reason } : { reason: "swallowed" as const, well: reason.well }), heavy: !!p.visual.heavy, owner: p.owner, abilityId: p.abilityId, team: p.team });
@@ -470,6 +475,11 @@ export function updateProjectiles(ctx: Ctx): void {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    // In the middle of a jump it is over everything: nothing on the way stops it, turns it or takes it in.
+    if (p.hop) {
+      flyHop(ctx, p, i);
+      continue;
+    }
     const suspended = holdingDisc(ctx, p);
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
@@ -609,6 +619,7 @@ export function updateProjectiles(ctx: Ctx): void {
       } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
         // its volley) does this once.
+        if (inter.kind === "ring") p.sounded = true;
         const went =
           inter.kind === "nudge"
             ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false })
@@ -730,10 +741,12 @@ export function updateProjectiles(ctx: Ctx): void {
         // What the ally is waiting for comes that much sooner (ProjectileAbility.allyCooldown).
         if (p.allyCooldown > 0) for (const s of COOLDOWN_SLOTS) a.cooldowns[s] = Math.max(0, a.cooldowns[s] - p.allyCooldown);
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
+        addTone(ctx, p, a.id, a.x, a.z);
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
         if (p.stopsOnAlly) {
           // On to the nearest enemy (ProjectileAbility.jump).
-          if (p.jump > 0) jumpToEnemy(ctx, p, a, owner ?? credit ?? null);
+          if (p.chain) chainOn(ctx, p, a);
+          else if (p.jump > 0) jumpToEnemy(ctx, p, a, owner ?? credit ?? null);
           stopped = true;
           break;
         }
@@ -804,6 +817,8 @@ export function updateProjectiles(ctx: Ctx): void {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
       }
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // A tone of a tune (ProjectileAbility.melody).
+      if (landed) addTone(ctx, p, key, pos.x, pos.z);
       // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
@@ -824,7 +839,8 @@ export function updateProjectiles(ctx: Ctx): void {
       // A line that hit somebody reels its caster in to them.
       if (landed && p.tether) reelToTarget(ctx, p, t);
       // On to the most hurt ally (ProjectileAbility.jump): off an enemy champion (or what passes for one, a double) or the orb.
-      if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
+      if (landed && p.chain) chainOn(ctx, p, t);
+      else if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less. A raised shield stops it.
       const shielded = !landed && t !== "orb" && t.kind === "champion" && inBlockArc(t, { from: origin });
       if ((pierces(p) || p.disc) && !shielded) {
@@ -887,7 +903,105 @@ function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit |
     }
   }
   if (!to) return;
-  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, p.abilityId ? { ability: p.abilityId, release: p.release } : {})) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
+  // (A shot still: a maw or a shield that answers a blow struck on it does not answer him.)
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, { shot: true, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) })) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
+}
+
+/**
+ * A shot that goes on jumping (ChainSpec) has landed on `from`: on it goes, weaker, unless that was its last landing or
+ * nobody is within its jump. To a champion of the other side if it can, one it has not struck yet before one it has;
+ * else to the orb or a companion of the other side, else to somebody of the same side, those only once. Of friends the
+ * one who has lost the most health, of enemies the nearest.
+ */
+function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
+  const { state } = ctx;
+  const chain = p.chain!;
+  const at = targetPos(ctx, from);
+  const key = targetKey(from);
+  const friend = from !== "orb" && from.team === p.team;
+  const hit = p.hop?.hit ?? 1;
+  ctx.events.push({ t: "chainHit", unit: p.credit, target: key, hit, ally: friend, x: at.x, z: at.z, abilityId: p.abilityId ?? "" });
+  if (hit >= chain.hits || state.phase !== "fight") return;
+  const struck = [...(p.hop?.struck ?? []), key];
+  const far = (t: Target) => Math.hypot(targetPos(ctx, t).x - at.x, targetPos(ctx, t).z - at.z);
+  const rankOf = (t: Target): number => {
+    const k = targetKey(t);
+    const across = (t !== "orb" && t.team === p.team) !== friend;
+    const fighter = t !== "orb" && seemsChampion(state, t);
+    if (across && fighter) return struck.includes(k) ? 1 : 0;
+    if (struck.includes(k)) return Infinity;
+    return (across ? 2 : 3) + (fighter ? 0 : 0.5);
+  };
+  // The orb has no side: it is struck as an enemy is, and jumped to as one.
+  const all: Target[] = [...hittables(ctx, p.team), ...champions(state).filter((a) => a.team === p.team && onField(a))];
+  const near = all
+    .filter((t) => targetKey(t) !== key && far(t) < p.jump + targetPos(ctx, t).radius)
+    .map((t) => ({ t, rank: rankOf(t), by: t !== "orb" && t.team === p.team && t.kind === "champion" ? t.hp / t.maxHp - 1 : far(t) }))
+    .filter((c) => c.rank < Infinity)
+    .sort((a, b) => a.rank - b.rank || a.by - b.by || targetKey(a.t) - targetKey(b.t));
+  const to = near[0]?.t;
+  if (!to) return;
+  const aim = targetPos(ctx, to);
+  const next: Projectile = {
+    ...p,
+    id: state.nextId++,
+    x: at.x,
+    z: at.z,
+    vx: (aim.x - at.x) / chain.time,
+    vz: (aim.z - at.z) / chain.time,
+    dist: 0,
+    age: 0,
+    hits: [],
+    helped: [],
+    passed: [],
+    onHit: { ...p.onHit, damage: Math.max(0, p.onHit.damage - chain.damageLoss) },
+    allyHeal: Math.max(0, p.allyHeal - chain.healLoss),
+    hop: { to: targetKey(to), left: chain.time, hit: hit + 1, struck },
+  };
+  state.projectiles.push(next);
+  ctx.events.push({ t: "projectileSpawn", id: next.id, owner: next.owner, abilityId: next.abilityId, x: next.x, z: next.z });
+  ctx.events.push({ t: "shotJump", from: key, to: targetKey(to), ally: to !== "orb" && to.team === p.team, abilityId: p.abilityId ?? "" });
+}
+
+/** One tick of a jump of such a shot: it follows whom it jumped to, and lands on them when its time is up, if they are there to be hit. */
+function flyHop(ctx: Ctx, p: Projectile, index: number): void {
+  const { state, dt } = ctx;
+  const hop = p.hop!;
+  const unit = hop.to === -1 ? null : unitById(state, hop.to);
+  const to: Target | null = hop.to === -1 ? (state.orb.alive ? "orb" : null) : unit && onField(unit) ? unit : null;
+  if (!to || state.phase !== "fight") return endProjectile(ctx, index, "expired");
+  const at = targetPos(ctx, to);
+  const k = Math.min(1, dt / hop.left);
+  const dx = at.x - p.x;
+  const dz = at.z - p.z;
+  p.x += dx * k;
+  p.z += dz * k;
+  p.dist += Math.hypot(dx, dz) * k;
+  // (Where it points while it flies; standing on the spot it keeps the way it had.)
+  if (Math.hypot(dx, dz) > 1e-6) {
+    p.vx = dx / hop.left;
+    p.vz = dz / hop.left;
+  }
+  hop.left -= dt;
+  // (Half a tick of slack: the time is a sum of ticks.)
+  if (hop.left > dt / 2) return;
+  p.x = at.x;
+  p.z = at.z;
+  const source = unitById(state, p.owner) ?? unitById(state, p.credit) ?? null;
+  if (to !== "orb" && to.team === p.team) {
+    if (to.kind !== "champion") return endProjectile(ctx, index, "expired");
+    if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
+    if (p.allyHeal > 0) heal(ctx, to, p.allyHeal, source);
+    ctx.events.push({ t: "throughAlly", unit: to.id, x: to.x, z: to.z, abilityId: p.abilityId });
+    chainOn(ctx, p, to);
+    return endProjectile(ctx, index, "hit");
+  }
+  const last = hop.struck[hop.struck.length - 1]!;
+  const from = last === -1 ? state.orb : (unitById(state, last) ?? p);
+  // Out of reach by now (a leap, a blink): it is gone past them.
+  if (!hittables(ctx, p.team).includes(to)) return endProjectile(ctx, index, "expired");
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, { shot: true, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) })) chainOn(ctx, p, to);
+  endProjectile(ctx, index, "hit");
 }
 
 /**
@@ -915,6 +1029,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.allyHeal = 0;
   p.stopsOnAlly = false;
   p.jump = 0;
+  p.chain = undefined;
   p.encore = null;
   p.volley = -1;
   p.salvo = -1;

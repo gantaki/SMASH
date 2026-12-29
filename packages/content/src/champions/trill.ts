@@ -1,5 +1,5 @@
 import { tuningFork } from "../companions.ts";
-import type { Champion, LeapAbility } from "../types.ts";
+import type { Champion, LeapAbility, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const VIOLET = "#9b5cff";
@@ -9,7 +9,8 @@ const ROSIN = "#f3e2a8";
 /**
  * A cricket with a fiddle, a quick tempo support. He hurries his side along (haste on his leap and his shield, tempo
  * from his heal and his Fork's hum, a Note that takes time off a friend's cooldowns) and holds the other side back
- * (Notes and Tacet put time on the enemy's cooldowns, Ritardando stops them for three seconds). One heal, Aria, that has
+ * (Notes and Tacet put time on the enemy's cooldowns, Ritardando stops them for three seconds). Notes that land in a row
+ * are a tune, and Aria plays it as a chord: harder and healing more for every tone. One heal, Aria, that has
  * to be landed; one shield, Allegro, that the cursor puts on whoever it is nearest, himself included. His damage is low
  * and his shoves are the Fork's pulse and his EX leap: he is beaten by killing the Fork, by diving him while Flutter
  * and Allegro are down, and by keeping him away from his friends, so Aria's chord has nobody to jump to.
@@ -21,7 +22,7 @@ export const trill: Champion = {
   id: "trill",
   name: "Trill",
   role: "Cricket fiddler · tempo support",
-  blurb: "Speeds up allies, shields them and heals with a chord. Delays enemy cooldowns.",
+  blurb: "Speeds up allies, delays enemies. Notes landed in a row make his healing chord stronger.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: VIOLET,
@@ -33,11 +34,13 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note ({11 m}, {11 damage}) adds {0.25 s} to active enemy cooldowns. Stops on allies and cuts theirs by {0.25 s}. Rings the *Fork* on contact.",
+      description: "A note ({11 m}, {11 damage}) adds {0.25 s} to enemy cooldowns, or cuts an ally's by {0.25 s}. Hits in a row add up to {3} tones to *Aria*. A miss or {3 s} without a hit loses them.",
       details: [
         "It changes RMB, Space, Q and E, and only while they are on cooldown: a ready button stays ready.",
-        "It flies on through the *Fork* and can hit an enemy behind it. From right beside the *Fork*, it does not ring it.",
-        "On the orb or an enemy's R it deals only damage.",
+        "It stops on the first ally in its way: the enemy behind is not hit.",
+        "It flies on through the *Fork*, ringing it. That is no tone, but no miss either. From right beside the *Fork*, it does not ring it.",
+        "On the orb or an enemy's R it deals only damage, and adds a tone. A crate, a wall or a raised shield is a miss.",
+        "The {3 s} stand still while *Aria* winds up. Everyone sees the tones over his health bar.",
       ],
       icon: "note",
       // A shot every 0.7 s: 15.7 damage a second if every shot lands.
@@ -53,24 +56,28 @@ export const trill: Champion = {
       allyCooldown: 0.25,
       // It hits the friend, it does not pass through: a note for a friend is a note not fired at the enemy.
       stopsOnAlly: true,
+      // Hits in a row are a tune, and Aria plays it as a chord. Three notes take about 2 s and Aria waits 5, so a miss
+      // can be made good; the time is long enough to walk to the next shot, not to carry a chord about.
+      melody: { tones: 3, within: 3 },
       throughCompanion: { kind: "ring" },
       visual: { core: ROSIN, glow: VIOLET, size: 0.14 },
       // An eighth note with the stave opening behind it; lento or tempo round what it strikes (render/vfx/trill/Note.ts).
       vfx: { code: "trill_note" },
       cratePush: 1,
       color: VIOLET,
-      sfx: { cast: "bow", fire: "trill_note", championHit: "tempo_down", allyHit: "tempo_up" },
+      // The tone of a landing is the tune's (GameView, `tone`), whoever it lands on.
+      sfx: { cast: "bow", fire: "trill_note" },
     },
-    secondary: {
+    secondary: withEx<ProjectileAbility>({
       kind: "projectile",
       id: "trill.aria",
       name: "Aria",
-      description: "A chord ({11 m}): the first champion it meets, then one of the other side within {6 m}. Enemy: {14 damage}, [lento] {30%}; ally or he: {12 health}, [tempo] {30%}. Both {1.5 s}.",
+      description: "A chord ({11 m}), then on to the other side within {6 m}. Enemy: {14 damage}, [lento] {30%}. Ally or he: {12 health}, [tempo] {30%}. Both {1.5 s}. Each tone of *Note*: {+2} to both.",
       details: [
+        "It spends the tones as it is fired, whether it hits anybody or not.",
         "From an enemy it goes to the ally who has lost the most health, him included. From an ally, to the nearest enemy.",
         "The jump passes over walls. With nobody in reach, the chord works only on whom it hit.",
-        "The orb counts as an enemy both ways. On an enemy's R it only deals damage and does not jump.",
-        "It does not ring the *Fork*.",
+        "The orb counts as an enemy both ways. On an enemy's R it only deals damage and does not jump. It does not ring the *Fork*.",
       ],
       // A placeholder until Aria has an icon of its own.
       icon: "encore",
@@ -88,12 +95,32 @@ export const trill: Champion = {
       throughAlly: [{ id: "tempo", amount: 0.3, duration: 1.5 }],
       stopsOnAlly: true,
       jump: { radius: 6 },
+      // The tune his Notes made, played at once: 20 damage and 18 health with all three. The RMB budget for a shot that
+      // carries a status (18-24) is met by whoever landed his notes, not by a cold chord.
+      chord: { damage: 2, heal: 2 },
       // Shares the Note's stave. The chord glyph and jump between targets are drawn by the Trill module.
       visual: { core: ROSIN, glow: VIOLET, size: 0.22 },
       vfx: { code: "trill_note" },
       color: ROSIN,
       sfx: { cast: "bow", fire: "aria", championHit: "tempo_down", allyHit: "tempo_up" },
-    },
+    }, {
+      id: "trill.aria.ex",
+      name: "Arpeggio",
+      description: "As *Aria*, but {3} hits, jumping between enemies and allies within {6 m}: {16 damage} or {14 health}, {4} less after each jump. Each tone of *Note*: {+2} to every hit.",
+      details: [
+        "It goes to the other side's champion first, one not hit yet if it can. Alone with an enemy: them, him, them again.",
+        "With no such champion near, it goes to the orb, an enemy's R or one more of the same side.",
+        "A jump takes {0.2 s} and passes over walls. Whoever has leapt or blinked away by then is not hit, and it ends there.",
+        "[lento] and [tempo] are as strong at every hit.",
+      ],
+      // The chord played one tone after another: every landing its own tone, each weaker. In a duel it comes back to the
+      // enemy (16 + 8 damage, 10 health, against Aria's 14 and 12); in a team it is three targets.
+      onHit: { damage: 16, status: [{ id: "lento", amount: 0.3, duration: 1.5 }] },
+      allyHeal: 14,
+      jump: { radius: 6, chain: { hits: 3, damageLoss: 4, healLoss: 4, time: 0.2 } },
+      // Each landing sounds its tone (GameView, `chainHit`), in place of the one interval of a plain hit.
+      sfx: { cast: "bow", fire: "aria" },
+    }),
     mobility: withEx<LeapAbility>(
       {
         kind: "leap",
@@ -120,6 +147,7 @@ export const trill: Champion = {
       {
         id: "trill.flutter.ex",
         name: "Sforzando",
+        shiftOnly: true,
         description: "A {0.1 s} wind-up. As *Flutter*, plus {8 damage} and *Knockback* {4 m} within {3 m} of takeoff.",
         // The shove comes as he leaves: the diver on him is thrown off and he is somewhere else. The wind-up is the
         // leap's own warning (content.test.ts), so it can be short.
