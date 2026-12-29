@@ -51,7 +51,7 @@ export class FireShots {
   constructor(private readonly kit: Kit) {}
 
   /** Projectile `id` at (x, y, z), flying along (dx, dz) (a unit vector), its core `size` m. Every frame while it flies. */
-  fly(id: number, x: number, y: number, z: number, dx: number, dz: number, size: number, heavy: boolean, kindled: boolean, col: [RGB, RGB], dt: number): void {
+  fly(id: number, x: number, y: number, z: number, dx: number, dz: number, size: number, heavy: boolean, kindled: boolean, col: [RGB, RGB], dt: number, distance?: number): void {
     let f = this.flights.get(id);
     const s = size * (kindled ? KINDLED : 1) * (heavy ? 1.13 : 1.08);
     if (!f) {
@@ -59,7 +59,8 @@ export class FireShots {
       const trail = ribbon(col, s * WIDTH, 0.57, heavy ? 0.92 : 1.05);
       this.kit.group.add(head, trail);
       this.flights.set(id, (f = { head, trail, sparkPhase: 0.5, frame: this.frame, dist: 0, x, z, dx, dz, heavy, col }));
-    } else f.dist += Math.hypot(x - f.x, z - f.z);
+    }
+    f.dist = distance ?? f.dist + Math.hypot(x - f.x, z - f.z);
     Object.assign(f, { frame: this.frame, x, z, dx, dz });
     const time = this.kit.time;
     f.head.position.set(x, y, z);
@@ -77,7 +78,7 @@ export class FireShots {
   }
 
   /** Champion `id` winding up a Fireball at (x, z), facing (dx, dz), `k` of the way. Every frame of the wind-up. */
-  gather(id: number, x: number, z: number, dx: number, dz: number, k: number, col: [RGB, RGB], dt: number): void {
+  gather(id: number, x: number, z: number, dx: number, dz: number, k: number, col: [RGB, RGB], dt: number, focus?: Readonly<THREE.Vector3>): void {
     let g = this.gathers.get(id);
     if (!g) {
       const ball = fireBall(col, { tail: 1.4, steps: 18, gain: 1.1, flow: 4 });
@@ -86,9 +87,10 @@ export class FireShots {
       this.gathers.set(id, (g = { ball, sparkPhase: 0.5, frame: this.frame }));
     }
     g.frame = this.frame;
-    const hx = x + dx * GATHER.forward;
-    const hz = z + dz * GATHER.forward;
-    g.ball.position.set(hx, GATHER.height, hz);
+    const hx = focus?.x ?? x + dx * GATHER.forward;
+    const hy = focus?.y ?? GATHER.height;
+    const hz = focus?.z ?? z + dz * GATHER.forward;
+    g.ball.position.set(hx, hy, hz);
     g.ball.scale.setScalar(0.08 + (GATHER.radius - 0.08) * k * k);
     g.ball.material.uniforms.uTime!.value = this.kit.time;
     if (sparkStep(g, dt)) {
@@ -97,10 +99,10 @@ export class FireShots {
         const a = rand(0, TAU);
         const r = rand(0.8, 1.4);
         const px = hx + Math.cos(a) * r;
-        const py = GATHER.height + rand(-0.5, 0.5);
+        const py = hy + rand(-0.5, 0.5);
         const pz = hz + Math.sin(a) * r;
         // Toward the hand and a little around it: the spread keeps a quarter of its sideways drift.
-        this.kit.particles.emit(px, py, pz, { spd: r * 3.2, dx: (hx - px) / r, dz: (hz - pz) / r, cone: 0.25, vy: (GATHER.height - py) * 3.2, col: [1, 0.95, 0.78], col2: col[0], life: 0.28, size: 0.3 });
+        this.kit.particles.emit(px, py, pz, { spd: r * 3.2, dx: (hx - px) / r, dz: (hz - pz) / r, cone: 0.25, vy: (hy - py) * 3.2, col: [1, 0.95, 0.78], col2: col[0], life: 0.28, size: 0.3 });
       }
     }
   }
@@ -146,7 +148,7 @@ export class FireShots {
       const dir = new THREE.Vector3(f.dx, 0, f.dz);
       this.kit.group.remove(f.trail);
       this.kit.fade(f.trail, [f.trail.material], COLLAPSE, (k) => {
-        aimRibbon(f.trail, head, dir, len * (1 - k), f.dist, this.kit.time);
+        aimRibbon(f.trail, head, dir, len * (1 - k) ** 2, f.dist, this.kit.time);
       }, [f.trail.geometry]);
     }
     for (const [id, g] of this.gathers) {

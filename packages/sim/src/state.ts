@@ -30,6 +30,7 @@ import {
   type StatusSpec,
   type TetherSpec,
   type Tuning,
+  type ChainSpec,
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
@@ -316,7 +317,11 @@ export interface ChampionUnit extends UnitBase {
    * well already (ScurryAbility.companionCarry). `least`: a slide held to go on (ScurryAbility.held), the seconds it
    * lasts however soon its key is let go of.
    */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; least?: number } | null;
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; passed?: number[]; least?: number } | null;
+  /** Who gave its dash back lately (ScurryAbility.through.again): each does it again only once its time is out. */
+  gaveBack?: { id: number; time: number }[];
+  /** Its weapon is out of its hand (ProjectileSpec.thrown): no basic attack and no second throw until it is back. */
+  unarmed?: boolean;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -402,6 +407,11 @@ export interface ChampionUnit extends UnitBase {
    * many in a row, and the tick of the last.
    */
   streak: { target: number; count: number; tick: number };
+  /**
+   * The tune its basic attack's hits in a row have made (ProjectileAbility.melody, melody.ts): how many hits (more than
+   * the tones that count, so the tune can go on), and the seconds left to land the next one.
+   */
+  melody: { hits: number; time: number };
   /**
    * Its hunter's whistle is open (the `pounce` command's `whistle`): the command key again sends it to a new point.
    * The seconds left of the window.
@@ -632,6 +642,8 @@ export interface Projectile {
     personal?: boolean;
     /** It turned back toward an enemy under `magnet` (STATUSES.magnet): nobody catches it at its address. */
     magnet?: boolean;
+    /** Its caster's own weapon (ProjectileSpec.thrown): it goes back to them alone, at this speed. */
+    weapon?: { speed: number };
   };
   id: number;
   /** Unit that fired it (champion or companion). */
@@ -723,6 +735,15 @@ export interface Projectile {
   stopsOnAlly: boolean;
   /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump); 0: none. */
   jump: number;
+  /** It goes on jumping where it lands (ProjectileAbility.jump.chain). */
+  chain?: ChainSpec;
+  /**
+   * In the middle of such a jump: on its way to `to` (a unit's id, -1 the orb), there in `left` seconds, over everything
+   * on the floor. It will be landing number `hit`; `struck` are the ones it has struck so far, the last one last.
+   */
+  hop?: { to: number; left: number; hit: number; struck: number[] };
+  /** It has landed on somebody, or rung its owner's fork: for a shot of a tune (ProjectileAbility.melody), no miss. */
+  sounded?: boolean;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
    * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
@@ -1095,6 +1116,8 @@ export interface BotState {
   think: number;
   strafe: 1 | -1;
   strafeTime: number;
+  /** The turn it is walking to round what hides the enemy, and the seconds until it looks for the way again (bot.ts `wayTo`). */
+  way?: { x: number; z: number; time: number };
   dodgeX: number;
   dodgeZ: number;
   dodgeTime: number;
@@ -1280,6 +1303,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
   else delete u.sewing;
   delete u.cover;
   delete u.dawn;
+  delete u.gaveBack;
+  delete u.unarmed;
   Object.assign(u, {
     x,
     z,
@@ -1343,6 +1368,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     reel: null,
     recast: null,
     streak: { target: -1, count: 0, tick: 0 },
+    melody: { hits: 0, time: 0 },
     whistle: null,
     recent: [],
     past: [],

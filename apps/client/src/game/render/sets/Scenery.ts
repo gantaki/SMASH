@@ -11,6 +11,9 @@ import { cylinderInMetres, drawnPaint, laidInMetres } from "../kit/drawn.ts";
 import { quayPennants } from "./SkyCloth.ts";
 import { vapour } from "./Vapour.ts";
 import { arenaSky } from "./ArenaSky.ts";
+import { lowerWorld } from "./LowerWorld.ts";
+import { outskirts } from "./Outskirts.ts";
+import { noiseTexture } from "../kit/noiseTexture.ts";
 import { windblownLeaves } from "./Leaves.ts";
 
 const BOTH = [-1, 1] as const;
@@ -312,11 +315,18 @@ export class Scenery {
   private readonly particles = new THREE.Group();
   private readonly rotors: THREE.Object3D[] = [];
   private readonly wheels: THREE.InstancedMesh[] = [];
+  private readonly travel = { value: 0 };
   private readonly driveWidth: number;
   private readonly heat?: THREE.MeshToonMaterial;
 
   constructor(id: ArenaId, shape: ArenaShape, private readonly reduced: boolean) {
-    this.group.add(arenaSky(id, shape, this.time, reduced), this.particles);
+    const mist = noiseTexture();
+    this.group.add(arenaSky(id, shape, this.time, reduced, mist), this.particles);
+    if ((id === "forge" || id === "thunder") && shape.kind === "polygon") {
+      this.group.add(lowerWorld(id, shape.apothem, shape.sides, this.time, mist));
+    } else if (id !== "forge" && id !== "thunder") {
+      this.group.add(outskirts(id, shape, this.time, this.travel, mist));
+    }
     this.driveWidth = shape.kind === "rect" ? shape.halfWidth : 0;
     if (!reduced && (id === "classic" || id === "thunder")) this.particles.add(windblownLeaves(this.time, id === "classic"));
     if (id === "thunder") return;
@@ -388,6 +398,7 @@ export class Scenery {
     this.particles.visible = !economy;
     if (this.reduced) return;
     this.time.value = time;
+    this.travel.value = press ? Math.min(4.5, (this.driveWidth - press.half) * .48) : 0;
     if (this.heat) this.heat.emissiveIntensity = .84 + .22*Math.sin(time*3.7) + .08*Math.cos(time*8.3);
     const turn = press ? time * .18 + (this.driveWidth - press.half) * .48 : time * .37;
     if (!this.wheels.length) return;

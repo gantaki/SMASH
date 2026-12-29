@@ -2,7 +2,7 @@
 // It never mutates sim state (architecture rule 4).
 
 import * as THREE from "three";
-import { OBSTACLES, STATUSES, abilityById, arena, exBaseOf, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { OBSTACLES, STATUSES, abilityById, arena, exBaseOf, getChampion, rules, type Ability, type AbilitySlot } from "@smash/content";
 import { drawsWindUp, isBasicAttack, privateCast } from "./telegraph.ts";
 import { showsDamageNumber } from "./damageNumbers.ts";
 import {
@@ -38,6 +38,7 @@ import {
   outsideZone,
 } from "@smash/sim";
 import { placeSound, type SoundFocus } from "../../audio/mix.ts";
+import { arpeggioCue, chordCues, toneCue } from "../../audio/tune.ts";
 import { soundFocus } from "./soundFocus.ts";
 import type { AudioEngine, PlayOptions } from "../../audio/AudioEngine.ts";
 import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
@@ -57,7 +58,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn, shellOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { compileInSlices, drawOnce, finishPrograms, keepPrograms } from "./programs.ts";
+import { compileInSlices, drawOnce, drawnInSoftware, finishPrograms, keepPrograms } from "./programs.ts";
 import { warmEffects, warmHidden } from "./vfx/warm.ts";
 import { keptPrograms, stageRatio, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
@@ -159,6 +160,9 @@ function inVoid(on: boolean): () => () => void {
     return () => setVoid(was);
   };
 }
+
+/** A shot whose landings are heard as the tones of a tune (`tone`, `chainHit`), with no plain hit under them. */
+const playsTones = (a: Ability | undefined): boolean => a?.kind === "projectile" && (!!a.melody || !!a.jump?.chain);
 
 export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
@@ -381,6 +385,8 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.combatLight = new CombatLight(this.fx.kit, this.reducedMotion);
     this.fx.hidden = this.hidden;
+    this.fx.fistOf = (id, at, up, out) => this.champs.get(id)?.fist(at, up, out) ?? false;
+    this.fx.focus = id => this.hidden.has(id) ? undefined : (this.champs.get(id) ?? this.doubles.get(id))?.castFocus;
     this.fx.seenAt = (s, id, x, z) => {
       const u = s.units.find((o) => o.id === id);
       return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
@@ -477,9 +483,11 @@ export class GameView {
    * place of their placeholders, the Spine sheets, every texture three.js is fetching, each warm-up's shaders
    * compiled, and a last pass over the whole scene (hidden things included) once all of that is in. Draw frames
    * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
+   * `drawAll`: everything is drawn once at the end (drawOnce), by default wherever there is a GPU to ready for it.
    */
-  async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
-    if (this.drawn && !this.warmup) this.asides = [];
+  async prepare(onProgress: (share: number) => void = () => {}, drawAll = !drawnInSoftware(this.renderer)): Promise<void> {
+    const drawing = drawAll && this.drawn && !this.warmup;
+    if (drawing) this.asides = [];
     const steps: Promise<unknown>[] = [this.modelsReady, this.world.ready, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
     const total = steps.length + 2;
     let done = 0;
@@ -513,7 +521,7 @@ export class GameView {
     finishPrograms(this.renderer);
     // And everything drawn once, out of the void and in it; the champions see-through as well (veiled, or melting in the
     // void). Not for the title screen's round of the arenas: that is many times over what one match shows.
-    if (this.drawn && !this.warmup) {
+    if (drawing) {
       const views = [...this.champs.values(), ...this.doubles.values()];
       const veiled = (on: boolean) => (): (() => void) => {
         const outOfVoid = inVoid(on)();
@@ -986,6 +994,7 @@ export class GameView {
       // (A rider on its host is drawn: its bubble round the host is its whole look.)
       if (u.kind === "champion" && (u.inside >= 0 || spotlightOpacity(u) === 0) && !u.dead) {
         this.hidden.add(u.id);
+        if (view instanceof ChampionView) view.clearCastEffects();
         this.lastVisible.delete(u.id);
         view.root.visible = false;
         continue;
@@ -994,6 +1003,7 @@ export class GameView {
       const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
         this.hidden.add(u.id);
+        if (view instanceof ChampionView) view.clearCastEffects();
         const last = this.lastVisible.get(u.id);
         if (last) this.fog.lastSeen(last.x, last.z, u.radius);
         this.lastVisible.delete(u.id);
@@ -1376,6 +1386,8 @@ export class GameView {
 
   /** Called when a new round starts: drop everything left over from the previous one. */
   reset(state: MatchState): void {
+    for (const view of this.champs.values()) view.clearCastEffects();
+    for (const view of this.doubles.values()) view.clearCastEffects();
     this.fx.clear();
     this.particles.clear();
     this.lastImpactFlash = -Infinity;
@@ -1702,7 +1714,7 @@ export class GameView {
           // sees, and a switch is two that look alike trading places.
           if (privateCast(a) && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
-          this.champs.get(e.unit)?.attack(a);
+          this.champs.get(e.unit)?.attack(a, e.slot);
           const drum = a.kind === "projectile" && !a.unload ? a.magazine : undefined;
           let cue = a.sfx?.fire;
           if (drum && cue === "brass_1" && e.ammoBefore !== undefined) cue = `brass_${drum.rounds - e.ammoBefore + 1}`;
@@ -1729,7 +1741,7 @@ export class GameView {
               const c = unit(id);
               if (c?.kind !== "companion" || c.owner !== u.id || c.dead || this.hidden.has(id)) continue;
               const repeats = c.echo > 0 && twinCmd.repeats.includes(e.slot) && a.kind === "projectile";
-              if (repeats || c.team !== this.viewerTeam) view.attack(a);
+              if (repeats || c.team !== this.viewerTeam) view.attack(a, e.slot);
               if (!repeats) continue;
               const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
               // Its own release effect too, as the champion's below: a release only she had would tell her apart.
@@ -1798,6 +1810,9 @@ export class GameView {
           // EX versions also spend energy. Give them a compact release, reserving the wide announcement
           // for ultimates. The local cue is independent of a kit claiming the rest of the cast.
           const ex = exBaseOf(a.id);
+          if ((ex || e.slot === "q") && u.kind === "champion" && !this.unseen(state, u)) {
+            this.champs.get(e.unit)?.releaseMark.play(a.color, !!ex);
+          }
           if ((ex || e.empowered) && u.kind === "champion" && !this.unseen(state, u)) {
             const look = combatLook(u.champion);
             if (look) this.combatLight.power(e.x, e.z, face, look);
@@ -1888,7 +1903,7 @@ export class GameView {
                 if (!group) this.quillContacts.set(salvo, { tick: state.tick, count: 1, x: e.x, z: e.z, owner: e.owner, focus: focus(e.owner) });
                 else if (group.count) group.count++;
               }
-            } else if (!a?.sfx?.championHit && a?.id !== "quill.quillSpray" && a?.id !== "lune.moonshard" && a?.id !== "latch.dragline" && a?.kind !== "bristle") {
+            } else if (!a?.sfx?.championHit && !playsTones(a) && a?.id !== "quill.quillSpray" && a?.id !== "lune.moonshard" && a?.id !== "latch.dragline" && a?.kind !== "bristle") {
               this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8, e.owner, focus(e.owner));
             }
           } else if (e.reason === "split") {
@@ -1990,6 +2005,11 @@ export class GameView {
           p.emit(e.x, 0.6, e.z, { n: 30, spd: 5, up: 1, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.6, size: 0.4, grav: 6 });
           const c = unit(e.unit);
           this.sound(c?.kind === "companion" && c.def === "kimchiJar" ? "brine" : "wood_break", e.x, e.z, 0.8, undefined, focus(e.unit));
+          break;
+        }
+        case "passThrough": {
+          const who = unit(e.unit);
+          if (who && !this.unseen(state, who)) this.sound(e.who === "foe" ? "sun_touch" : "sun_guard", e.x, e.z, 1, who.id, focus(who.id));
           break;
         }
         case "companionCarry": {
@@ -2635,6 +2655,30 @@ export class GameView {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
           p.emit(e.x, 1.6, e.z, { n: 18, spd: 5, dx: e.dx, dz: e.dz, cone: 0.5, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 0.45, size: 0.4 });
+          break;
+        }
+        case "tone": {
+          // A note of a tune landed: its tone, higher with every one in a row. Never where the viewer does not see the target.
+          const target = e.target === -1 ? undefined : unit(e.target);
+          if (target && this.unseen(state, target)) break;
+          this.sound(toneCue(e.hits), e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "melodyEnd": {
+          const u = unit(e.unit);
+          if (u && !this.unseen(state, u)) this.sound("trill_mute", e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "chord":
+          // Over the shot's own voice: one more for each tone it plays.
+          for (const cue of chordCues(e.tones)) this.sound(cue, e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        case "chainHit": {
+          const target = e.target === -1 ? undefined : unit(e.target);
+          if (target && this.unseen(state, target)) break;
+          const a = abilityById(e.abilityId);
+          const hits = a?.kind === "projectile" ? (a.jump?.chain?.hits ?? 1) : 1;
+          this.sound(arpeggioCue(e.hit, hits), e.x, e.z, 1, e.unit, focus(e.unit));
           break;
         }
         case "shotJump": {

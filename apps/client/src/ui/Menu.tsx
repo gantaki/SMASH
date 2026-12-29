@@ -218,11 +218,10 @@ export function Menu(p: Props) {
               <div className="hero-head">
                 <div className="eyebrow">{book ? t(book.epithet) : championRole(c)}</div>
                 <h1 className="hero-name">{c.name}</h1>
-                {canKit && (
-                  <button className="kit-more" aria-expanded={kitOpen} aria-controls="kit-sheet" title={t("Abilities in detail")} onClick={() => setKitOpen(!kitOpen)}>
-                    {t("Details")} <kbd>Tab</kbd>
-                  </button>
-                )}
+                {/* Always there, so its line keeps its height whatever is picked (the tiles above must not move). */}
+                <button className="kit-more" disabled={!canKit} aria-expanded={kitOpen && canKit} aria-controls="kit-sheet" title={t("Abilities in detail")} onClick={() => setKitOpen(!kitOpen)}>
+                  {t("Details")} <kbd>Tab</kbd>
+                </button>
                 {book && (
                   <div className="hero-actions">
                     {canTry && <button className="try-hero" onClick={p.onTry} title={t("Try in training range")}>{t("Try")}</button>}

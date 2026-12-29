@@ -200,10 +200,10 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       if (!code || !(code in CODES)) return false;
       const owner = champion(c.state, p.credit);
       if (!owner) return false;
-      if (is(code, "tally_six")) six.fly(p, x, z, dx, dz, owner, p.abilityId === getChampion(owner.champion).abilities.primary?.ex?.id);
-      else if (is(code, "tally_longshot")) longshot.fly(p, x, z, dx, dz, tones(owner));
-      else if (is(code, "tally_drumfire")) drumfire.fly(p, x, z, dx, dz, owner);
-      else if (is(code, "tally_lasso")) net.fly(p, x, z, dx, dz, tones(owner), dt);
+      if (is(code, "tally_six")) six.fly(p, x, z, dx, dz, owner, p.abilityId === getChampion(owner.champion).abilities.primary?.ex?.id, c.trail?.(p));
+      else if (is(code, "tally_longshot")) longshot.fly(p, x, z, dx, dz, tones(owner), c.trail?.(p));
+      else if (is(code, "tally_drumfire")) drumfire.fly(p, x, z, dx, dz, owner, c.trail?.(p));
+      else if (is(code, "tally_lasso")) net.fly(p, x, z, dx, dz, tones(owner), dt, c.trail?.(p));
       else return false;
       return true;
     },
@@ -214,7 +214,7 @@ export const tallyFx: ChampionFxFactory = (kit) => {
       const u = champion(c.state, unit);
       if (!u) return;
       if (is(code, "tally_six") && ability.id === getChampion(u.champion).abilities.primary?.ex?.id) six.gather(u, x, z, dx, dz, k, c, dt);
-      else if (is(code, "tally_lasso")) net.cast(x, z, dx, dz, tones(u), c.hidden.has(unit), dt);
+      else if (is(code, "tally_lasso")) net.cast(x, z, dx, dz, tones(u), c.hidden.has(unit), dt, c.focus?.(unit));
       else if (is(code, "tally_drumfire")) drumfire.cast(u);
     },
 

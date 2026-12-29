@@ -42,7 +42,8 @@ async function play({ arena, champions, kept, seconds, seed }) {
   let drawing = true;
   (function frame() { if (!drawing) return; draw(1 / 60); requestAnimationFrame(frame); })();
   const t0 = performance.now();
-  await view.prepare();
+  // Everything drawn once, as on a machine with a GPU: in software (this browser) a match skips that.
+  await view.prepare(undefined, true);
   drawing = false;
   const loaded = (performance.now() - t0) / 1000;
 

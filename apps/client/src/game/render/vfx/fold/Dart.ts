@@ -47,7 +47,7 @@ const REACH = 0.5;
 const WALL_NEAR = 1.2;
 
 interface Run {
-  start: THREE.Vector3;
+  dir: THREE.Vector3;
   startDist: number;
   end: THREE.Vector3 | null;
   endDist: number;
@@ -130,6 +130,8 @@ export class Dart {
     h.seen = true;
     const ee = easeOut(k);
     const hand = _b.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y + HAND.lift * (1 - k), z + dx * HAND.side + dz * HAND.fwd);
+    const focus = c.focus?.(unit);
+    if (focus) hand.copy(focus);
     this.put(h.dart, hand, _s.set(dx, 0, dz), { f: Math.min(1, ee * 1.25), scale: 0.55 + 0.45 * ee, roll: (1 - ee) * 1.2 });
     if (k > 0.75) this.p.glow.bb(hand, 0.5, 0.5, 0.35 * ((k - 0.75) / 0.25), 0.2);
   }
@@ -142,14 +144,15 @@ export class Dart {
     let f = this.flying.get(p.id);
     if (!f) {
       f = { dart: this.take(), dir: V(dx, 0, dz), last: head.clone(), dist: Math.max(0, p.dist), out: -Infinity, runs: [], seen: true };
-      f.runs.push({ start: head.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
+      f.runs.push({ dir: f.dir.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
       this.flying.set(p.id, f);
       this.p.pop(head, RELEASE.flash, RELEASE.life, 0.8, RELEASE.a);
     }
     f.seen = true;
+    const turned = f.dir.x * dx + f.dir.z * dz < 0.9;
     f.dir.set(dx, 0, dz);
     const step = head.distanceTo(f.last);
-    if (step > JUMP) this.passed(c, f, head);
+    if (step > JUMP || turned) this.passed(c, f, head, step > JUMP);
     else f.dist += step;
     f.last.copy(head);
     const d = f.dist;
@@ -174,19 +177,20 @@ export class Dart {
       if (len <= 0.01) {
         this.threads.give(r.thread);
         f.runs.splice(i, 1);
-      } else aimStrip(r.thread, r.end, f.dir, len, 1);
+      } else aimStrip(r.thread, r.end, r.dir, len, 1);
     }
     void dt;
   }
 
-  /** The dart jumped from where it was drawn last to `head`: it went through a gate. */
-  private passed(c: FxCtx, f: Flying, head: THREE.Vector3): void {
+  /** A reflection also ends a straight run, without the flash of a gate. */
+  private passed(c: FxCtx, f: Flying, head: THREE.Vector3, gate: boolean): void {
     const run = f.runs[f.runs.length - 1];
     if (run) {
       run.end = f.last.clone();
       run.endDist = f.dist;
     }
-    f.runs.push({ start: head.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
+    f.runs.push({ dir: f.dir.clone(), startDist: f.dist, end: null, endDist: 0, thread: this.threads.take() });
+    if (!gate) return;
     f.out = f.dist;
     const side = V(-f.dir.z, 0, f.dir.x);
     this.p.seamAt(f.last);

@@ -35,6 +35,9 @@ export function trillCode(id: string | null | undefined): TrillCode | undefined 
   return isTrillCode(code) ? code : undefined;
 }
 
+/** Aria and its EX: drawn as a chord (the Note's effect with a chord's glyph and two notes beside it). */
+export const isChord = (id: string | null | undefined): boolean => id === "trill.aria" || id === "trill.aria.ex";
+
 /** The ability that names code effect `code` (its numbers: the ultimate's width and range), if any champion has one. */
 export function abilityWithCode(code: TrillCode): Ability | undefined {
   for (const c of championList) for (const a of Object.values(c.abilities)) if (a.vfx?.code === code) return a;

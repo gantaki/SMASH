@@ -6,7 +6,7 @@
 import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -166,9 +166,11 @@ export class Hud {
         // A chain shows the swings made toward its last one, the same way: all lit, the next swing is the chain's blow.
         const chain = a.kind === "cone" ? a.combo : undefined;
         // A button with charges (AbilityCommon.uses) shows them the same way: one pip a charge, lit while it is held.
-        const rounds = mag?.rounds ?? (a.kind === "projectile" ? a.needle?.limit : undefined);
+        // A tune (ProjectileAbility.melody) shows the tones held, on the button that makes it and on the one that plays it.
+        const tones = a.kind === "projectile" && (a.melody || a.chord) ? melodySpec(me.champion)?.tones : undefined;
+        const rounds = mag?.rounds ?? tones ?? (a.kind === "projectile" ? a.needle?.limit : undefined);
         const ammo = rounds
-          ? `<span class="ammo">${Array.from({ length: rounds }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
+          ? `<span class="ammo${tones ? " tones" : ""}">${Array.from({ length: rounds }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
           : chain
             ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
             : a.uses
@@ -477,10 +479,11 @@ export class Hud {
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
       const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
       const blocker = me.dead ? null : (abilityBlocker(me, slot, shown) ?? (dry ? "reload" : null));
+      // So does a weapon that is out of her hand (Solara's hammer, thrown).
       // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
       // them out): struck through in the ability's own colour, as no status is behind it.
       const emptyPull = shown.kind === "groundAoe" && !!shown.unravel && !shown.unravel.extras && !me.sewing?.pins.length;
-      const stuffed = !me.dead && !blocker && (emptyPull || (mouthBlocks(me, shown) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
+      const stuffed = !me.dead && !blocker && (emptyPull || lacksWeapon(me, slot, shown) || (mouthBlocks(me, shown) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot)));
       view.el.classList.toggle("blocked", !!blocker || stuffed);
       if (stuffed) {
         view.el.style.setProperty("--bar", a.color);
@@ -523,11 +526,15 @@ export class Hud {
         view.last = text;
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
-      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (charges ?? me.sewing?.pins.length ?? me.ammo);
+      const tune = a.kind === "projectile" && (a.melody || a.chord) ? tonesOf(me) : undefined;
+      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (tune ?? charges ?? me.sewing?.pins.length ?? me.ammo);
       // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
-      view.el.classList.toggle("primed", empowered || (a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1));
+      view.el.classList.toggle("primed", empowered || (a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1)
+        // The chord with every tone in it.
+        || (a.kind === "projectile" && !!a.chord && tune === view.ammo.length));
       if (view.ammo.length && view.ammoShown !== pips) {
         view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < pips));
+        view.ammo[0]!.parentElement!.classList.toggle("full", pips >= view.ammo.length);
         view.ammoShown = pips;
       }
     }

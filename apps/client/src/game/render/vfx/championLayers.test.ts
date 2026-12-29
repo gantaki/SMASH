@@ -32,7 +32,7 @@ function range(champion: string) {
   const hidden = new Set<number>();
   const c: FxCtx = {
     state, kit, hidden, pos: (v) => v, seen: (id) => !hidden.has(id), viewerTeam: 0, time: 0,
-    palette: () => ({ col: [[1, 1, 1], [0, 0, 0]], hex: "#ffffff" }), spine: () => false,
+    palette: () => ({ col: [[1, 1, 1], [0, 0, 0]], hex: "#ffffff" }), spine: () => false, fist: () => false,
   };
   function press(slot: AbilitySlot, ex = false) {
     u.energy = 100;

@@ -207,9 +207,10 @@ export const ferroFx: ChampionFxFactory = kit=>{
         e.t === "nova" || e.t === "puff" || e.t === "buff";
     },
     // Deflection removes the automatic return, but it is still a visible disc.
-    head:p=>!!p.disc || !!p.abilityId?.startsWith("ferro."),
+    // (A weapon somebody threw is not one: Solara's hammer.)
+    head:p=>(!!p.disc && !p.disc.weapon) || !!p.abilityId?.startsWith("ferro."),
     projectile(p,x,z,dx,dz,c){
-      const d=p.disc;
+      const d=p.disc?.weapon?undefined:p.disc;
       if(!d && !p.abilityId?.startsWith("ferro."))return false;
       const t=c.time, back=d?.phase==="back", locked=d?.phase==="locked", still=locked||d?.phase==="pause";
       const fx=keep("d"+p.id,disc), col=p.abilityId==="ferro.polarity.ex"?p.visual.glow:back||locked?ion:copper;
@@ -222,8 +223,8 @@ export const ferroFx: ChampionFxFactory = kit=>{
       fx.glow.material.color.set(col);
       fx.glow.material.opacity=locked?.38:.46;
       fx.glow.scale.setScalar(size*(locked?1.96:1.32));
-      fx.wake.mesh.visible=!still;
-      const len=Math.min(p.dist,back?2.1:3);
+      const len=Math.min(c.trail?.(p) ?? p.dist,back?2.1:3);
+      fx.wake.mesh.visible=!still && len>0.01;
       strip(fx.wake,x-dx*len,z-dz*len,x,z,y,size*(back?1.14:.78));
       fx.wake.set(t,col);
       return true;

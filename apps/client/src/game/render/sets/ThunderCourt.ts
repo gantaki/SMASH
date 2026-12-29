@@ -110,6 +110,8 @@ function lanterns(out: number, sides: number): THREE.Group {
   const basalt = stoneMap("basalt");
   const glass = toon(0xffd778);
   glass.emissive.set(0xffad42);
+  const tiles = drawnPaint("roof-tiles");
+  tiles.color.setRGB(1.55, 3.6, 5.3);
   const size = out + 0.5;
   const half = size * Math.tan(Math.PI / sides);
   const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.ShaderMaterial({
@@ -139,21 +141,56 @@ function lanterns(out: number, sides: number): THREE.Group {
     box(0, -2.18, 0, 2 * half + 0.4, 4.2, 1.1, 0xa59ca9, basalt, false);
     box(0, -0.48, 0, 2 * half + 0.5, 0.85, 1.32, 0xd9bfad, brick, false);
     box(0, -0.96, 0, 2 * half + 0.5, 0.17, 1.23, BRASS, paint, false);
-    box(0, 0.16, 0, 2 * half + 0.38, 0.36, 1, SLATE);
+    const entrance = i === 0 || i === sides / 2;
+    if (entrance) {
+      for (const s of SIDES) box(s * (half + 1.8) / 2, .16, 0, half - 1.61, .36, 1, SLATE);
+    } else {
+      box(0, .16, 0, 2 * half + .38, .36, 1, SLATE);
+    }
     const step = half / 3.5;
     for (let j = -3; j <= 3; j++) {
       box(j * step, -4.13, 0, step - 0.04, 1.8 + Math.sin(j * 36 + i) * 0.55, 0.86, 0x756e84, basalt, false);
+      if (entrance && j === 0) continue;
       box(j * step, 0.405, 0, step - 0.04, 0.16, 1.03, 0xe5d6c5, brick);
       box(j * step, 0.74, 0, 0.18, 0.6, 0.19, 0x902721);
     }
-    box(0, 0.62, 0, 2 * half, 0.12, 0.2, BRASS);
-    box(0, 1.07, 0, 2 * half, 0.22, 0.32, 0xc53421);
-    box(0, 1.2, 0, 2 * half, 0.06, 0.35, 0xa93427);
-    box(0, 1.23, 0, 2 * half, 0.05, 0.052, GOLD);
-    box(0, 0.86, 0, 3.2, 1, 0.46, 0x721825);
-    box(0, 1.4, 0, 3.36, 0.1, 0.62, GOLD);
-    box(0, 1.46, 0, 3.21, 0.04, 0.47, 0xbf2824);
-    for (const s of SIDES) box(0, 0.93, s * 0.24, 2.92, 0.11, 0.06, GOLD);
+    // Close the two handrails against the jambs. The doors keep the entire
+    // collision boundary legible, even when seen from inside the court.
+    const span = entrance ? half - 1.78 : half;
+    for (const s of SIDES) {
+      const x = s * (half - span / 2);
+      box(x, 0.62, 0, span, 0.12, 0.2, BRASS);
+      box(x, 1.07, 0, span, 0.22, 0.32, 0xc53421);
+      box(x, 1.2, 0, span, 0.06, 0.35, 0xa93427);
+      box(x, 1.23, 0, span, 0.05, 0.052, GOLD);
+      if (!entrance) continue;
+      const post = s * 1.8;
+      box(post, 1.35, 0, .42, 2.7, .76, 0x912b21);
+      box(post, .33, 0, .68, .76, .95, SLATE, brick);
+      for (const y of [.72, 2.26]) box(post, y, 0, .56, .14, .91, GOLD);
+      box(s * .81, 1.32, 0, 1.58, 2.32, .36, 0x8d221c);
+      for (const face of SIDES) {
+        for (const y of [.56, 1.96]) box(s * .81, y, face * .21, 1.56, .12, .09, BRASS);
+        box(s * .1, 1.23, face * .21, .08, 2.22, .08, GOLD);
+        box(s * .36, 1.2, face * .24, .28, .32, .1, GOLD, paint, true, .24);
+      }
+      ring(s * 2.28, 1.67, .32, .28, .64, 0xffcb6e, .28, 8, glass);
+      for (const y of [1.31, 2.04]) ring(s * 2.28, y, .32, .33, .12, BRASS);
+      box(s * 2.28, 2.23, .32, .07, .36, .07, BRASS);
+    }
+    if (entrance) {
+      box(0, -.08, .92, 4.1, .36, 1.26, 0xd9bfad, brick, false);
+      box(0, .08, .52, 3.32, .12, .88, 0xcd924c, paint, false);
+      box(0, 2.46, 0, 5.18, .27, .86, 0xb13723);
+      box(0, 2.63, 0, 5.34, .1, 1.55, GOLD);
+      for (const s of SIDES) {
+        const roof = masonryBox(5.32, .16, .97, 2.5);
+        set.place(tiles, roof, {y: 2.92, z: s * .4, rx: s * .43}, {color: 0x7486ac, ink: true});
+        roof.dispose();
+      }
+      box(0, 3.18, 0, 5.07, .09, .27, GOLD);
+      for (const s of SIDES) ring(s * 2.49, 3.23, 0, .16, .49, GOLD, .03);
+    }
     for (const [j, x] of [-2 * step, 2 * step, half].entries()) {
       const k = j === 2 ? 1.24 : 1;
       box(x, 0.55, 0, 1.1 * k, 1.1, 1.1 * k, 0x474352, basalt);

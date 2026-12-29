@@ -1,6 +1,6 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { abilityById, BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { abilityById, BODY_IMPACT, COOLDOWN_SLOTS, type ChainSpec, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, movable, nudgeBarrel, pull, pushCrates, shoveOrb, targetPos, type Target } from "./combat.ts";
 import { setDownImpact } from "./impact.ts";
 import { contactAt } from "./solids.ts";
@@ -13,6 +13,7 @@ import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
+import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
 import { feedSpirit, spiritEnemyHost, spiritHolds } from "./spirit.ts";
@@ -53,6 +54,8 @@ export interface ProjectileOptions {
   stopsOnAlly?: boolean;
   /** Meters it jumps to a champion of the other side where it lands (ProjectileAbility.jump). */
   jump?: number;
+  /** It goes on jumping from there (ProjectileAbility.jump.chain). */
+  chain?: ChainSpec;
   /** A shot only allies catch (Projectile.encore). */
   encore?: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number };
 }
@@ -69,10 +72,13 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
   dirZ /= d;
   const from = opts.from ?? owner;
   const speed = spec.speed * state.tuning.projectileSpeed;
+  const { thrown } = spec;
+  if (thrown && owner.kind === "champion") owner.unarmed = true;
   const p: Projectile = {
     id: state.nextId++,
     ...(opts.release !== undefined && { release: opts.release }),
     ...(spec.magneticReturn ? { disc: { phase: "out" as const, time: 0, spec: spec.magneticReturn } } : {}),
+    ...(thrown ? { disc: { phase: "out" as const, time: 0, spec: { pause: thrown.lies, warning: 0, onHit: thrown.onHit }, weapon: { speed: thrown.speed * state.tuning.projectileSpeed } } } : {}),
     owner: owner.id,
     credit: creditOf(state, owner)?.id ?? -1,
     team: owner.team,
@@ -114,6 +120,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     allyHeal: opts.allyHeal ?? 0,
     stopsOnAlly: !!opts.stopsOnAlly,
     jump: opts.jump ?? 0,
+    ...(opts.chain ? { chain: opts.chain } : {}),
     encore: opts.encore ?? null,
   };
   // Fired from up on a wall (status `perch`): it starts over that wall, not in it.
@@ -202,6 +209,7 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { 
     const owner = unitById(ctx.state, p.owner);
     if (owner?.kind === "champion" && owner.sewing) pinShot(ctx, owner, p);
   }
+  endTone(ctx, p);
   ctx.state.projectiles.splice(index, 1);
   const quillHit = quillTarget === undefined ? {} : { quillHit: { salvo: p.salvo, target: quillTarget } };
   ctx.events.push({ t: "projectileEnd", id: p.id, ...quillHit, ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, ...(typeof reason === "string" ? { reason } : { reason: "swallowed" as const, well: reason.well }), heavy: !!p.visual.heavy, owner: p.owner, abilityId: p.abilityId, team: p.team });
@@ -387,12 +395,13 @@ function orbitStep(ctx: Ctx, p: Projectile, pace: number): "trapped" | "circling
 
 /** Stop at the first wall or the chosen distance. The outward pass and the
  * return share one projectile id but have independent lists of victims. */
-function suspendDisc(p: Projectile): boolean {
+function suspendDisc(ctx: Ctx, p: Projectile): boolean {
   const disc = p.disc;
   if (disc?.phase !== "out") return false;
   disc.phase = "pause";
   // The whole fan locks together even if one disc met a wall early.
   disc.time = disc.spec.pause + (disc.spec.repeatDamage !== undefined ? Math.max(0, p.range - p.dist) / p.speed : 0);
+  if (disc.weapon && p.abilityId) ctx.events.push({ t: "discPhase", phase: "lie", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   return true;
 }
 
@@ -416,6 +425,11 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
   if (!disc || disc.phase === "out" || disc.phase === "back") return false;
   disc.time -= ctx.dt;
   if (disc.time > 1e-8) return true;
+  if (disc.weapon) {
+    turnBack(ctx, p, disc);
+    p.speed = disc.weapon.speed;
+    return false;
+  }
   if (disc.phase === "pause") {
     const owner = unitById(ctx.state, p.owner);
     const pet = owner?.kind === "champion" ? companionOf(ctx.state, owner) : null;
@@ -433,17 +447,54 @@ function holdingDisc(ctx: Ctx, p: Projectile): boolean {
     }
   }
   const dx = disc.address!.x - p.x, dz = disc.address!.z - p.z;
-  disc.phase = "back";
-  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "return", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
+  turnBack(ctx, p, disc);
   p.range = Math.hypot(dx, dz);
   p.vx = p.speed * dx / (p.range || 1);
   p.vz = p.speed * dz / (p.range || 1);
+  return false;
+}
+
+/** The way back starts: its own blow, and whoever it met on the way out can be met again. */
+function turnBack(ctx: Ctx, p: Projectile, disc: NonNullable<Projectile["disc"]>): void {
+  disc.phase = "back";
+  if (p.abilityId) ctx.events.push({ t: "discPhase", ...(p.salvo >= 0 ? { salvo: p.salvo } : {}), phase: "return", owner: p.owner, abilityId: p.abilityId, x: p.x, z: p.z });
   p.dist = p.pierced = 0;
   p.passed = [];
   p.onHit = disc.spec.onHit;
   const push = p.onHit.knockback;
   if (push) p.cratePush = push.distance / push.duration;
-  return false;
+}
+
+/** The index of `u`'s own weapon among the shots, where it lies or flies (ProjectileSpec.thrown); -1 in hand. */
+const weaponIndex = (state: MatchState, u: ChampionUnit): number => state.projectiles.findIndex((p) => p.owner === u.id && !!p.disc?.weapon);
+
+/** `u`'s own weapon lying on the floor where it threw it, before it flies back. */
+export function lyingWeapon(state: MatchState, u: ChampionUnit): Projectile | undefined {
+  const p = state.projectiles[weaponIndex(state, u)];
+  return p?.disc?.phase === "pause" ? p : undefined;
+}
+
+/** `u`'s thrown weapon is back in hand at once, from wherever it is. */
+export function takeWeapon(ctx: Ctx, u: ChampionUnit): void {
+  const i = weaponIndex(ctx.state, u);
+  if (i >= 0) catchWeapon(ctx, i, u);
+}
+
+function catchWeapon(ctx: Ctx, index: number, u: ChampionUnit): void {
+  const p = ctx.state.projectiles[index]!;
+  if (p.abilityId) ctx.events.push({ t: "discPhase", phase: "catch", owner: u.id, abilityId: p.abilityId, x: u.x, z: u.z });
+  endProjectile(ctx, index, "expired");
+  delete u.unarmed;
+}
+
+/** A weapon on its way back flies to its owner wherever they are now. */
+function homeIn(p: Projectile, u: ChampionUnit): void {
+  const dx = u.x - p.x, dz = u.z - p.z;
+  const d = Math.hypot(dx, dz);
+  p.range = p.dist + Math.max(0, d - u.radius);
+  if (d < 1e-6) return;
+  p.vx = p.speed * dx / d;
+  p.vz = p.speed * dz / d;
 }
 
 function catchDisc(ctx: Ctx, p: Projectile): void {
@@ -470,7 +521,20 @@ export function updateProjectiles(ctx: Ctx): void {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    // In the middle of a jump it is over everything: nothing on the way stops it, turns it or takes it in.
+    if (p.hop) {
+      flyHop(ctx, p, i);
+      continue;
+    }
+    // Its caster's own weapon: gone back to a hand that is off the field, else after its owner once it has turned.
+    const wielder = p.disc?.weapon ? unitById(state, p.owner) : undefined;
+    if (p.disc?.weapon && (wielder?.kind !== "champion" || !onField(wielder))) {
+      endProjectile(ctx, i, "expired");
+      continue;
+    }
     const suspended = holdingDisc(ctx, p);
+    const homing = wielder?.kind === "champion" && p.disc?.phase === "back";
+    if (homing) homeIn(p, wielder);
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
     const z0 = p.z;
@@ -506,7 +570,7 @@ export function updateProjectiles(ctx: Ctx): void {
     const xm = p.x;
     const zm = p.z;
     // Trapped shots cannot escape through portals, but still resolve normal hits.
-    if (!suspended && !trapped) portalProjectile(ctx, p);
+    if (!suspended && !trapped && !homing) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
@@ -521,9 +585,10 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     // The arena wall stops it (a line sticks to it), where it meets it: a fast shot's last step may have taken it past.
-    const wall = wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
+    // (A weapon that lies there or flies back to its owner is past being stopped by one.)
+    const wall = p.disc?.weapon && p.disc.phase !== "out" ? null : wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
     if (wall) {
-      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
+      if (suspendDisc(ctx, p)) { p.x = x0; p.z = z0; continue; }
       p.x += wall.nx * wall.depth;
       p.z += wall.nz * wall.depth;
       if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
@@ -609,6 +674,7 @@ export function updateProjectiles(ctx: Ctx): void {
       } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
         // its volley) does this once.
+        if (inter.kind === "ring") p.sounded = true;
         const went =
           inter.kind === "nudge"
             ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false })
@@ -706,13 +772,17 @@ export function updateProjectiles(ctx: Ctx): void {
         passThrough(ctx, p, o.id, o.kind);
         continue;
       }
+      if (homing) {
+        p.passed.push(o.id);
+        continue;
+      }
       blocked = o;
       // A line sticks to what stopped it.
       if (p.tether) stickLine(ctx, p, { kind: "obstacle", id: o.id });
       break;
     }
     if (blocked) {
-      if (suspendDisc(p)) { p.x = x0; p.z = z0; continue; }
+      if (suspendDisc(ctx, p)) { p.x = x0; p.z = z0; continue; }
       burst(ctx, p, null);
       endProjectile(ctx, i, "blocked", blocked.kind);
       continue;
@@ -730,10 +800,12 @@ export function updateProjectiles(ctx: Ctx): void {
         // What the ally is waiting for comes that much sooner (ProjectileAbility.allyCooldown).
         if (p.allyCooldown > 0) for (const s of COOLDOWN_SLOTS) a.cooldowns[s] = Math.max(0, a.cooldowns[s] - p.allyCooldown);
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
+        addTone(ctx, p, a.id, a.x, a.z);
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
         if (p.stopsOnAlly) {
           // On to the nearest enemy (ProjectileAbility.jump).
-          if (p.jump > 0) jumpToEnemy(ctx, p, a, owner ?? credit ?? null);
+          if (p.chain) chainOn(ctx, p, a);
+          else if (p.jump > 0) jumpToEnemy(ctx, p, a, owner ?? credit ?? null);
           stopped = true;
           break;
         }
@@ -761,12 +833,13 @@ export function updateProjectiles(ctx: Ctx): void {
 
     const atEnd = p.disc && p.dist >= p.range - 1e-7;
     if (p.disc?.phase === "out" && p.disc.spec.repeatDamage !== undefined) {
-      if (atEnd) suspendDisc(p);
+      if (atEnd) suspendDisc(ctx, p);
       continue;
     }
     let hit = false;
     let quillTarget: number | undefined;
     let struck: number | null = null;
+    let dropped = false;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
       // Already hit by another shot of its volley, or gone through by this one.
@@ -804,6 +877,8 @@ export function updateProjectiles(ctx: Ctx): void {
         for (const q of state.projectiles) if (q.salvo === p.salvo && !q.hits.includes(key)) q.hits.push(key);
       }
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // A tone of a tune (ProjectileAbility.melody).
+      if (landed) addTone(ctx, p, key, pos.x, pos.z);
       // A run of hits on one enemy (ProjectileAbility.streak): this one counts.
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
@@ -824,25 +899,35 @@ export function updateProjectiles(ctx: Ctx): void {
       // A line that hit somebody reels its caster in to them.
       if (landed && p.tether) reelToTarget(ctx, p, t);
       // On to the most hurt ally (ProjectileAbility.jump): off an enemy champion (or what passes for one, a double) or the orb.
-      if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
+      if (landed && p.chain) chainOn(ctx, p, t);
+      else if (landed && p.jump > 0 && (t === "orb" || seemsChampion(state, t))) jumpToAlly(ctx, p, t, credit ?? owner ?? null);
       // A piercing shot goes on through them; the next in its way is hit for less. A raised shield stops it.
       const shielded = !landed && t !== "orb" && t.kind === "champion" && inBlockArc(t, { from: origin });
-      if ((pierces(p) || p.disc) && !shielded) {
+      if ((pierces(p) || p.disc) && (!shielded || homing)) {
         passThrough(ctx, p, key);
         continue;
+      }
+      // Its owner's weapon falls before the shield: it is not spent on it.
+      if (p.disc?.weapon && suspendDisc(ctx, p)) {
+        dropped = true;
+        break;
       }
       hit = true;
       struck = key;
       break;
     }
+    if (dropped) continue;
     if (hit) {
       burst(ctx, p, struck);
       endProjectile(ctx, i, "hit", undefined, quillTarget);
-    } else if (atEnd && !suspendDisc(p)) {
+    } else if (atEnd && homing) catchWeapon(ctx, i, wielder);
+    else if (atEnd && !suspendDisc(ctx, p)) {
       catchDisc(ctx, p);
       endProjectile(ctx, i, "expired");
     }
   }
+  // A thrown weapon that is gone (swallowed, turned by an enemy, its owner off the field) is in its owner's hand again.
+  for (const u of state.units) if (u.kind === "champion" && u.unarmed && weaponIndex(state, u) < 0) delete u.unarmed;
 }
 
 /** The key a target goes by in a shot's lists and its events: a unit's id, or -1 for the orb (which belongs to no side). */
@@ -887,7 +972,111 @@ function jumpToEnemy(ctx: Ctx, p: Projectile, from: ChampionUnit, source: Unit |
     }
   }
   if (!to) return;
-  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, p.abilityId ? { ability: p.abilityId, release: p.release } : {})) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
+  // (A shot still: a maw or a shield that answers a blow struck on it does not answer him.)
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, { shot: true, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) })) ctx.events.push({ t: "shotJump", from: from.id, to: targetKey(to), ally: false, abilityId: p.abilityId ?? "" });
+}
+
+/**
+ * What such a shot takes for a friend of its own: a champion of its side. A companion never is one, not even its side's
+ * effigy, which `hittables` holds as something to strike: what lands on it is done to the enemy it stands for (ADR 0033).
+ */
+const chainFriend = (p: Projectile, t: Target): t is ChampionUnit => t !== "orb" && t.kind === "champion" && t.team === p.team;
+
+/**
+ * A shot that goes on jumping (ChainSpec) has landed on `from`: on it goes, weaker, unless that was its last landing or
+ * nobody is within its jump. To a champion of the other side if it can, one it has not struck yet before one it has;
+ * else to the orb or a companion of the other side, else to somebody of the same side, those only once. Of friends the
+ * one who has lost the most health, of enemies the nearest.
+ */
+function chainOn(ctx: Ctx, p: Projectile, from: Target): void {
+  const { state } = ctx;
+  const chain = p.chain!;
+  const at = targetPos(ctx, from);
+  const key = targetKey(from);
+  const friend = chainFriend(p, from);
+  const hit = p.hop?.hit ?? 1;
+  ctx.events.push({ t: "chainHit", unit: p.credit, target: key, hit, ally: friend, x: at.x, z: at.z, abilityId: p.abilityId ?? "" });
+  if (hit >= chain.hits || state.phase !== "fight") return;
+  const struck = [...(p.hop?.struck ?? []), key];
+  const far = (t: Target) => Math.hypot(targetPos(ctx, t).x - at.x, targetPos(ctx, t).z - at.z);
+  const rankOf = (t: Target): number => {
+    const k = targetKey(t);
+    const across = chainFriend(p, t) !== friend;
+    const fighter = t !== "orb" && seemsChampion(state, t);
+    if (across && fighter) return struck.includes(k) ? 1 : 0;
+    if (struck.includes(k)) return Infinity;
+    return (across ? 2 : 3) + (fighter ? 0 : 0.5);
+  };
+  // The orb has no side: it is struck as an enemy is, and jumped to as one.
+  const all: Target[] = [...hittables(ctx, p.team), ...champions(state).filter((a) => a.team === p.team && onField(a))];
+  const near = all
+    .filter((t) => targetKey(t) !== key && far(t) < p.jump + targetPos(ctx, t).radius)
+    .map((t) => ({ t, rank: rankOf(t), by: chainFriend(p, t) ? t.hp / t.maxHp - 1 : far(t) }))
+    .filter((c) => c.rank < Infinity)
+    .sort((a, b) => a.rank - b.rank || a.by - b.by || targetKey(a.t) - targetKey(b.t));
+  const to = near[0]?.t;
+  if (!to) return;
+  const aim = targetPos(ctx, to);
+  const next: Projectile = {
+    ...p,
+    id: state.nextId++,
+    x: at.x,
+    z: at.z,
+    vx: (aim.x - at.x) / chain.time,
+    vz: (aim.z - at.z) / chain.time,
+    dist: 0,
+    age: 0,
+    hits: [],
+    helped: [],
+    passed: [],
+    onHit: { ...p.onHit, damage: Math.max(0, p.onHit.damage - chain.damageLoss) },
+    allyHeal: Math.max(0, p.allyHeal - chain.healLoss),
+    hop: { to: targetKey(to), left: chain.time, hit: hit + 1, struck },
+  };
+  state.projectiles.push(next);
+  ctx.events.push({ t: "projectileSpawn", id: next.id, owner: next.owner, abilityId: next.abilityId, x: next.x, z: next.z });
+  ctx.events.push({ t: "shotJump", from: key, to: targetKey(to), ally: chainFriend(p, to), abilityId: p.abilityId ?? "" });
+}
+
+/** One tick of a jump of such a shot: it follows whom it jumped to, and lands on them when its time is up, if they are there to be hit. */
+function flyHop(ctx: Ctx, p: Projectile, index: number): void {
+  const { state, dt } = ctx;
+  const hop = p.hop!;
+  const unit = hop.to === -1 ? null : unitById(state, hop.to);
+  const to: Target | null = hop.to === -1 ? (state.orb.alive ? "orb" : null) : unit && onField(unit) ? unit : null;
+  if (!to || state.phase !== "fight") return endProjectile(ctx, index, "expired");
+  const at = targetPos(ctx, to);
+  const k = Math.min(1, dt / hop.left);
+  const dx = at.x - p.x;
+  const dz = at.z - p.z;
+  p.x += dx * k;
+  p.z += dz * k;
+  p.dist += Math.hypot(dx, dz) * k;
+  // (Where it points while it flies; standing on the spot it keeps the way it had.)
+  if (Math.hypot(dx, dz) > 1e-6) {
+    p.vx = dx / hop.left;
+    p.vz = dz / hop.left;
+  }
+  hop.left -= dt;
+  // (Half a tick of slack: the time is a sum of ticks.)
+  if (hop.left > dt / 2) return;
+  p.x = at.x;
+  p.z = at.z;
+  const source = unitById(state, p.owner) ?? unitById(state, p.credit) ?? null;
+  // (In the air or in immaterial frames too: help of its own side still lands, ADR 0047.)
+  if (chainFriend(p, to)) {
+    if (p.throughAlly) applyStatuses(ctx, to, p.throughAlly, { source });
+    if (p.allyHeal > 0) heal(ctx, to, p.allyHeal, source);
+    ctx.events.push({ t: "throughAlly", unit: to.id, x: to.x, z: to.z, abilityId: p.abilityId });
+    chainOn(ctx, p, to);
+    return endProjectile(ctx, index, "hit");
+  }
+  const last = hop.struck[hop.struck.length - 1]!;
+  const from = last === -1 ? state.orb : (unitById(state, last) ?? p);
+  // Out of reach by now (a leap, a blink): it is gone past them.
+  if (!hittables(ctx, p.team).includes(to)) return endProjectile(ctx, index, "expired");
+  if (applyOnHit(ctx, to, p.onHit, source, from.x, from.z, { shot: true, ...(p.abilityId ? { ability: p.abilityId, release: p.release } : {}) })) chainOn(ctx, p, to);
+  endProjectile(ctx, index, "hit");
 }
 
 /**
@@ -915,6 +1104,7 @@ export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.allyHeal = 0;
   p.stopsOnAlly = false;
   p.jump = 0;
+  p.chain = undefined;
   p.encore = null;
   p.volley = -1;
   p.salvo = -1;

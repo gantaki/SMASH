@@ -108,6 +108,11 @@ grey-blue `#CDD0D8`, 1024×1536 each:
    are often handed over in a cloud session, which has nowhere else to back them up, and rigged and keyed in another.
    A prop made on its own (Trill's Fork, unrigged) is saved beside it as `<prop>_tripo.glb`.
 
+   **A prop with flat, measured shapes needs no generator** (Solara's hammer): have a front and a side view drawn on one
+   sheet at one scale, strictly orthographic, and build the mesh in a script from the sheet's own pixels, each face
+   painted by the view it looks at (`tools/blender/sun_hammer.py`). A thousand clean triangles, the ink where it was
+   drawn, and nothing to decimate.
+
 **From a cloud session, without Tripo Studio.** The cloud environment holds two keys, injected by its proxy (no
 environment variable holds either; a script that wants one gets a placeholder):
 
@@ -346,6 +351,19 @@ How to key an ability's clip:
 7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 
+### Cast poses in the client
+
+`castGesture.ts` selects a socket by the clip actually playing, including a mirrored strike, a held charge
+and a shield lead. Keep the scene hierarchy intact. `Animator` distributes the extra lean and turn over the
+spine after sampling the clip. It opens only free arms and restores every rotation before the next mixer
+update. Leave spread at zero for a fixed two-hand grip. Check the pose without the overlay at contact and
+with reduced motion. A short tap raises the weapon for its minimum draw while the glint still reports the
+charge actually stored. A companion command during a swing leaves the swing in control.
+
+To check a new profile, sample the same clip at rest and moving, with and without the extra pose. Compare
+feet in world space, the grip span, wrist and elbow rotations, local translations and scales. Repeat an
+unchanged frame to catch drift. Check the hand, weapon and shadow at game zoom before and after release.
+
 ## 6. Check
 
 1. **Contact sheets** of the unpacked build: `blender -b --factory-startup --python tools/blender/clip_review.py --
@@ -402,7 +420,9 @@ bones in a chain, as Meshy's humanoid skeleton has them; a model without them ru
 - `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
   the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
   until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own. A clip is
-  fitted to between 0.4 and 1.3 s (`CLIP_MIN`, `CLIP_MAX` in `Units.ts`); `min` and `max` widen that for one clip, so a
+  fitted to between 0.4 and 1.3 s (`CLIP_MIN`, `CLIP_MAX` in `Units.ts`). `leap` is a clip of its own for a leap out of
+  the ability, while `clip` stays its wind-up's; `lands` says where in it the champion comes down, and the rest plays after
+  the landing (Solara's Sunfall). `min` and `max` widen that for one clip, so a
   long wind-up is acted out in full (Zari's Embroidery: four stitches over 1.6 s, `max: 2.4`).
 
 Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.

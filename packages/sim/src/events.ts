@@ -49,7 +49,7 @@ export type SimEvent =
   | { t: "magazineFull"; unit: number; idle: boolean }
   /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
   | { t: "burstShot"; shot?: number; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
-  | { t: "discPhase"; salvo?: number; phase: "lock" | "return" | "catch"; owner?: number; abilityId: string; x: number; z: number }
+  | { t: "discPhase"; salvo?: number; /** `lie`: a thrown weapon has come to rest (ProjectileSpec.thrown). */ phase: "lock" | "lie" | "return" | "catch"; owner?: number; abilityId: string; x: number; z: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   /** A shot was caught in orbit round a companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
@@ -150,6 +150,17 @@ export type SimEvent =
    * other side: an ally (`ally`) healed, or an enemy struck. -1 is the orb, everyone's enemy (it is jumped off and to).
    */
   | { t: "shotJump"; from: number; to: number; ally: boolean; abilityId: string }
+  /**
+   * A shot that goes on jumping (ChainSpec) landed on `target` (-1 the orb) at (x, z), an ally (`ally`) or not: its
+   * landing number `hit`, of champion `unit`'s.
+   */
+  | { t: "chainHit"; unit: number; target: number; hit: number; ally: boolean; x: number; z: number; abilityId: string }
+  /** A shot of champion `unit`'s tune (ProjectileAbility.melody) landed on `target` (-1 the orb): `hits` in a row now. */
+  | { t: "tone"; unit: number; target: number; hits: number; x: number; z: number }
+  /** Champion `unit`'s tune ended with `tones` held: a shot landed on nobody, or too long passed. */
+  | { t: "melodyEnd"; unit: number; tones: number; x: number; z: number }
+  /** Champion `unit` fired its chord with `tones` of its tune in it (ProjectileAbility.chord). */
+  | { t: "chord"; unit: number; tones: number; x: number; z: number }
   | { t: "cloudTouch"; id: number; unit: number; ally: boolean; x: number; z: number; radius: number; abilityId: string }
   /** A puff of dust where a champion blinked from, or landed (BlinkAbility.departure). */
   | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string; landing?: boolean }
@@ -171,6 +182,8 @@ export type SimEvent =
   | { t: "companionSpirit"; unit: number; host: number; x: number; z: number; rush?: { dx: number; dz: number } }
   /** A companion struck `target` (-1: the orb, everyone's enemy) at (x, z); `heavy`: a pounce or a fling, not a bite. */
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
+  /** A dash went through a body (ScurryAbility.through): `who` it was to it; `again`: it gave the dash back. */
+  | { t: "passThrough"; unit: number; target: number; who: "foe" | "ally" | "companion" | "weapon"; again: boolean; x: number; z: number; abilityId: string }
   | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring" | "fling"; unit: number; x: number; z: number }
   /** A line on its owner's companion (CompanionInteraction `fling`): hooked, swung at the end of the latch, or let go of. */
   | { t: "yank"; unit: number; pet: number; phase: "start" | "rip" | "lost" }

@@ -44,7 +44,7 @@ his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no e
 
 **28 December 2026.** All 190 duels, both starting sides, after Chanchu's Spitball was doubled in size and slowed
 (r 0.8, 26 m/s). Normal bots: 24 matches a pairing over the six arenas (4,560). Hard bots: 12 a pairing (2,280). **Mill
-Quay is left out of every number below** (20 and 10 matches a pairing without it): the bots break on it, see the end.
+Quay is left out of every number below** (20 and 10 matches a pairing without it): the bots broke on it then, see the end.
 
 | Win rate | Normal | Hard |
 |---|---:|---:|
@@ -64,8 +64,7 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   round it on an enemy too and the Cowrie grew to r 0.5: **72% on normal, 81% on hard**, the top of the pack again on hard.
   She loses to Borza (30%), Pyra, Hystrix and Rosmar (40%) on normal, to Rosmar (40%) and Hystrix (45%) on hard; Krom,
   Jana and Solara hardly take a match off her. Spirit Rush is a strong shove now: a slam every third round, where there
-  were none. Since then the Spirit was shortened (it hangs 5 s and sits 3 s, R 11 s), its
-  `unstoppable` taken off and its yank made 5 m; not played again. **What these runs do not measure**: a bot never puts the Spirit on itself, so what it gives her was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
+  were none. Shortened since: the later batch below. **What these runs do not measure**: a bot never puts the Spirit on itself, so what it gives her was never played, and it plays Masquerade less than once in three rounds, never blinking in for it.
 - **Solara and Krom are at the floor.** Solara deals the least damage of the melee kits, and what she heals and shields (4 a
   second) covers half of what she takes (8); much of her kit is for a friend who is not there in a duel. Krom swings his
   Maul every four seconds or so, the other melee kits their basic attack every one and a half to three: he is seldom in
@@ -83,9 +82,71 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   20% guard and 20% haste and weakens nobody; not played again.
 - **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
   or Chanchu (0–5%); Trill beats Rosmar (90%).
-- **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
-  (x = ±11.2), neither seeing the other, until the zone eats them: 62% of ranged duels' rounds there last over 90 s
-  (0.5% elsewhere). No number from that arena means anything until it is mended.
+- **Mill Quay counts again** (mended on 29 December, after the numbers on this page). Two ranged bots used to stop on
+  either side of the yard behind the guardians and their hedges, neither seeing the other, until the zone ate them: 62% of
+  ranged duels' rounds there lasted over 90 s. Shots go through a hedge, so the bot took its line for clear and leaned on
+  the hedge. A ranged bot now walks round what stands between it and the enemy, several things that stand together as one
+  (`wayTo` in `bot.ts`): about 1 round in 100 there lasts over 90 s, as elsewhere. The arena is still left out of every number above and below.
+
+**The same day, after Efua's shorter Spirit and the four rules** (a stronger shield stays, a side's throws spare its own
+cover, Ritardando spares the basic attack, a counter shuts every button). The six champions touched against everyone,
+Mill Quay left out, 20 matches a pairing on normal and 10 on hard, both sides, the version before played on the same
+seeds:
+
+| | Normal, before → after | Hard, before → after |
+|---|---:|---:|
+| Efua | 73% → 59% | 80% → 67% |
+| Hystrix | 63% → 66% | 71% → 76% |
+| Trill | 51% → 47% | 39% → 39% |
+| Jana | 47% → 49% | 37% → 35% |
+| Grakk | 32% → 32% | 28% → 29% |
+| Atrax | 19% → 22% | 13% → 9% |
+
+- **The four rules moved nobody** past the noise (±5 points on normal, ±7 on hard). Atrax and Grakk are as weak as before.
+- **Efua is back in the pack**, and Hystrix has become her hard counter (5% and 0%, from 35% and 70%). Taken apart in 80
+  matches a version: 46% before, 6% now, 21% if Spirit Rush again tore the Spirit off its host and shoved them, 28% with
+  the longer Spirit alone, 68% with both. She has lost the shove that kept a melee fighter off her, and the bot does not use the one in
+  its place: **no bot presses R again** (no yank in 2,970 matches), puts the Spirit on itself or knows of `surge`. So her numbers here are low
+  for what the kit can do.
+
+Everyone against everyone on that version, the same way (190 pairings, 3,800 matches on normal, 1,900 on hard):
+
+| | Normal | Hard | | Normal | Hard |
+|---|---:|---:|---|---:|---:|
+| Lune | 83% | 70% | Zari | 42% | 54% |
+| Tala | 75% | 78% | Ferro | 40% | 48% |
+| Pyra | 78% | 75% | Trill | 47% | 39% |
+| Senba | 72% | 79% | Jana | 49% | 35% |
+| Borza | 74% | 73% | Phalena | 37% | 42% |
+| Chanchu | 68% | 74% | Grakk | 32% | 29% |
+| Hystrix | 66% | 76% | Gochu | 26% | 16% |
+| Rosmar | 66% | 63% | Atrax | 22% | 9% |
+| Efua | 59% | 67% | Krom | 11% | 9% |
+| Tenebra | 48% | 56% | Solara | 4% | 6% |
+
+- **Nobody stands alone at the top now**: five ranged kits within ten points of each other. The floor is what it was: Solara wins no
+  pairing, Krom hardly any, Gochu and Atrax beat only the bottom of the table and one or two more.
+
+**29 December: Solara's dash and hammer.** Against everyone, 20 and 10 matches a pairing as above: 4% → 22% on normal, 6% →
+19% on hard. She beats Hystrix, Atrax, Gochu and Krom now and still takes nothing off most ranged kits, which a support
+alone need not. With a friend (Grakk, Pyra, Borza or Hystrix) against Phalena, Trill or Chanchu with the same friend, 240
+normal matches: 42% → 52%. Beside a ranged friend she still loses nearly all of them: the bot goes in alone, and does
+not dash through its friend on purpose, only through the disc.
+
+**The same day, with Comet and Sunfall in place of Solar Wind**, on the same seeds: 22% on normal and 18% on hard, as with
+Solar Wind (22% and 19%). The bots throw the hammer about once in two and a half rounds and Sunfall once in four, so these
+numbers say little about either. She still takes nothing at all off eight kits of nineteen on either level (Mill Quay aside), most of them ranged: reach from
+one throw does not mend that in a bot's hands. Mill Quay, back in since its bots were mended: 16% of 76 matches on normal,
+21% of 38 on hard.
+
+**The same day, Trill after his tune and Arpeggio**: his duels alone, 30 a pairing on the five other arenas, each
+played with the same seeds before and after the change (570 a side and level), on the version before the other changes of
+that day (Solara, the way bots walk). Normal 50% → 55%, hard 44% → 47%: about
+the noise, and no jump against anyone but Hystrix (52% → 80%, both levels together, 60 duels). What was lopsided still is:
+he beats Grakk, Krom, Gochu, Atrax and Solara in every duel or nearly, and Rosmar in nine of ten; Senba, Chanchu, Tala
+and Borza beat him in about nine of ten. A round has 16 tones and two chords with tones in them, and five tunes
+that break. **What these runs do not measure**: the bots play Arpeggio about once in ten rounds, so its price and its
+strength are for people to judge.
 
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
@@ -142,9 +203,10 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
 - **What two kits do to each other is tested only where reviews looked** (`packages/sim/src/crossKit.test.ts`).
   Portals and gates with a swallowed, carried or perched unit, a Double through a gate, a Da Capo on a carried ally:
   untested. The smoke run finding nothing there is not the same as a test: a bot walks into a gate only by accident.
-- **EX abilities.** Is one a champion enough, and which button should a second one go on? Is Shift, under the little
+- **EX abilities.** Two a champion are allowed now, one of them for 50: which kits need a second, and does anybody save
+  half a bar for one instead of the ultimate? Is Shift, under the little
   finger next to WASD, comfortable together with Space and Q? F casts one EX directly (Crosscut for Ferro), avoiding
-  Firefox's Shift + RMB menu. How should the shortcut work if a kit gets a second EX?
+  Firefox's Shift + RMB menu. Is it clear which of two EX F casts?
 - **Seven buttons plus Shift**: is it still a game picked up in fifteen seconds? Do two control buttons back to back
   hold an enemy too long?
 - **Readability, to look at with people**: three timers on one enemy (Tenebra), a Double the enemy is meant to mistake

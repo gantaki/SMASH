@@ -115,11 +115,11 @@ export class Drumfire {
     this.kit.particles.emit(x, 1.1, z, { n: 14 + Math.round(14 * k), spd: 9, dx, dz, cone: 0.9, up: 0.5, col: v.tones.rgb.hot, col2: v.tones.rgb.brass, life: 0.34, size: 0.32, drag: 3, grav: 8 });
   }
 
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, owner: ChampionUnit): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, owner: ChampionUnit, distance?: number): void {
     const v = this.volley(owner);
     // The last slug carries the throw.
     const last = !!p.onHit.knockback;
-    this.shots.fly(p, x, z, dx, dz, v.tones, { pal: "brass", width: last ? HALO.last : HALO.width, gain: HALO.gain, len: p.visual.length ?? 1.8, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: 0 });
+    this.shots.fly(p, x, z, dx, dz, v.tones, { pal: "brass", width: last ? HALO.last : HALO.width, gain: HALO.gain, len: p.visual.length ?? 1.8, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: 0 }, 1, distance);
   }
 
   frame(u: ChampionUnit, c: FxCtx, dt: number): void {

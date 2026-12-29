@@ -3,12 +3,11 @@ import * as THREE from "three";
 import type { ArenaId, ArenaShape } from "@smash/content";
 import { SKY_CROP, templeSilk } from "./SkyCloth.ts";
 import { ARENA_LOOKS, arenaTexture } from "../arenaLook.ts";
-import { noiseTexture } from "../kit/noiseTexture.ts";
 
 type Clock = { value: number };
 
 // Only the selected painting's effect enters its program. All use the same small tiling noise.
-const weather: Record<ArenaId, string> = {
+export const weather: Record<ArenaId, string> = {
   classic: `
     float ripple = texture2D(mist, v * vec2(9.,38.) + time * vec2(.06,.09)).r;
     float cloud = texture2D(mist, v * vec2(2.,3.) - time * vec2(.019, .003)).r;
@@ -61,7 +60,7 @@ const weather: Record<ArenaId, string> = {
 
 // The painting spans this many metres at the lower waterline. Far outside it the
 // reflection fades into the scene fog, including at shallow menu camera angles.
-const ground = {
+export const ground = {
   classic: { span: 100, y: -4.6 },
   frost: { span: 94, y: -4.8 },
   quay: { span: 116, y: -3.4 },
@@ -87,9 +86,15 @@ const panoramaVertex = `
 
 // A soft cast shadow under the foundation and a deeper contact band. Account
 // for the octagon's diagonal sides so its corners do not float above the ice.
-const groundShade = `
+export const groundShade = `
   vec2 p = abs(groundPoint - vec2(1.12, -.94));
   float dist = length(p) - extent.x;
+  #ifdef CLASSIC
+    float ring = abs(length(groundPoint)-extent.x-3.1);
+    float edge = 1.-smoothstep(2.2,4.6,ring);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.012,.053,.047)+.017*ripple,edge*.83);
+    dist = min(dist,abs(length(p)-extent.x-6.6)-1.3);
+  #endif
   #ifdef QUAY
     vec2 q = p - extent - vec2(1., 7.);
     dist = max(q.x, q.y);
@@ -97,6 +102,8 @@ const groundShade = `
   #ifdef FROST
     float radial = max(max(p.x, p.y), dot(p,vec2(.70710678)));
     dist = radial - extent.x;
+    float channel = 1.-smoothstep(1.,6.,abs(dist-4.));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb,vec3(.007,.055,.108)+vec3(.008,.047,.046)*wisp,channel*.61);
     // Distance to the nearest crystal plinth in the folded octant.
     vec2 local = vec2(radial, min(min(p.x,p.y), abs(p.x-p.y)*.70710678));
     dist = min(dist, length(local - vec2(extent.x + 2.65,0.)) - 1.84);
@@ -105,11 +112,10 @@ const groundShade = `
   float farEdge = max(abs(v.x - .5), abs(v.y - .5));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, smoothstep(.43,.69,farEdge));`;
 
-export function arenaSky(id: ArenaId, shape: ArenaShape, time: Clock, reduced: boolean): THREE.Mesh {
+export function arenaSky(id: ArenaId, shape: ArenaShape, time: Clock, reduced: boolean, mist: THREE.Texture): THREE.Mesh {
   const terrain = id === "classic" || id === "frost" || id === "quay" ? ground[id] : null;
   const extent = shape.kind === "rect" ? new THREE.Vector2(shape.halfWidth, shape.halfDepth)
     : new THREE.Vector2().setScalar(shape.kind === "circle" ? shape.radius : shape.apothem);
-  const mist = noiseTexture();
   const mat = new THREE.ShaderMaterial({
     defines: { [id.toUpperCase()]: 1 },
     uniforms: {

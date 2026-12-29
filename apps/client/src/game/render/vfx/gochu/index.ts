@@ -314,14 +314,14 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
     frame,
     projectile(p, x, z, dx, dz, c, dt) {
       if (codeById(p.abilityId) !== "gochu_tteok") return false;
-      tteok.fly(p.id, x, 1.15, z, dx, dz, c.time, palOf(c, p.owner), dt);
+      tteok.fly(p.id, x, 1.15, z, dx, dz, c.time, palOf(c, p.owner), dt, c.trail?.(p));
       return true;
     },
     cast(unit, x, z, dx, dz, ability, k, c, dt) {
       const code = codeOf(ability);
       if (!code || c.hidden.has(unit)) return;
       const p = palOf(c, unit);
-      if (code === "gochu_tteok") tteok.hold(unit, x, z, dx, dz, k, p, dt);
+      if (code === "gochu_tteok") tteok.hold(unit, x, z, dx, dz, k, p, dt, c.focus?.(unit));
       else if (code === "gochu_toss") bothClaws(kit, x, z, Math.atan2(dx, dz), k, p, dt);
       else if (code === "gochu_ramen") ramen.cast(x, z, dx, dz, k, p, dt);
     },

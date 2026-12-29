@@ -108,7 +108,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     epithet: tKey("The Fiddler of Fate"),
     group: "support",
     weakness: tKey("An ally in the way takes the note meant for an enemy."),
-    pair: ["e", "primary", tKey("Slow enemy cooldowns, then add time with a note.")],
+    pair: ["primary", "secondary", tKey("Land three notes in a row, then play them as one full chord.")],
     advanced: ["e", "primary", tKey("Slow cooldowns near the Fork. Shoot through it to push.")],
   },
   haul: {
@@ -136,8 +136,8 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     epithet: tKey("The Unsetting Sun"),
     group: "support",
     weakness: tKey("A charged heal costs health if her disc cannot pay."),
-    pair: ["mobility", "primary", tKey("Land among enemies and sweep through them to heal twice.")],
-    advanced: ["mobility", "secondary", tKey("Leap beside the disc. Charge a heal using its health.")],
+    pair: ["mobility", "primary", tKey("Dash through the enemy, then bring the charged hammer down to stun them.")],
+    advanced: ["mobility", "primary", tKey("Dash through the disc and the enemy: the dash comes back, and the hammer stuns.")],
   },
   efua: {
     epithet: tKey("The Dread Masquerade"),

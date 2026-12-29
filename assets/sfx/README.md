@@ -26,7 +26,9 @@ Run `python tools/sfx/illusions.py` for Rosmar, Senba, Tenebra and Jana. The ban
 
 Run `python tools/sfx/needles.py` for Hystrix, Lune, Gochu and Zari. The 50 files include three takes each of `spine_fan`, `claw` and `porcelain`. Moonshard uses three ordered pitches. Light and quill accents use confirmed stack changes. The shared counter sounds stay on Tight Knot.
 
-Run `python tools/sfx/quartet.py` for the 46 files used by Phalena, Solara, Grakk and Trill. Each primary has three takes. This script owns `trill_note` and its variants. Zari's `pluck` stays in `polish.py`. Keep pitched accents at zero pitch variance, including Trill's ally and enemy endings.
+Run `python tools/sfx/melody.py` for Trill's tune: `trill_tone_1` to `trill_tone_5` (a note that lands), `trill_mute` (one that does not), `aria` (one low voice) and `aria_voice_1` to `aria_voice_3` (one for each tone Aria plays, or each landing of Arpeggio). These are the shipped files as rendered, in A major. No pitch variance and no throttle on the tones: a chord starts them together. `apps/client/src/audio/tune.ts` says which one a hit plays.
+
+Run `python tools/sfx/quartet.py` for the 46 files used by Phalena, Solara, Grakk and Trill. Each primary has three takes. This script owns `trill_note` and its variants (now a dull pluck under the tune). Zari's `pluck` stays in `polish.py`. Keep pitched accents at zero pitch variance, including Trill's ally and enemy endings.
 
 The other short ability cues, including `vigil_pulse` and `thread_snap`, are original procedural drafts. Run `python tools/sfx/polish.py` from the repository root with NumPy, SciPy and ffmpeg (libmp3lame) to render them. They use seeded filtered noise, inharmonic modes and pitch sweeps. Tuning and levels still need listening tests in combat.
 

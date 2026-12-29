@@ -17,7 +17,7 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 | **E** | **Control**: 24 of the 28 E's stun, root, silence, petrify, panic, pull or shove (§2) | **E: control** |
 | R | A second utility on a 15 s cooldown: a team shield, a second escape, a wall, a heavy single blow | R: what the kit puts on the field: a companion, a spirit, a totem (25 energy, 10–15 s) |
 | F | The ultimate (full energy bar) | X: the ultimate (full energy bar) |
-| Shift + a button | EX version for a quarter of the bar; two or three a champion | Shift + a button: one EX a champion for now |
+| Shift + a button | EX version for a quarter of the bar; two or three a champion | Shift + a button: one or two EX a champion, for a quarter of the bar; one of two may cost half |
 
 What our R puts on the field (a companion, a spirit, a totem: `GAME_DESIGN.md` §5 "R") sits where Battlerite has its long-cooldown R: a second, slower button of the kit that changes a fight when it is used, not every few seconds.
 
@@ -150,7 +150,7 @@ The identity, and the one mechanic most worth remembering.
 
 ## 7. What we do not take
 
-- **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
+- **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one or two EX a champion and no perks: the game is picked up from a link.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
 - **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`MECHANICS.md` "Knockback and the slam"). That is the point of difference.
 

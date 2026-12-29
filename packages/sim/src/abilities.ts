@@ -38,6 +38,7 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
+import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
 import { burstOnHit, burstingSpirit, hangingSpirit, rushSpirit, spiritHost, spiritOf } from "./spirit.ts";
@@ -51,7 +52,7 @@ import { hitsSolid, segmentHitsObstacle, obstacleDistance, placeCircle, reach, r
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
-import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
+import { spawnFan, spawnProjectile, spawnZone, takeWeapon } from "./projectiles.ts";
 import { abilityOf, spotlightBlink, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
@@ -598,7 +599,7 @@ export function playFree(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
 
 /** Outbound distance at release, also used by the wind-up indicator. */
 export function discRange(u: ChampionUnit, a: AbilityOf<"projectile">): number {
-  return a.magneticReturn?.toCursor ? Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) : a.range;
+  return a.magneticReturn?.toCursor || a.thrown ? Math.min(a.range, Math.max(u.radius, Math.hypot(u.aim.x - u.x, u.aim.z - u.z))) : a.range;
 }
 
 /**
@@ -614,9 +615,15 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
   const release = u.burst?.release ?? ctx.state.tick;
-  const opts = { release, offset: a.magneticReturn ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, abilityId: a.id, shove };
-  const shot = onHit ? { ...a, onHit } : a;
-  const spec = a.magneticReturn?.toCursor ? { ...shot, range: discRange(u, a) } : shot;
+  const opts = { release, offset: a.magneticReturn || a.thrown ? 0 : rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, allyHeal: a.allyHeal, stopsOnAlly: a.stopsOnAlly, jump: a.jump?.radius, chain: a.jump?.chain, abilityId: a.id, shove };
+  let shot = onHit ? { ...a, onHit } : a;
+  // The tune his basic attack made, played and spent (ProjectileAbility.chord).
+  const tones = a.chord ? playChord(ctx, u) : 0;
+  if (a.chord && tones > 0) {
+    shot = { ...shot, onHit: { ...shot.onHit, damage: shot.onHit.damage + a.chord.damage * tones } };
+    if (opts.allyHeal) opts.allyHeal += a.chord.heal * tones;
+  }
+  const spec = a.magneticReturn?.toCursor || a.thrown ? { ...shot, range: discRange(u, a) } : shot;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
     c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
@@ -885,6 +892,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const back = top ? null : companionLanding(ctx.state, u, a, u.aim);
     const p = top ?? back ?? aimed;
     leavePerch(ctx, u);
+    if (a.recallsWeapon) takeWeapon(ctx, u);
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     // What it leaves where it takes off (LeapAbility.takeoffZone: Borza's caltrops).
     if (a.takeoffZone) spawnZone(ctx, u.id, u.team, u.x, u.z, a.takeoffZone, a.id);

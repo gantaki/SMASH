@@ -37,13 +37,13 @@ export const borzaFx: ChampionFxFactory = (kit) => {
     },
 
     cast(unit, x, z, dx, dz, a, k, c) {
-      if (isBolt(a.vfx?.code) && !c.hidden.has(unit)) bolts.cast(unit, a.vfx.code, x, z, dx, dz, k, c.time);
+      if (isBolt(a.vfx?.code) && !c.hidden.has(unit)) bolts.cast(unit, a.vfx.code, x, z, dx, dz, k, c.time, c.focus?.(unit));
     },
 
     projectile(p, x, z, dx, dz, c) {
       const code = borzaCode(p.abilityId);
       if (!isBolt(code)) return false;
-      bolts.fly(p, code, x, z, dx, dz, c.time);
+      bolts.fly(p, code, x, z, dx, dz, c.time, c.trail?.(p));
       return true;
     },
 

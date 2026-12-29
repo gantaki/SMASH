@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { arenaShape, obstaclePenetration, onField, wallDistance, type MatchState, type Projectile, type SimEvent, type Unit } from "@smash/sim";
 import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
+import { isChord } from "./codes.ts";
 import { Engine, UP, V, easeOut } from "./engine.ts";
 import { GLYPH, SHOT_Y, Trails, aimStrip, type Trail } from "./parts.ts";
 
@@ -83,6 +84,8 @@ export class Note {
     if (c.hidden.has(unit)) return;
     const { e } = this;
     const hand = _a.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y, z + dx * HAND.side + dz * HAND.fwd);
+    const focus = c.focus?.(unit);
+    if (focus) hand.copy(focus);
     const ee = easeOut(k);
     e.note(_b.copy(hand).addScaledVector(UP, 0.18 * (1 - ee)), NOTE.hand * (0.35 + 0.65 * ee), Math.min(1, k * 3), 0.5 * (1 - ee), -0.25 * ee, chord ? GLYPH.chord : GLYPH.eighth);
     e.glow.own.bb(hand, 1.3 * ee, 0.5, 0.2);
@@ -91,7 +94,7 @@ export class Note {
   // ---------- in flight ----------
 
   /** Every frame of a note in flight: its head at (x, z), flying (dx, dz). */
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, dt: number): void {
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, dt: number, distance?: number): void {
     const head = _a.set(x, SHOT_Y, z);
     let f = this.flying.get(p.id);
     if (!f) {
@@ -101,11 +104,12 @@ export class Note {
     }
     f.seen = true;
     f.dir.set(dx, 0, dz);
-    f.dist += p.speed * dt;
+    f.dist = distance ?? f.dist + p.speed * dt;
+    f.last = Math.min(f.last, f.dist);
     const d = f.dist;
     const { e } = this;
     const bob = 0.05 * Math.sin(d * 2.6);
-    if (p.abilityId === "trill.aria") {
+    if (isChord(p.abilityId)) {
       e.note(_b.copy(head).addScaledVector(UP, bob), NOTE.fly * 1.22, 1, .14, -.14, GLYPH.chord);
       for (const side of [-1, 1]) {
         const h = .31 + .075 * Math.cos(d * 2);

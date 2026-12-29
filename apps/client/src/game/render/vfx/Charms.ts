@@ -82,11 +82,11 @@ export const charmFx: ChampionFxFactory = (kit) => {
     u.uShade!.value.set(charm.pal[2]);
   }
   function draw(pool: HeldLayers, id: number, charm: Charm, x: number, z: number,
-    dx: number, dz: number, size: number, dist: number) {
+    dx: number, dz: number, size: number, dist: number, height = 1.15) {
     const m = pool.draw(id);
     tint(m, charm);
     m.material.uniforms.uLength!.value = Math.min(kit.particles.crowded ? 1.8 : 3.8, dist / size);
-    pose(m, x - dx * 1.4 * size, 1.15, z - dz * 1.4 * size, size, 0, kit.time);
+    pose(m, x - dx * 1.4 * size, height, z - dz * 1.4 * size, size, 0, kit.time);
     m.scale.z *= 2.4;
     m.rotation.y = Math.atan2(dx, dz);
   }
@@ -95,13 +95,14 @@ export const charmFx: ChampionFxFactory = (kit) => {
     claims: (e) => (e.t === "abilityFire" || e.t === "projectileEnd") && charms.has(e.abilityId ?? ""),
     cast(unit, x, z, dx, dz, a, k, c) {
       const charm = charms.get(a.id);
-      if (charm && !c.hidden.has(unit))
-        draw(hands, unit, charm, x + dx * .93, z + dz * .93, dx, dz, charm.size * (.38 + .56 * k), 0);
+      if (!charm || c.hidden.has(unit)) return;
+      const focus = c.focus?.(unit);
+      draw(hands, unit, charm, focus?.x ?? x + dx * .93, focus?.z ?? z + dz * .93, dx, dz, charm.size * (.38 + .56 * k), 0, focus?.y);
     },
-    projectile(p, x, z, dx, dz) {
+    projectile(p, x, z, dx, dz, c) {
       const charm = charms.get(p.abilityId ?? "");
       if (!charm) return false;
-      draw(shots, p.id, charm, x, z, dx, dz, charm.size, charm.shape === 1 ? 0 : p.dist);
+      draw(shots, p.id, charm, x, z, dx, dz, charm.size, charm.shape === 1 ? 0 : c.trail?.(p) ?? p.dist);
       return true;
     },
     event(e, c) {

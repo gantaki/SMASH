@@ -2441,12 +2441,17 @@ if champion == "lune":
     from runpy import run_path
 
     CLIPS[champion] = run_path(str(Path(__file__).with_name("lune_clips.py")))["LUNE"]
+if champion == "solara":
+    from pathlib import Path
+    from runpy import run_path
+
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("solara_clips.py")))["SOLARA"]
 cfg = CLIPS[champion]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-clean = lambda n: re.sub(r"_Armature(\.\d+)?$", "", n)
+clean = lambda n: re.sub(r"_(Armature|SolaraRig)(\.\d+)?$", "", n)
 actions = {clean(a.name): a for a in bpy.data.actions}
 print("[keys] clips in", sorted(actions))
 arm.animation_data_create()
@@ -3014,4 +3019,26 @@ bpy.ops.export_scene.gltf(
     export_image_format="JPEG",
     export_yup=True,
 )
+if cfg.get("turns_only"):
+    # A rig whose clips only ever turn bones and move the hips (Solara's): the exporter writes a place and a size for
+    # every bone of every clip as well, half a megabyte of numbers that never change. Taken out of the file again.
+    import json
+    import struct
+
+    with open(out, "rb") as fh:
+        blob = fh.read()
+    size = struct.unpack("<I", blob[12:16])[0]
+    doc = json.loads(blob[20 : 20 + size])
+    hips = next(i for i, n in enumerate(doc["nodes"]) if n.get("name") == "Hips")
+    for a in doc["animations"]:
+        a["channels"] = [c for c in a["channels"] if c["target"]["path"] == "rotation" or (c["target"]["path"] == "translation" and c["target"]["node"] == hips)]
+        used = sorted({c["sampler"] for c in a["channels"]})
+        a["samplers"] = [a["samplers"][i] for i in used]
+        for c in a["channels"]:
+            c["sampler"] = used.index(c["sampler"])
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = blob[20 + size :]
+    with open(out, "wb") as fh:
+        fh.write(blob[:8] + struct.pack("<II", 20 + len(text) + len(rest), len(text)) + blob[16:20] + text + rest)
 print("[keys] wrote", out)

@@ -46,7 +46,7 @@ export class Tteokbokki {
   constructor(private readonly kit: Kit) {}
 
   /** In the claw of unit `id` at (x, z) aiming (dx, dz), the wind-up `k` filled. Every frame of the wind-up. */
-  hold(id: number, x: number, z: number, dx: number, dz: number, k: number, p: Pal, dt: number): void {
+  hold(id: number, x: number, z: number, dx: number, dz: number, k: number, p: Pal, dt: number, focus?: Readonly<THREE.Vector3>): void {
     let h = this.held.get(id);
     if (!h) {
       const cake = new THREE.Mesh(TTEOK, litMats(p).tteok);
@@ -54,7 +54,7 @@ export class Tteokbokki {
       this.held.set(id, (h = { cake, seen: 0 }));
     }
     h.seen = this.frame;
-    const at = hand(x, z, Math.atan2(dx, dz));
+    const at = focus ?? hand(x, z, Math.atan2(dx, dz));
     h.cake.position.copy(at);
     h.cake.rotation.set(0, Math.atan2(dx, dz), k * 1.3);
     for (let i = per(dt, 0.25); i-- > 0; ) steam(this.kit, at.x, at.y + 0.2, at.z, 0.2, 0.7, { life: 0.7, op: 0.3 });
@@ -68,7 +68,7 @@ export class Tteokbokki {
   }
 
   /** Projectile `id` in flight at (x, y, z) along (dx, dz). Every frame. */
-  fly(id: number, x: number, y: number, z: number, dx: number, dz: number, time: number, p: Pal, dt: number): void {
+  fly(id: number, x: number, y: number, z: number, dx: number, dz: number, time: number, p: Pal, dt: number, distance?: number): void {
     const kit = this.kit;
     let f = this.flights.get(id);
     if (!f) {
@@ -77,7 +77,8 @@ export class Tteokbokki {
       setPal(trail.material, trailPal(p));
       kit.group.add(cake, trail);
       this.flights.set(id, (f = { cake, trail, dist: 0, x, z, dx, dz, seen: 0 }));
-    } else f.dist += Math.hypot(x - f.x, z - f.z);
+    }
+    f.dist = distance ?? f.dist + Math.hypot(x - f.x, z - f.z);
     Object.assign(f, { x, z, dx, dz, seen: this.frame });
     f.cake.position.set(x, y, z);
     f.cake.rotation.set(-f.dist * TUMBLE, Math.atan2(dx, dz), 0.3, "YXZ");

@@ -25,6 +25,7 @@ export {
   overWalls,
   isInvulnerable,
   isMobility,
+  lacksWeapon,
   isUnstoppable,
   setStatus,
   sightRange,
@@ -52,6 +53,7 @@ export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
+export { melodySpec, tonesOf } from "./melody.ts";
 export { rideHost, riderOf } from "./companions.ts";
 export { burstingSpirit, hangingSpirit, spiritCommand, spiritEnemyHost, spiritHost, spiritOf, spiritOn } from "./spirit.ts";
 export { flightLength, flightPoint, flingOf, planFlight, type FlingSpec } from "./fling.ts";

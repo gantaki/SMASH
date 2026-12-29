@@ -332,7 +332,7 @@ for an ability's timing are in [`BATTLERITE_FEEL.md`](BATTLERITE_FEEL.md).
 | `PostCastTime` and a 0.2 s global cooldown | The same ("The moment after a cast", above) |
 | A press is queued within 0.25 s of the end of a cast, 0.1 s of a cooldown | 0.25 s for both, with priority for a fresh higher-tier press ([ADR 0066](adr/0066-cast-priority-and-input-queue.md)) |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s |
-| Seven abilities and two EX versions | Seven buttons and usually one EX. Ferro has two |
+| Seven abilities and two EX versions | Seven buttons and one or two EX (Ferro and Solara have two) |
 
 Rules that follow from this:
 
@@ -495,11 +495,18 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 ### EX abilities
 
 As in Battlerite, a button can have an **EX version**: an enhanced or changed version of the same ability, played with
-**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25;
-[ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
+**Shift** held or directly with **F** and paid for with **a quarter of the energy bar** (`rules.energy.exCost`, 25), or
+with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.md)). It is where a kit's extra shove or second idea goes without a button of its own.
 
-- **One EX per champion, two for Ferro**, on any of the five cooldown buttons (LMB to E), never on R or the ultimate, which
-  are paid with energy already. F casts Crosscut for Ferro. Remanence uses Shift + Space.
+- **One or two EX per champion**, on two different buttons of the five on a cooldown (LMB to E), never on R or the ultimate,
+  which are paid with energy already. Today Ferro, Solara and Trill have two and everybody else one. A second is not owed to a kit: it is
+  added for an idea the kit has no button for.
+- **One of the two may cost 50**, half the bar; the other costs 25, and so does the EX of a champion who has only one. 50 is
+  half an ultimate or two commands of R, so it buys something that turns a fight by itself (an answer to a kit it
+  otherwise loses to, a save, a way in), not the 25 one with bigger numbers. Solara's Sunfall is the first.
+- **F casts one of them**, the other is on Shift alone (`shiftOnly`): for Ferro F is Crosscut, and Remanence is Shift +
+  Space; for Solara F is Comet, and Sunfall is Shift + Space; for Trill
+  F is Arpeggio, and Sforzando is Shift + Space.
 - **Same button, same cooldown.** Whichever version is played, the button goes on its cooldown. The energy is paid when
   the ability fires (a cancelled or interrupted wind-up costs nothing). Where the button's cooldown is too short to hold
   the EX back (a basic attack's), the EX has a timer of its own (`exCooldown`): Fanfire's 6 s. With Shift held its slot
@@ -528,9 +535,11 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Tenebra | Shift + RMB | **Short Wick** | The Hex Candle burns down in 1.5 s instead of 3 |
 | Atrax | Shift + Space | **Wallrunner** | Both leaps count as off a wall: 3 m further, landing with 10 damage and a steady 50% slow for 1 s, without a stun |
 | Senba | Shift + Q | **Return to Sender** | The Pleat keeps what it swallows, gates or not; when it closes, the shots fly back out as hers |
+| Trill | Shift + RMB | **Arpeggio** | Aria goes on jumping between enemies and allies, three landings at most: 16 / 12 / 8 damage or 14 / 10 / 6 health |
 | Trill | Shift + Space | **Sforzando** | Before Flutter leaves the ground, enemies within 3 m take 8 damage and a 4 m knockback |
 | Zari | Shift + RMB | **Cross Stitch** | Adds two temporary needles on opposite sides of the cursor, even without planted needles |
-| Solara | Shift + Space | **Solar Wind** | A 3.5 m landing with knockback and 14 shield for nearby allies and herself |
+| Solara | Shift + RMB | **Comet** | Throws her hammer to the cursor, up to 10 m: 12 damage. It lies there for 2 s, then flies back to her for 14 damage and a 3 m knockback toward her. She has no basic attack meanwhile |
+| Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
@@ -767,7 +776,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | instantly takes Senba to the far gate and holds both gates open for 5 s |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
-| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m |
+| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m; a dash through it heals her and gives the dash back. Works with RMB, Space, Q and the ultimate |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
@@ -792,9 +801,10 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 
 | Form | Out of reach | Now | Cooldown |
 |---|---|---|---|
-| **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Sunrise, Kickback | 6–8 s |
+| **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Kickback | 6–8 s |
 | **A teleport** (*Immaterial*) | 0.2–0.3 s round the move, never its first moment (it can be interrupted there) | Blink, Flit, Slip Stitch, Shroud, Disassemble, Switch. Slip (0.6 s) and Moonbeam (0.7 s) are the owner's exceptions | 6.5–8.5 s |
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
+| **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
 | **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
 
