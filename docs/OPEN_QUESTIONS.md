@@ -76,6 +76,13 @@ Quay is left out of every number below** (20 and 10 matches a pairing without it
   cover more (14% to 20%).
 - **Hard counters that show on both levels**: Hystrix hardly ever beats Rosmar (5%, 0%); Phalena hardly ever beats Hystrix
   or Chanchu (0–5%); Trill beats Rosmar (90%).
+- **Trill after his tune and Arpeggio** (29 December 2026): his duels alone, 30 a pairing on the five other arenas, each
+  played with the same seeds before and after the change (570 a side and level). Normal 50% → 55%, hard 44% → 47%: about
+  the noise, and no jump against anyone but Hystrix (52% → 80%, both levels together, 60 duels). What was lopsided still is:
+  he beats Grakk, Krom, Gochu, Atrax and Solara in every duel or nearly, and Rosmar in nine of ten; Senba, Chanchu, Tala
+  and Borza beat him in about nine of ten. A round has 16 tones and two chords with tones in them, and five tunes
+  that break. **What these runs do not measure**: the bots play Arpeggio about once in ten rounds, so its price and its
+  strength are for people to judge.
 - **Bots break on Mill Quay.** Two ranged bots stop on either side of the yard behind the guardians and their hedges
   (x = ±11.2), neither seeing the other, until the zone eats them: 62% of ranged duels' rounds there last over 90 s
   (0.5% elsewhere). No number from that arena means anything until it is mended.
