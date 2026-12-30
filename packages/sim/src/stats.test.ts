@@ -179,14 +179,14 @@ describe("per-player details", () => {
     expect(s.of(s.b).saves).toBe(0);
   });
 
-  it("credits real cover after a split, once, to the champion who paid", () => {
+  it("credits a link that took a killing blow down, once, to the champion who gave it", () => {
     const s = lane("solara");
     s.b.hp = 10;
     s.b.z = 2;
     s.press("q", s.b.x, s.b.z);
     s.wait(0.2);
     s.run(ctx => { hurt(ctx, s.b, 14, s.c); });
-    expect(s.b.hp).toBe(3);
+    expect(s.b.hp).toBeCloseTo(1.6);
     expect(s.row.saves).toBe(1);
   });
 });

@@ -96,8 +96,8 @@ export type SimEvent =
   | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
   /** Health restored (regen). `source`: champion credited, or -1. */
   | { t: "heal"; unit: number; source: number; amount: number; x: number; z: number }
-  /** Voluntary health costs have their own cue and never award damage or break stances. */
-  | { t: "sacrifice"; unit: number; amount: number; x: number; z: number }
+  /** A disc (the `sanctuary` command) took its share of a blow on `target`: what it lost for it, and where it stands. */
+  | { t: "discShare"; unit: number; target: number; amount: number; x: number; z: number }
   /** A buff ability went off around (x, z); radius 0 = the caster alone. `target`: the one friend it was put on (BuffAbility.target). */
   | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string; target?: number }
   | { t: "counter"; unit: number; attacker: number }

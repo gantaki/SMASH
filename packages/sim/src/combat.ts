@@ -343,14 +343,13 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
       }
     }
   }
-  // Split only actual damage after barriers. A sacrifice never enters hurt again, even with reciprocal bonds.
+  // Past the barriers, what is left is made less by an ally's link (BuffAbility.ward), then shared with a disc close by.
   const beforeCover = damage;
   const guard = coverOwner(ctx, target);
-  if (guard && target.cover && damage > 0) {
-    const { share, reduction } = target.cover;
-    const paid = sacrifice(ctx, guard, damage * share * (1 - reduction));
-    damage = Math.max(0, damage - paid / (1 - reduction));
-  }
+  if (guard && target.cover) damage *= 1 - target.cover.share;
+  const disc = damage > 0 ? shareWithDisc(ctx, target, damage, credit) : undefined;
+  if (disc) damage -= disc.took;
+  const saver = guard?.id ?? disc?.owner;
   // Energy is paid for the health the blow takes: a killing blow pays for what was left, not for its whole size.
   const taken = Math.min(damage, Math.max(0, target.hp));
   target.hp -= damage;
@@ -359,9 +358,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Never infer a save from overhealing, a self shield, enemy bubbles or a later death.
   if (target.hp > 0 && state.config.mode !== "training") {
     const blocked = absorbed - bubbleAbsorbed;
-    const giver = beforeCover - damage >= target.hp ? guard?.id
-      : !guard && blocked >= target.hp ? shieldOwner
-      : !guard && !inBristleArc(target, opts) && reduced >= target.hp + (shield?.amount ?? 0) + (bubble?.amount ?? 0) ? statusOf(target, "guard")?.source : undefined;
+    const giver = beforeCover - damage >= target.hp ? saver
+      : saver === undefined && blocked >= target.hp ? shieldOwner
+      : saver === undefined && !inBristleArc(target, opts) && reduced >= target.hp + (shield?.amount ?? 0) + (bubble?.amount ?? 0) ? statusOf(target, "guard")?.source : undefined;
     if (giver !== undefined && giver !== target.id && championById(state, giver)?.team === target.team) {
       const row = state.stats.players.find(p => p.unit === giver);
       if (row) row.saves++;
@@ -488,7 +487,7 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
   c.dead = true;
   c.inside = -1;
   clearStatuses(c);
-  c.respawn = rules.companion.respawn;
+  c.respawn = (owner && companionOf(ctx.state, owner) === c ? getChampion(owner.champion).companion?.respawn : undefined) ?? rules.companion.respawn;
   c.forced = null;
   c.target = -1;
   ctx.events.push({ t: "companionDeath", unit: c.id, killer: credit?.id ?? -1 });
@@ -1297,36 +1296,38 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
   damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage, pusher);
 }
 
-/** Only a deployed disc in reach can pay. Its owner may spend down to one health. */
-function sanctuary(ctx: Ctx, u: ChampionUnit) {
-  const c = companionOf(ctx.state, u);
-  if (!c || c.dead || c.mode !== "stand") return;
-  const cmd = getChampion(u.champion).companion?.command;
-  if (cmd?.kind === "sanctuary" && Math.hypot(c.x - u.x, c.z - u.z) <= cmd.radius) return c;
-}
-
-export function canSacrifice(ctx: Ctx, u: ChampionUnit, cost: number): boolean {
-  return u.hp - 1 + (sanctuary(ctx, u)?.hp ?? 0) >= cost;
-}
-
-export function sacrifice(ctx: Ctx, u: ChampionUnit, cost: number): number {
-  const c = sanctuary(ctx, u);
-  const fromDisc = Math.min(cost, c?.hp ?? 0);
-  const fromOwner = Math.min(Math.max(0, u.hp - 1), cost - fromDisc);
-  if (c && fromDisc) {
-    ctx.events.push({ t: "sacrifice", unit: c.id, amount: fromDisc, x: c.x, z: c.z });
-    c.hp -= fromDisc;
-    if (c.hp <= 0) {
-      companionDie(ctx, c, undefined);
-      c.respawn = 0; // Voluntary depletion only spends the existing cooldown.
-    }
+/**
+ * The disc a champion is linked to (the `sanctuary` command): one of its own side's, standing within its radius. Of two
+ * in reach, the first; what a hit costs is shared once.
+ */
+export function discOf(state: MatchState, u: ChampionUnit): { disc: CompanionUnit; share: number } | undefined {
+  if (!onField(u)) return undefined;
+  for (const c of state.units) {
+    if (c.kind !== "companion" || c.team !== u.team || c.dead || c.mode !== "stand" || c.hp <= 0) continue;
+    const owner = championById(state, c.owner);
+    const cmd = owner && getChampion(owner.champion).companion?.command;
+    if (cmd?.kind === "sanctuary" && Math.hypot(c.x - u.x, c.z - u.z) <= cmd.radius) return { disc: c, share: cmd.share };
   }
-  if (fromOwner > 0) ctx.events.push({ t: "sacrifice", unit: u.id, amount: fromOwner, x: u.x, z: u.z });
-  u.hp -= fromOwner;
-  u.healCap = Math.min(u.healCap, u.hp + rules.healCap.margin);
-  return fromDisc + fromOwner;
+  return undefined;
 }
 
+/**
+ * The linked disc takes its share of `damage` on its own health, as much as it has. Not a hit on it (nothing on it is
+ * asked again), but whoever dealt it is paid energy for it, and for breaking it, as if it were.
+ */
+function shareWithDisc(ctx: Ctx, target: ChampionUnit, damage: number, credit: ChampionUnit | undefined): { took: number; owner: number } | undefined {
+  const link = discOf(ctx.state, target);
+  if (!link) return undefined;
+  const c = link.disc;
+  const took = Math.min(c.hp, damage * link.share);
+  c.hp -= took;
+  ctx.events.push({ t: "discShare", unit: c.id, target: target.id, amount: took, x: c.x, z: c.z });
+  if (credit && credit.team !== c.team) addEnergy(credit, took * rules.energy.perCompanionDamage);
+  if (c.hp <= 0) companionDie(ctx, c, credit);
+  return { took, owner: c.owner };
+}
+
+/** Whose link (BuffAbility.ward) makes the hits on `t` less, while both are on the field and close enough. */
 export function coverOwner(ctx: Ctx, t: ChampionUnit): ChampionUnit | undefined {
   const link = t.cover;
   if (!link || link.end <= ctx.state.roundTime || !onField(t)) return;

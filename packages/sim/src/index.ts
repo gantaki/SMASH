@@ -45,9 +45,10 @@ export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, scented, seenBy, s
 export { arenaOf, arenaOutline, arenaShape, floorTiles, labFits, spawnsOf, spawnZoneOf, spikedWall, tileAt, wallAlong, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type SpawnZone, type WallDistance } from "./floor.ts";
 export { daisRadius, flowAt, gateOf, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, essenceRadius, essenceUseful, shardUseful, type CenterHold } from "./objectives.ts";
+export { discOf } from "./combat.ts";
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
 export { contactAt, coverContact, coverTraits, type Contact, type Solid, type SolidsQuery } from "./solids.ts";
-export { leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
+export { allyLanding, leapAlly, leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
 export { seamPath, tripPath, needlePosition, type NeedleFlight } from "./stitch.ts";
 export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";

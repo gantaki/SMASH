@@ -14,7 +14,7 @@ const HAFT = 1.14;
 /** How large it is drawn beside her (1: as built). */
 const SIZE = 0.72;
 /** How much larger the charged one is. */
-const CHARGED = 1.18;
+const CHARGED = 1.26;
 /** Seconds it takes to form in her hand, and to go out. */
 const FORM = 0.12;
 const FADE = 0.18;
@@ -25,6 +25,9 @@ const SPIN = 21;
 const REST = 0.1;
 const FLY_Y = 1.1;
 const REST_Y = 0.24;
+/** Lying, before it flies back: how far the haft swings to and fro at its worst (radians), and how fast (radians a second). */
+const TREMBLE = 0.2;
+const TREMBLE_RATE = [47, 31] as const;
 /** Points of the ribbon, and how long each lasts (s). */
 const POINTS = 18;
 const LAST = 0.2;
@@ -35,9 +38,9 @@ varying vec3 vN, vV;
 uniform float forming, hot;
 void main() {
   float f = 1. - clamp(abs(dot(normalize(vN), normalize(vV))), 0., 1.);
-  float rim = f * f * (.35 + .65 * hot);
+  float rim = f * (.35 * f + .65 * hot);
   vec3 c = mix(vec3(1., .50, .05), vec3(1., .90, .55), clamp(forming + .55 * hot * f, 0., 1.));
-  gl_FragColor = vec4(c, clamp(rim * hot * 1.25 + .2 * hot + forming, 0., 1.));
+  gl_FragColor = vec4(c, clamp(rim * hot * 1.2 + .34 * hot + forming, 0., 1.));
 }`;
 
 const RIBBON = /* glsl */ `
@@ -79,8 +82,10 @@ export class Hammer {
   private rest = 0;
   private grow = 1;
   private spin = 0;
-  /** Where the middle of its head is. */
+  private shaken = 0;
+  /** Where the middle of its head is, and the middle of its haft. */
   readonly tip = new THREE.Vector3();
+  readonly haft = new THREE.Vector3();
 
   constructor(kit: Kit) {
     const g = new THREE.BufferGeometry();
@@ -124,6 +129,11 @@ export class Hammer {
     this.model = model;
   }
 
+  /** How far it burns with the charge (0..1, eased). */
+  get heat(): number {
+    return this.formed * this.hot;
+  }
+
   /** The way the swing goes right now: 1 to her left, -1 to her right. */
   get way(): 1 | -1 {
     return this.turning < 0 ? -1 : 1;
@@ -153,6 +163,7 @@ export class Hammer {
       if (this.model) this.model.visible = !ghost;
       this.shine.uniforms.hot!.value = this.hot;
       this.tip.copy(this.at).addScaledVector(this.up, HAFT * size);
+      this.haft.copy(this.at).addScaledVector(this.up, HAFT * size * 0.55);
       const yaw = Math.atan2(this.tip.x - body.x, this.tip.z - body.z);
       if (this.yaw !== null && dt > 0) {
         const d = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt;
@@ -170,18 +181,25 @@ export class Hammer {
 
   /**
    * One frame out of her hand: over (`x`, `z`), flying along (`dx`, `dz`), or `lying` there, its head sunk where it fell and
-   * the haft sticking up the way it came.
+   * the haft sticking up the way it came. `tremble` (0..1): it is about to fly back, and shakes on its head, the haft's
+   * end the most.
    */
-  fly(x: number, z: number, dx: number, dz: number, lying: boolean, dt: number): void {
+  fly(x: number, z: number, dx: number, dz: number, lying: boolean, dt: number, tremble = 0): void {
     this.rest = lying ? Math.min(1, this.rest + dt / REST) : 0;
     if (!lying) this.spin += SPIN * dt;
     const k = smooth(this.rest);
     this.formed = 1;
+    this.shaken = tremble > 0 ? this.shaken + dt : 0;
+    const swing = TREMBLE * tremble * k;
+    const across = swing * Math.sin(this.shaken * TREMBLE_RATE[0]);
+    const along = 0.6 * swing * Math.sin(this.shaken * TREMBLE_RATE[1]);
     const size = SIZE * OUT;
     this.grow = OUT;
     this.update(true, false, false, { x, z }, (at, up, out) => {
       // Its head goes round flat in the air; at rest it points at the floor.
       up.set(Math.sin(this.spin) * (1 - k) + 0.85 * dx * k, 0.12 * (1 - k) - 0.5 * k, Math.cos(this.spin) * (1 - k) + 0.85 * dz * k).normalize();
+      // Turned about its head, which stays where it lies (`at` is found from the head back).
+      if (swing > 0) up.set(up.x - dz * across, up.y + along, up.z + dx * across).normalize();
       // The emblem on its side looks up, to the camera.
       side.crossVectors(up, Y).normalize();
       out.crossVectors(side, up);

@@ -749,7 +749,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 - **A command costs 25 energy** (a quarter of the bar) and has a cooldown of **10–15 s** ("Character design guide"). A
   round starts with none, so the first command is earned: on the dais or by hits. One already out can be given the command
   again: it goes on from where it is.
-- **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s**, and the killer
+- **It is vulnerable while out**: it has health and can be killed. Then it cannot be summoned for **15 s** (Solara's disc: no wait but R's cooldown, `CompanionDef.respawn`), and the killer
   gains **20 energy**. Enemy companions are valid targets for every ability, and they block enemy shots, so a summon is
   also a shield.
 - **At least two distinct slots among LMB, RMB, Space, Q and E interact with R**, counted by what the data makes them do (a
@@ -780,7 +780,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Grapple Stake | [Atrax](champions/atrax.md) | an iron post driven into the floor for 5 s: a wall he perches on ([ADR 0049](adr/0049-a-grapple-stake.md)) |
 | Crane (flies) | [Senba](champions/senba.md) | instantly takes Senba to the far gate and holds both gates open for 5 s |
 | Fork | [Trill](champions/trill.md) | stands 6 s; its hum gives tempo, a Note through it rings a pulse |
-| Second Sun | [Solara](champions/solara.md) | stands for 7 s and pays her health costs while she is within 4 m; a dash through it heals her and gives the dash back. Works with RMB, Space, Q and the ultimate |
+| Second Sun | [Solara](champions/solara.md) | stands for 7 s, linked to every champion of its side within 4 m, her too, and takes half of their damage on its own 35 health. Works with RMB and Space, which heal it |
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
@@ -790,8 +790,8 @@ The **Owl** has no champion: a flying sentry that sees veiled champions within 6
 
 Open:
 - Existing R–X interactions to remove in future kit passes (tracked in `content.test.ts`):
-  Hystrix's Hoglet fires another ring, Tala's Drumfire moves her mine, Phalena's Vigil feeds her lantern,
-  Ferro's core catches Singularity discs and Solara's disc can pay for Second Dawn. Hystrix also needs a second
+  Hystrix's Hoglet fires another ring, Tala's Drumfire moves her mine, Phalena's Vigil feeds her lantern
+  and Ferro's core catches Singularity discs. Hystrix also needs a second
   regular interaction alongside Tumble before the redesign is complete.
 - The Hoglet buys the most a quarter of the bar buys in the roster (spiked cover, a launched ball, a second ring for the
   ultimate). Its first lever is pulled: the spike bonus of a slam into it is 10 and the

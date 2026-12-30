@@ -134,7 +134,7 @@ const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>
 
 /**
  * Whether a wind-up's telegraph is shown to others than its caster: only an area cast on the ground (GROUND_AREA_KINDS,
- * and a blink that lands in a blast: the blast's circle). What goes from the caster along the aim (a skill-shot, a fan,
+ * a blink that lands in a blast and a leap that lands on somebody: the circle of the blow). What goes from the caster along the aim (a skill-shot, a fan,
  * a tongue, a spit, a cone, a charge's path, a recoil, a throw, a blink's spot) is the caster's own aim, shown to the
  * caster alone, as Battlerite's aim preview is: the other side reads the champion, its cast bar and its sound, and
  * dodges; an ally has nothing to step out of, and in a 3v3 more lines across the floor were noise. An area on the
@@ -142,6 +142,7 @@ const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>
  */
 export function seenByOthers(ability: Ability): boolean {
   if (ability.kind === "blink") return !!ability.arrival;
+  if (ability.kind === "leap") return ability.landing.radius > 0;
   return GROUND_AREA_KINDS.has(ability.kind);
 }
 

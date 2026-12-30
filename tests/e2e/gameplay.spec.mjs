@@ -319,12 +319,16 @@ test("authored strikes and cancelled wind-ups follow the simulation on the shipp
           }
           if (e.t === "abilityFire") {
             view.attack(content.abilityById(e.abilityId));
-            release = i;
+            if (!entry.leap) release = i;
           }
+          // A leap with a clip of its own strikes as it lands, on that clip's mark.
+          if (e.t === "leapLand" && entry.leap) release = i;
         }
         view.update(me, me, (i + 4) / 60, 1 / 60);
         const upper = view.animator.shot?.upper;
-        if (upper && strike === null && upper.time / upper.getClip().duration >= entry.strike - 1e-6) strike = i;
+        const clip = upper?.getClip();
+        const ours = clip && (!entry.leap || view.animator.current === entry.leap);
+        if (ours && strike === null && upper.time / clip.duration >= (entry.leap ? entry.lands : entry.strike) - 1e-6) strike = i;
       }
       return { strike, release, cancelled, current: view.animator.current };
     }
@@ -474,7 +478,7 @@ test("body contacts distinguish wood, stone, raised walls, spikes and an anchor"
   expect(result.reactions).toEqual(["wood", "wall", "wall", "wall", "wall"]);
 });
 
-test("wing joints, Vigil finale, shield hold and Bloom cost follow the actual simulation", async ({ page }) => {
+test("wing joints, Vigil finale, shield hold and Bloom follow the actual simulation", async ({ page }) => {
   const out = await page.evaluate(async () => {
     const [{ ChampionView }, { Particles }, ch, sim, { GameView }, content] = await Promise.all([
       import("/src/game/render/Units.ts"), import("/src/game/render/Particles.ts"), import("/src/game/render/characters.ts"),
@@ -507,7 +511,7 @@ test("wing joints, Vigil finale, shield hold and Bloom cost follow the actual si
           held: !tap && i >= 0 && slot === "secondary" ? [slot] : [] };
         const batch = sim.step(state, [input, sim.emptyInput()]);
         for (const e of batch) if (e.t === "abilityFire") view.attack(content.abilityById(e.abilityId));
-        game.handle(batch.filter(e => ["nova", "channelTick", "channelEnd", "sacrifice", "heal"].includes(e.t)), state);
+        game.handle(batch.filter(e => ["nova", "channelTick", "channelEnd", "heal"].includes(e.t)), state);
         view.update(me, me, (i + 17) / 60, 1 / 60);
         if (wing) swing = Math.max(swing, rest.angleTo(wing.quaternion));
         if (i >= 0) frames.push([view.animator.current, view.animator.progress]);
@@ -528,8 +532,8 @@ test("wing joints, Vigil finale, shield hold and Bloom cost follow the actual si
   expect(out.guard.frames[21]).toEqual(["guard", 1]);
   expect(out.guard.frames[22][0]).toBeNull();
   expect(out.bloom.frames[23][1]).toBeCloseTo(0.5, 1);
-  expect(out.bloom.calls).toEqual(["life_cost", "sun_heal"]);
-  expect(out.disc.calls).toEqual(["disc_cost", "sun_heal"]);
+  expect(out.bloom.calls).toEqual(["sun_heal"]);
+  expect(out.disc.calls).toEqual(["sun_heal"]);
   expect(out.tap.calls).toEqual(["sun_heal"]);
   expect(out.tap.frames[16][0]).toBe("gift");
 });

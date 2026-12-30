@@ -737,8 +737,9 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
    * The owner's calls past the rule (ADR 0047, "Consequences"): frames from the press itself and longer than half a
    * second. Senba's Slip (8 December 2026): through its whole wind-up and 0.3 s after she arrives, 0.6 s in all.
    * Moonbeam hides Lune for 0.6 s and protects the 0.1 s return. She cannot attack throughout.
+   * Solara's Sunrise (30 December 2026): the whole dash, both ends of it.
    */
-  const OWNER_FRAMES: Record<string, number> = { "fold.slip": 0.6, "lune.moonbeam": 0.7 };
+  const OWNER_FRAMES: Record<string, number> = { "fold.slip": 0.6, "lune.moonbeam": 0.7, "solara.rise": 0.35 };
 
   it("are cut from the phase the kind has: a blink's or a switch's wind-up, a leap's, a dash's or a slide's way", () => {
     for (const { a } of framed) {
@@ -756,7 +757,7 @@ describe("immaterial frames (ImmaterialSpec, ADR 0047)", () => {
       expect(spec.skipEnd, a.id).toBeGreaterThanOrEqual(0);
       // A way that ends on the ground in the open (a leap, a dash) is within reach as it comes down too; a blink's end
       // is its arrival, which is the next frame.
-      if (spec.phase === "travel") expect(spec.skipEnd, `${a.id}: the landing can be hit`).toBeGreaterThan(0);
+      if (spec.phase === "travel" && OWNER_FRAMES[a.id] === undefined) expect(spec.skipEnd, `${a.id}: the landing can be hit`).toBeGreaterThan(0);
       expect(immaterialTime(a, c.companion), `${a.id}: frames left between both ends`).toBeGreaterThan(0);
     }
   });
@@ -818,7 +819,7 @@ describe("in the air (flightTime, ADR 0067)", () => {
 describe("what works with R (links.ts)", () => {
   it("links R to two regular slots and keeps X independent, apart from the known design debt", () => {
     // Remove each exception when its kit is revised (GAME_DESIGN.md, R).
-    const legacyUltimates = new Set(["quill", "tally", "hush", "ferro", "solara"]);
+    const legacyUltimates = new Set(["quill", "tally", "hush", "ferro"]);
     for (const c of playableChampions) {
       const links = companionLinks(c);
       const regular = links.filter((s) => s !== "ultimate");

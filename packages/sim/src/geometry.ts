@@ -194,15 +194,15 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
 }
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb (unless `skipOrb`: the circle is the orb's own), a resting cover companion, or the arena wall. */
-export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipOrb?: boolean; wallMargin?: number }): boolean {
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipOrb?: boolean; skipBodies?: boolean; wallMargin?: number }): boolean {
   if (wallPenetration(state, x, z, opts?.wallMargin ?? arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
   }
   const orb = state.orb;
-  if (orb.alive && !orb.padFlight && !opts?.skipOrb && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
-  for (const u of state.units) {
+  if (orb.alive && !orb.padFlight && !opts?.skipOrb && !opts?.skipBodies && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
+  if (!opts?.skipBodies) for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     // A cover thrown over the body (OnHit.knockback.over: Pinch Toss throwing an Anchor) passes it, as a thrown body does.
     if (opts?.skipUnitId !== undefined && u.forced?.through === opts.skipUnitId) continue;
@@ -249,7 +249,7 @@ export function placeCircle(state: MatchState, at: Vec2, radius: number, wallMar
  * that shoves throws aside (crates and the orb, ScurryAbility.shoves) does not push it back. `skipOrb`: the circle is
  * the orb's own.
  */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean; skipOrb?: boolean; wallMargin?: number }): Vec2 {
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean; skipOrb?: boolean; skipBodies?: boolean; wallMargin?: number }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (opts?.shoving && OBSTACLES[o.kind].movable) continue;
@@ -261,7 +261,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
   }
   const orb = state.orb;
   // (Not the one it is thrown over: it slides through them, Orb.through.)
-  if (orb.alive && !orb.padFlight && !opts?.shoving && !opts?.skipOrb && !(opts?.skipUnitId !== undefined && orb.through === opts.skipUnitId)) {
+  if (orb.alive && !orb.padFlight && !opts?.shoving && !opts?.skipOrb && !opts?.skipBodies && !(opts?.skipUnitId !== undefined && orb.through === opts.skipUnitId)) {
     const dx = x - orb.x;
     const dz = z - orb.z;
     const d = Math.hypot(dx, dz);
@@ -271,7 +271,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
       z = orb.z + (d > EPS ? dz / d : 0) * m;
     }
   }
-  for (const u of state.units) {
+  if (!opts?.skipBodies) for (const u of state.units) {
     if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     // A cover thrown over the body (OnHit.knockback.over: Pinch Toss throwing an Anchor) passes it, as a thrown body does.
     if (opts?.skipUnitId !== undefined && u.forced?.through === opts.skipUnitId) continue;

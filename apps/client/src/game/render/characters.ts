@@ -525,7 +525,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "solara.cover": "cover",
         "solara.flare": { clip: "flare", strike: 0.25 },
         "solara.disc": "disc",
-        "solara.dawn": { clip: "sunburst", strike: 0.5 },
+        // Second Dawn: both hands gathered over her head, then up, and down on the same blow as Sunfall's.
+        "solara.dawn": { clip: "sunburst", strike: 0.5, leap: "sunfall", lands: 18 / 32 },
       },
     },
   },

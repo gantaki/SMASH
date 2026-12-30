@@ -113,6 +113,8 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 /** The ring a jump pad's landing throws out: the dust's own tone, not a side's colour. */
 const DUST_RING = 0xe8cf9a;
+/** A disc's share of a blow (discShare) is heard from this much damage. */
+const DISC_SHARE_HEARD = 3;
 /** The cracks a jump pad's landing leaves, and a powder barrel's blast: this much of the reach of each (groundCrack.ts). */
 const PAD_CRACK = 0.9;
 const BLAST_CRACK = 0.75;
@@ -1755,6 +1757,8 @@ export class GameView {
           const level = a.kind === "buff" && a.spendsMagazine && e.ammoBefore !== undefined ? 0.58 + 0.07 * e.ammoBefore : 1;
           const at = this.volleyOrigin(state, u, e.slot, e);
           const fired = at && this.sound(cue, at.x, at.z, level, e.unit, focus(e.unit));
+          // Her charged hammer goes into the floor: the weight of a landing under the swing.
+          if (at && e.empowered && a.id === "solara.spark") this.sound("sun_land", at.x, at.z, 0.9, e.unit, focus(e.unit));
           if (fired && (a.kind === "counter" || a.kind === "fakeOut")) {
             this.endCounterSound(e.unit);
             this.counterSounds.set(e.unit, fired);
@@ -2218,12 +2222,11 @@ export class GameView {
           }
           break;
         }
-        case "sacrifice": {
-          const payer = unit(e.unit);
-          if (!payer || this.unseen(state, payer)) break;
-          const owner = payer.kind === "companion" ? unit(payer.owner) : payer;
-          if (owner?.kind === "champion" && owner.champion === "solara")
-            this.sound(payer === owner ? "life_cost" : "disc_cost", e.x, e.z, 1, owner.id, focus(owner.id));
+        case "discShare": {
+          // The disc takes its share of a blow: a soft tick, not for the drops of a burn.
+          const disc = unit(e.unit);
+          if (e.amount < DISC_SHARE_HEARD || disc?.kind !== "companion" || this.unseen(state, disc)) break;
+          this.sound("disc_cost", e.x, e.z, 0.6, disc.owner, focus(disc.id));
           break;
         }
         case "heal": {
@@ -2473,8 +2476,9 @@ export class GameView {
           p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
           this.sound("companion_death", c.x, c.z, 1, undefined, focus(c.id));
           const own = c.kind === "companion" && c.owner === me.id;
-          this.cb.message(own ? t("Your companion is back in {{n}} s", { n: rules.companion.respawn })
-            : c.team === me.team ? t("Ally companion down") : t("Enemy companion down"), 1.4);
+          const wait = c.kind === "companion" ? c.respawn : 0;
+          this.cb.message(!own ? (c.team === me.team ? t("Ally companion down") : t("Enemy companion down"))
+            : wait > 0 ? t("Your companion is back in {{n}} s", { n: Math.ceil(wait) }) : t("Your companion is down"), 1.4);
           break;
         }
         case "companionSummon": {

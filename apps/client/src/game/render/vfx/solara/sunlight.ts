@@ -164,6 +164,33 @@ const bloom = /* glsl */ `
   light(.72,edge+.6*rim,.21*haze(d,.075)+.16*haze(r-.92,.032),rim+edge+fill);
 `;
 
+// The disc's hold on whom it shields: one thin thread with a slow swell along it, faint enough to fight over.
+const link = /* glsl */ `
+  float u=vUv.y, w=u*span;
+  float ends=smoothstep(0.,.08,u)*(1.-smoothstep(.9,1.,u));
+  float line=band(p.x,.16);
+  float swell=.62+.38*sin(w*1.7-time*2.2);
+  light(.55,.18*line*swell,.05*haze(p.x,.3),ends*(line*swell+.22*haze(p.x,.34)));
+`;
+
+// Fire on the charged hammer: three tongues that lean and stretch slowly, white at the root. It sways, never flickers.
+const blaze = /* glsl */ `
+  float y=vUv.y, body=0., hot=0.;
+  for(int i=0;i<3;i++){
+    float f=float(i)-1.;
+    float tall=1.-.27*abs(f)+.05*sin(time*2.6+f*2.1);
+    float h=y/tall;
+    float lean=f*(.34-.16*h)+.13*h*sin(time*3.1+f*1.9-h*3.4);
+    float w=(.30-.05*abs(f))*pow(max(0.,1.-h),.8)*smoothstep(-.12,.2,h);
+    float d=abs(p.x-lean)-w;
+    float tongue=(1.-smoothstep(-.12,.03,d))*step(h,1.);
+    body=max(body,tongue);
+    hot=max(hot,tongue*(1.-smoothstep(-.24,-.05,d))*(1.-smoothstep(.1,.62,h)));
+  }
+  float glow=haze(p.x,.3)*smoothstep(0.,.15,y)*(1.-smoothstep(.35,1.,y));
+  light(.2+.75*(1.-y),hot,.3*body+.22*glow,body*.94+.24*glow);
+`;
+
 // A pinched solar lens and vertical shafts. A different phase for each strand.
 const column = /* glsl */ `
   float u=vUv.y;
@@ -198,7 +225,9 @@ const sparks = /* glsl */ `
   light(.85,starlet,.43*tail,.68*tail+starlet);
 `;
 
-const passes = { sweep, sun, seal, wave, dawnFront, wings, flow, bloom, column, shield, sparks };
+const passes = { sweep, sun, seal, wave, dawnFront, wings, flow, link, blaze, bloom, column, shield, sparks };
+/** As many of each as one Solara shows at once at her busiest (a landing over a charged hammer, her disc with its links). */
+const READY: Record<Pass, number> = { sweep: 3, sun: 14, seal: 8, wave: 5, dawnFront: 2, wings: 2, flow: 3, link: 3, blaze: 8, bloom: 1, column: 10, shield: 4, sparks: 5 };
 type Pass = keyof typeof passes;
 type Piece = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
@@ -255,6 +284,14 @@ export class Sunlight {
     u.time!.value = this.kit.time;
     u.span!.value = span;
     return piece;
+  }
+  /**
+   * Makes the pieces of a busy moment, hidden, while the match loads: the loading screen's last pass draws whatever is in
+   * the scene once. Made as they were first needed, a take-off or a landing set up a dozen materials in its own frame.
+   */
+  reserve() {
+    for (const id of Object.keys(passes) as Pass[]) for (let i = 0; i < READY[id]; i++) this.draw(id, 0, 0, 0, 1, 0);
+    this.finish(true);
   }
   warm() {
     for (const id of Object.keys(passes) as Pass[]) this.draw(id, 0, 0, 0, 1, 1);

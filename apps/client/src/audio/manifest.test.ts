@@ -64,7 +64,7 @@ it("ships all six sequential accents, material impacts and feedback outside abil
 });
 
 it("ships every take of the four kits, including event-only cues", () => {
-  for (const id of ["sun_heal", "life_cost", "disc_cost", "standard_plant", "shield_punish", "fork_ring",
+  for (const id of ["sun_heal", "disc_cost", "standard_plant", "shield_punish", "fork_ring",
     "moth_dust", "sun_sweep", "axe_cut", "trill_note"]) {
     const files = SOUNDS[id]!.files;
     expect(files.length, id).toBe(["moth_dust", "sun_sweep", "axe_cut", "trill_note"].includes(id) ? 3 : 1);

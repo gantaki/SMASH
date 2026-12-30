@@ -7,6 +7,7 @@ import { attachField } from "./vfx/ferro/field.ts";
 import * as THREE from "three";
 import { exBaseOf, getChampion, kimchiJar, lanternMoth, moon, standard, tuningFork, votive, type Ability, type AbilitySlot, type Champion, type StatusId } from "@smash/content";
 import { comboLast, powerReady, abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { leapHeight } from "./leapArc.ts";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -2165,7 +2166,7 @@ export class ChampionView {
     const k = u.leap ? Math.min(1, u.leap.t / u.leap.duration) : 0;
     // Coming down on a stake: the arc ends on its top, and the perch that follows starts there.
     if (u.leap && this.leapTop !== null) this.lift = k * this.leapTop;
-    this.height = u.leap ? Math.sin(k * Math.PI) * 2 + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
+    this.height = u.leap ? leapHeight(k, u.leap.pad ? undefined : abilityOf(u, u.leap.slot)) + (this.leapTop !== null ? this.lift : 0) : this.lift + CARRY_HEIGHT * this.carry;
     if (u.leap?.jumpPad) this.height = padHeight({ progress: k });
     if (casting?.kind === "faultLine") this.height += faultHeight((windUp - casting.takeoffShare) / (1 - casting.takeoffShare));
     root.position.set(pose.x, this.height, pose.z);
@@ -2744,7 +2745,7 @@ export class CompanionView {
       body.position.y = TADPOLE_HEIGHT;
     } else if (kind === "sunDisc") {
       const { M, add } = builder(body, this.mats);
-      const rim = M(0xffb429), core = M(0xfff1a2);
+      const rim = M(0xc98f33), core = M(0xe3cb80);
       const wheel = this.spinner = new THREE.Group();
       body.add(wheel);
       const spoke = new THREE.BoxGeometry(1, 1, 1);
@@ -3249,8 +3250,8 @@ export class CompanionView {
       this.spinner.rotation.y = time * (thrown ? 6 : .6);
       this.sunRays.forEach((ray, i) => {
         const lit = i < c.hp / c.maxHp * this.sunRays.length;
-        ray.color.setHex(lit ? 0xfff2ae : 0x73472c);
-        ray.emissive.setHex(lit ? 0x83661c : 0x000000);
+        ray.color.setHex(lit ? 0xe2cd8a : 0x6b452e);
+        ray.emissive.setHex(lit ? 0x2f2409 : 0x000000);
         ray.emissive.addScalar(this.flashT / FLASH_TIME);
       });
       return;
