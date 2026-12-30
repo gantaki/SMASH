@@ -431,11 +431,15 @@ over 0.2 s. The death that ends the round runs at **2%** for 1.6 s and 0.2 s bac
 - **Health and energy are read on the champion**, not at the bottom of the screen (as in Battlerite). Over every
   champion: its name or status tag, its health in blocks, the cast bar; over the viewer's team also the energy in four
   plates. In team fights a small ivory pointer stays under the viewer's bar, even during control.
-  The viewer's bar draws in front of overlapping bars. The dock is only the buttons.
+  The viewer's bar takes its place first. Overlapping bars move to a free spot with a thin line back to the owner.
+  In a pack of three or more, other champions drop their names until they separate. Status words and timers stay.
+  A shield beside the health blocks stays visible while another status occupies the tag. The dock is only the buttons.
 - **The teams' frames**: the viewer's team down the left edge, the enemies down the right; a portrait, the name, the
   health in blocks, and for an ally the energy and a gold ring when its ultimate is ready. An enemy's frame shows its
   health even in the fog: it says how the round stands, not where anyone is. The scoreboard at the top is the round wins
-  and the clock (in 2v2 also each team's health as a whole).
+  and the clock (in team matches also each team's health as a whole). Short notices for the orb and companions
+  sit just below the score. Only a companion's owner sees the time until it returns. The player's portrait repeats
+  hard control and a team-mate's repeats its current status, with the same mark and countdown as the overhead tag.
 - **Only the viewer's team's energy is shown.** How much an enemy has is drawn nowhere, so whether their ultimate is up
   is something to keep count of, as in Battlerite.
 - **Nearly dead, the edge of the screen goes red** (at a quarter of health or less; still with

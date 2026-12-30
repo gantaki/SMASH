@@ -262,6 +262,10 @@ walls, and `render/sets/Scenery.ts` builds the surroundings. Each look in `rende
 `assets/art/arena/` (see the Arena section in `assets/art/README.md`). See the [arena visual audit](ARENA_VISUAL_AUDIT.md)
 for the model and effect passes, including the distinction between live assets and loading fallbacks.
 
+The centre carving is drawn at half opacity, with a baked shade that deepens under the rune band.
+The clock and team ownership colours go on top at full strength. Edge shading belongs to the paving,
+below the playable surface markings. The Quay uses cool cobbles between its pale kerbs.
+
 - **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
   Battlerite arena: big readable shapes, hand-painted detail in a narrow range of values.

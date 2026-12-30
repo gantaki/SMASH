@@ -2472,8 +2472,9 @@ export class GameView {
           const col = this.palette(c, state);
           p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
           this.sound("companion_death", c.x, c.z, 1, undefined, focus(c.id));
-          const own = c.team === this.viewerTeam;
-          this.cb.message(own ? t("Your companion is back in {{n}} s", { n: rules.companion.respawn }) : t("Enemy companion down"), 1.4);
+          const own = c.kind === "companion" && c.owner === me.id;
+          this.cb.message(own ? t("Your companion is back in {{n}} s", { n: rules.companion.respawn })
+            : c.team === me.team ? t("Ally companion down") : t("Enemy companion down"), 1.4);
           break;
         }
         case "companionSummon": {
@@ -3024,7 +3025,7 @@ export class GameView {
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbSpawn":
-          this.cb.message(t("An orb has appeared in the middle"), 1.6);
+          this.cb.message(t("Orb at centre"), 1.6);
           this.sound("orb_spawn", 0, 0);
           break;
         case "orbShove":
@@ -3044,7 +3045,8 @@ export class GameView {
           const u = unit(e.by);
           if (!u) break;
           overlay.floatHeal(u.x, 2.9, u.z, e.heal, "#7dffa0");
-          this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
+          this.cb.message(u.id === me.id ? t("Orb · +{{heal}} health · +{{energy}} energy", { heal: e.heal, energy: e.energy })
+            : u.team === me.team ? t("Ally took the orb") : t("The opponent took the orb"), 1.8);
           break;
         }
         case "suddenDeath":

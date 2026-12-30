@@ -143,6 +143,66 @@ test("fog remembers the last visible position and draws every eye in a 3v3", asy
   expect(result.uniform).toBe(result.watchers);
 });
 
+test("a crowded centre keeps status timers, shields and team notices distinct", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const result = await page.evaluate(async () => {
+    const [sim, { GameView }, { Hud }, { lang }] = await Promise.all([
+      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"), import("/src/game/Hud.ts"),
+      import("/src/i18n/locale.ts"), import("/src/styles.css"),
+    ]);
+    lang.set("en");
+    const canvas = document.querySelector("canvas");
+    canvas.style.cssText = "width:1280px;height:720px";
+    const root = document.querySelector("#hud");
+    root.className = "hud";
+    const layer = document.querySelector("#overlay");
+    layer.className = "ov";
+    const players = ["pyra", "grakk", "cairn", "solara"].map(champion => ({ champion, controller: "human" }));
+    const state = sim.createMatch({ seed: 42, mode: "duel", arena: "classic", players });
+    state.phase = "fight";
+    state.orb.alive = true;
+    const champions = players.map((_, i) => sim.championOfSlot(state, i));
+    const [me, foe, ally] = champions;
+    for (const u of champions) Object.assign(u, { x: 0, z: 0 });
+    sim.setStatus(me, "stun", { time: 0.5, total: 1 });
+    sim.setStatus(me, "shield", { time: 2, amount: 38 });
+    sim.setStatus(ally, "root", { time: 1.5, total: 2 });
+    sim.setStatus(foe, "counter", { time: 0.2, total: 1 });
+    const hud = new Hud(root, me, foe, false, false, champions);
+    const notices = [];
+    const view = new GameView(canvas, layer, state, 0, null, {
+      message(text, time, big) { notices.push(text); hud.message(text, time, big); },
+    });
+    try {
+      view.handle([{ t: "orbSpawn" }], state);
+      view.render(state, 1, 1 / 60, 0, me.aim);
+      hud.update(state, me, 1 / 60);
+      const bars = [...layer.querySelectorAll(".hb")].filter(el => el.offsetWidth);
+      const rects = [...bars, root.querySelector(".msg.small")].map(el => el.getBoundingClientRect());
+      const overlap = rects.some((a, i) => rects.slice(i + 1).some(b =>
+        a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top));
+      const clocks = [...root.querySelectorAll(".st:not([hidden])")].map(el => el.style.getPropertyValue("--left"));
+      const marks = [...layer.querySelectorAll(".tag:not([hidden]) svg")].map(el => el.parentElement.textContent).sort();
+      const shield = !!layer.querySelector(".viewer .shielded") && !!root.querySelector(".you .shielded");
+      for (const by of [me.id, ally.id, foe.id, -1]) {
+        view.handle([{ t: "orbBreak", by, x: 0, z: 0, heal: 20, energy: 25 }], state);
+      }
+      for (const owner of [me, ally, foe]) {
+        view.handle([{ t: "companionDeath", unit: sim.companionOf(state, owner).id, killer: -1 }], state);
+      }
+      return { notices, count: bars.length, overlap, clocks, marks, shield };
+    } finally {
+      view.dispose();
+      hud.dispose();
+    }
+  });
+  expect(result).toEqual({
+    notices: ["Orb at centre", "Orb · +20 health · +25 energy", "Ally took the orb", "The opponent took the orb",
+      "Your companion is back in 15 s", "Ally companion down", "Enemy companion down"],
+    count: 5, overlap: false, clocks: ["0.50", "0.75"], marks: ["counter", "root", "stun"], shield: true,
+  });
+});
+
 test("a reloaded player's score screen shows its server pick and the next match uses its new choice", async ({ page }) => {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));

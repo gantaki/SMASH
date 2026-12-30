@@ -24,6 +24,10 @@ export class BlockBar {
   private over: Block | null = null;
   private overGrow = -1;
 
+  get shielded(): boolean {
+    return this.root.classList.contains("shielded");
+  }
+
   /** `withExtra`: the bar also shows a second amount after the first (a shield after the health). */
   constructor(
     private readonly root: HTMLElement,
@@ -91,6 +95,7 @@ export class BlockBar {
     const size = max / count;
     this.blocks.forEach((b, i) => this.draw(b, value, extra, i * size, size, Math.min(cap, max)));
     if (!this.over) return;
+    this.root.classList.toggle("shielded", extra > 0);
     // What sticks out past `max` gets a block as wide as its share of a block, so the others keep their scale.
     const beyond = Math.max(0, value + extra - max);
     const grow = Math.round((beyond / size) * 1000);

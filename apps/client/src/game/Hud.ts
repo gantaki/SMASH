@@ -9,7 +9,7 @@ import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts
 import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
-import { unitTag } from "./render/statusTags.ts";
+import { unitTag, writeTag } from "./render/statusTags.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
 import { abilityDescription, keyLabel } from "../i18n/content.ts";
 import { fixed, t } from "../i18n/t.ts";
@@ -383,12 +383,14 @@ export class Hud {
       if (!this.sheet.hidden) this.frameStats(state, f);
       if (f.tag) {
         const tag = u.dead ? null : unitTag(state, u, u.id === me.id);
-        if (tag && u.id === me.id) f.tag.style.setProperty("--left", tag.left.toFixed(2));
+        if (tag) f.tag.style.setProperty("--left", tag.left.toFixed(2));
         const key = tag ? `${tag.text}|${tag.color}` : "";
         if (key !== f.tagShown) {
           f.tag.hidden = !tag;
-          f.tag.textContent = tag?.text ?? "";
-          if (tag) f.tag.style.color = tag.color;
+          if (tag) {
+            writeTag(f.tag, tag);
+            f.tag.style.color = tag.color;
+          } else f.tag.textContent = "";
           f.tagShown = key;
         }
       }
