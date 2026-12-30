@@ -276,7 +276,7 @@ export const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 
 /** Objects drawn in one render of drawOnce. */
 const DRAW_LOT = 32;
-/** A geometry of this many vertices goes up on its own account, whatever else is drawn like it. */
+/** A geometry of this many vertices goes up on its own account, whatever else is drawn like it; so does a small one whose object says so (`userData.ownUpload`: a telegraph has a dozen, all needed on one frame). */
 const OWN_UPLOAD = 1000;
 
 /** What two objects share when drawing one readies the GPU for the other: program, how it is blended (part of the pipeline on Metal), vertex format, shadow. Null: nothing to draw. */
@@ -287,7 +287,7 @@ function drawKey(renderer: THREE.WebGLRenderer, o: THREE.Object3D): string | nul
   const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => `${properties.get(m).currentProgram?.id ?? m.uuid}:${m.side}:${m.blending}:${m.blendSrc}:${m.blendDst}:${m.blendEquation}:${m.premultipliedAlpha}:${m.colorWrite}`);
   const g = mesh.geometry as THREE.BufferGeometry | undefined;
   const format = g?.attributes ? Object.entries(g.attributes).map(([name, a]) => `${name}${a.itemSize}${a.array.constructor.name}${a.normalized}`).join() : "";
-  const own = (g?.attributes?.position?.count ?? 0) >= OWN_UPLOAD ? g!.uuid : "";
+  const own = g && (mesh.userData.ownUpload || (g.attributes.position?.count ?? 0) >= OWN_UPLOAD) ? g.uuid : "";
   return [o.type, mats.join(), format, own, mesh.castShadow, !!(o as THREE.InstancedMesh).isInstancedMesh].join("|");
 }
 

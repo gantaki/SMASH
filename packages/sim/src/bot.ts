@@ -44,10 +44,9 @@ const EDGE_MARGIN = 3.5;
 const PRESS_MARGIN = 0.8;
 /** A dash through bodies ends this far past the enemy (meters). */
 const PASS_BEYOND = 1.4;
-/** Its own disc is on the way to the enemy when it lies this much toward them (a cosine). */
-const PASS_AHEAD = 0.6;
-/** A disc that is dashed through is set this far ahead of the bot, toward the enemy (meters). */
-const SUN_AHEAD = 2.5;
+/** A disc that takes a share of its side's hurt is set this far ahead of the bot (meters), once the enemy is this near. */
+const SUN_AHEAD = 1.5;
+const SUN_NEAR = 7;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -705,7 +704,7 @@ function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): vo
     const missing = champions(state).reduce((sum, t) => t.team === b.team && onField(t)
       && Math.hypot(t.x - input.aim.x, t.z - input.aim.z) <= bloom.radius
       ? sum + Math.min(bloom.heal, t.healCap - t.hp) : sum, 0);
-    if (missing >= bloom.heal && b.hp > bloom.cost) held.add(c.slot);
+    if (missing >= bloom.heal) held.add(c.slot);
   }
   if (c && a?.kind === "dash" && a.charge) {
     const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
@@ -1517,6 +1516,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = !friend || friend === b ? { ...b.aim } : leadPoint(D, friend, timeToHit(a, 0, 0, speedScale) + castTimeLeft(b));
       return input;
     }
+    if (a?.kind === "leap" && a.toAlly) {
+      // A flight to a friend is theirs, or the bot's own, whichever it was pressed at: the choice is made at take-off.
+      const on = champions(state)
+        .filter((t) => t.team === b.team && onField(t))
+        .reduce<ChampionUnit>((best, t) => (Math.hypot(t.x - b.castAt.x, t.z - b.castAt.z) < Math.hypot(best.x - b.castAt.x, best.z - b.castAt.z) ? t : best), b);
+      input.aim = { x: on.x, z: on.z };
+      return input;
+    }
     if (a?.kind === "spit" && b.mouth?.content.kind === "ally") {
       // A friend is spat out where the press said (away from the enemy), not at the target.
       input.aim = { ...b.aim };
@@ -1596,7 +1603,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   // ---------- up on a perch, and a leap's second press ----------
-  const leapSlot = ABILITY_SLOTS.find((s) => kitAbility(b, s)?.kind === "leap") ?? null;
+  const leapSlot = ABILITY_SLOTS.find((s) => { const a = kitAbility(b, s); return a?.kind === "leap" && !a.toAlly; }) ?? null;
   const kitLeap = leapSlot ? kitAbility(b, leapSlot) : undefined;
   if (b.perch && acting) {
     // Off the wall at the enemy when the leap reaches them (it goes further from a perch, and its landing stuns); a
@@ -1678,7 +1685,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "magnet" && d < cmd.maxRange && pet.dead) {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
-      if (cmd.kind === "sanctuary" && d < 12 && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
+      if (cmd.kind === "sanctuary" && d < SUN_NEAR && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
       // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
       if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
@@ -2105,8 +2112,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (targetIsEnemy && (d < a.radius * WAVE_NEAR || (d < a.radius - 1 && rng.next() < dt * 0.4 * rate))) return press(slot, p);
           break;
         }
-        if (a.wave && b.hp > (a.wave.cost ?? 0) && (d < a.radius - 1 || champions(state).some(t => t !== b && t.team === b.team
-          && onField(t) && !!a.wave!.heal && t.healCap - t.hp >= a.wave!.heal * 0.6 && Math.hypot(t.x - b.x, t.z - b.z) < a.radius))) return press(slot, p);
+        if (a.wave && d < a.radius - 1) return press(slot, p);
         break;
       case "groundAoe": {
         if (a.allies) {
@@ -2246,6 +2252,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "leap": {
+        if (a.toAlly) {
+          // To a friend in trouble, wherever they are (Second Dawn): hurt, with an enemy in the blow. Alone, or with
+          // nobody in need, up and down on the spot, on an enemy who is on top of the bot, sooner one that is held.
+          if (blocked(b, "mobility")) break;
+          const inBlow = (t: ChampionUnit) => champions(state).some((e) => e.team !== b.team && onField(e) && visibleTo(state, b.team, e) && Math.hypot(e.x - t.x, e.z - t.z) < a.landing.radius * WAVE_NEAR);
+          const friend = champions(state)
+            .filter((t) => t !== b && t.team === b.team && onField(t) && t.hp < t.maxHp * SHIELD_HURT && inBlow(t))
+            .sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+          if (friend && rng.next() < dt * 4 * D.rate) return press(slot, { x: friend.x, z: friend.z });
+          if (!friend && targetIsEnemy && inBlow(b) && rng.next() < dt * (controlled || p.cast ? 4 : b.hp < b.maxHp * SHIELD_HURT ? 2 : 0.7) * urge) return press(slot, { x: b.x, z: b.z });
+          break;
+        }
         // Gap closer for melee; ranged champions keep it for escapes.
         if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
         // A landing that throws: come down just short of the enemy, so that they go on the way the bot faces them,
@@ -2274,14 +2292,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "scurry": {
         if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
-        // One that goes through bodies: past the enemy, for the blow and the strike it arms; first through its own disc
-        // standing on the way, which gives it back.
+        // One that goes through bodies: past the enemy, for the blow and the strike it arms.
         if (a.through) {
           const end = Math.min(a.maxRange, d + PASS_BEYOND);
-          const pet = a.through.companion ? companionOf(state, b) : undefined;
-          const fresh = !!pet && onField(pet) && pet.mode === "stand" && !b.gaveBack?.some((g) => g.id === pet.id);
-          const petAt = fresh ? Math.hypot(pet.x - b.x, pet.z - b.z) : 0;
-          const viaPet = fresh && petAt > 0.5 && petAt < a.maxRange - 1 && ((pet.x - b.x) * nx + (pet.z - b.z) * nz) / petAt > PASS_AHEAD;
           const meets = d > 1.6 && d < a.maxRange - 0.5;
           // Its weapon lies by the enemy: through it, for the dash back and the strike.
           const mine = a.through.weapon ? lyingWeapon(state, b) : undefined;
@@ -2290,10 +2303,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const onto = jump(slot, { x: mine.x, z: mine.z });
             if (onto) return onto;
           }
-          if (powerReady(b) || (!meets && !viaPet)) break;
-          if (rng.next() < dt * (viaPet ? 5 : 2.5) * Math.max(dive, viaPet ? 1 : 0) * D.rate) {
-            const k = viaPet && !meets ? Math.min(a.maxRange, petAt + 1.2) / petAt : 0;
-            const onto = jump(slot, k ? { x: b.x + (pet!.x - b.x) * k, z: b.z + (pet!.z - b.z) * k } : { x: b.x + nx * end, z: b.z + nz * end });
+          if (powerReady(b) || !meets) break;
+          if (rng.next() < dt * 2.5 * dive * D.rate) {
+            const onto = jump(slot, { x: b.x + nx * end, z: b.z + nz * end });
             if (onto) return onto;
           }
           break;

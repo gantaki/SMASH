@@ -20,9 +20,7 @@ import {
 } from "@smash/content";
 import {
   applyOnHit,
-  canSacrifice,
   heal,
-  sacrifice,
   breakVeil,
   cancelCast,
   carry,
@@ -51,8 +49,8 @@ import { startGust } from "./gust.ts";
 import { hitsSolid, segmentHitsObstacle, obstacleDistance, placeCircle, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { huntPress, openWhistle } from "./hunt.ts";
-import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, companionLanding, recastOpen, topLanding } from "./perch.ts";
-import { spawnFan, spawnProjectile, spawnZone, takeWeapon } from "./projectiles.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, allyLanding, companionLanding, recastOpen, topLanding } from "./perch.ts";
+import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, spotlightBlink, allyNearCursor, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { powerReady, abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statFactor, statusOf } from "./status.ts";
 import { seenBy, visibleTo } from "./vision.ts";
@@ -374,7 +372,6 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
     return { reason: abilityBlocked(u, slot, a) ? "blocked" : "busy", time: 0 };
   }
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
-  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return { reason: "blocked", time: 0 };
   if (emptyRecall(u, a)) return { reason: "blocked", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
@@ -465,7 +462,6 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u, replacement)) return false;
-  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return false;
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -543,7 +539,6 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   const a = abilityOf(u, slot);
   // The last pin may have expired during the wind-up. Leave the cooldown untouched.
   if (!a || emptyRecall(u, a)) return;
-  if (a.kind === "nova" && a.wave?.cost && !canSacrifice(ctx, u, a.wave.cost)) return;
   unveil(ctx, u, a);
   if (a.energyCost) {
     recordSpend(ctx.state, u.id, slot, Math.min(u.energy, a.energyCost));
@@ -714,9 +709,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Resolve at release, without a hostile ground hit or a projectile.
     if (a.allies?.bloom) {
       const bloom = a.allies.bloom;
-      const full = u.chargeShare >= 1 - 1e-9 && canSacrifice(ctx, u, bloom.cost);
+      const full = u.chargeShare >= 1 - 1e-9;
       u.chargeShare = 1;
-      if (full) sacrifice(ctx, u, bloom.cost);
       const radius = full ? bloom.radius : a.radius;
       const amount = full ? bloom.heal : a.allies.heal;
       // Reduced healing never comes back as a shield.
@@ -727,6 +721,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         const overflow = Math.min(bloom.shield, available - healed);
         if (overflow > 0) applyStatus(ctx, t, { id: "shield", duration: bloom.duration, amount: overflow }, { source: u });
       }
+      // Its own disc standing in the circle: healed too, and nothing over it becomes a shield.
+      const pet = a.allies.companion ? companionOf(ctx.state, u) : undefined;
+      if (pet && onField(pet) && pet.mode === "stand" && Math.hypot(pet.x - p.x, pet.z - p.z) < radius + pet.radius * rules.areaBodyFactor) heal(ctx, pet, amount, u);
       ctx.events.push({ t: "groundBurst", owner: u.id, id: ctx.state.nextId++, x: p.x, z: p.z, radius, abilityId: a.id, falling: false });
       return;
     }
@@ -890,9 +887,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // Aimed at its own companion (LeapAbility.toCompanion: Grakk's Standard), it goes to it, past its own range: read
     // off the cursor itself, which may be further than the leap's own reach.
     const back = top ? null : companionLanding(ctx.state, u, a, u.aim);
-    const p = top ?? back ?? aimed;
+    const p = top ?? back ?? (a.toAlly ? allyLanding(ctx.state, u, a, u.aim)! : aimed);
     leavePerch(ctx, u);
-    if (a.recallsWeapon) takeWeapon(ctx, u);
     if (a.takeoff) takeOff(ctx, u, a.takeoff, a.id);
     // What it leaves where it takes off (LeapAbility.takeoffZone: Borza's caltrops).
     if (a.takeoffZone) spawnZone(ctx, u.id, u.team, u.x, u.z, a.takeoffZone, a.id);
@@ -910,8 +906,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   nova(ctx, u, a) {
     if (a.wave) {
-      if (a.wave.cost) sacrifice(ctx, u, a.wave.cost);
-      if (a.wave.heal) cleanse(ctx, u);
       u.dawn = { x: u.x, z: u.z, elapsed: 0, touched: [] };
       ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       return;
@@ -1023,9 +1017,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const pet = a.companion ? companionOf(ctx.state, u) : undefined;
     if (pet && onField(pet) && !on.includes(pet)) on.push(pet);
     for (const t of on) {
-      if (a.redirect && t.kind === "champion" && t !== u) {
-        const { share, range, reduction, duration } = a.redirect;
-        t.cover = { owner: u.id, share, range, reduction, end: ctx.state.roundTime + duration };
+      if (a.ward && t.kind === "champion" && t !== u) {
+        const { share, range, duration } = a.ward;
+        t.cover = { owner: u.id, share, range, end: ctx.state.roundTime + duration };
         continue;
       }
       if (a.cleanse) cleanse(ctx, t);
@@ -1604,17 +1598,13 @@ export function advanceDawn(ctx: Ctx, u: ChampionUnit): void {
   if (!w || a?.kind !== "nova" || !a.wave) return;
   w.elapsed = Math.min(w.elapsed + ctx.dt, a.wave.duration);
   const radius = a.radius * w.elapsed / a.wave.duration;
-  const friends = a.wave.heal ? champions(ctx.state).filter(t => t !== u && t.team === u.team && onField(t)) : [];
-  for (const t of [...hittables(ctx, u.team), ...friends]) {
+  for (const t of hittables(ctx, u.team)) {
     const id = t === "orb" ? -1 : t.id;
     const p = targetPos(ctx, t);
     const d = Math.hypot(p.x - w.x, p.z - w.z);
     if (w.touched.includes(id) || d > radius + p.radius * rules.areaBodyFactor) continue;
     w.touched.push(id);
-    if (t !== "orb" && t.team === u.team) {
-      cleanse(ctx, t);
-      heal(ctx, t, a.wave.heal!, u, "ultimate");
-    } else applyOnHit(ctx, t, lessened(a.onHit, waveShare(a, d)), u, w.x, w.z, { ability: a.id });
+    applyOnHit(ctx, t, lessened(a.onHit, waveShare(a, d)), u, w.x, w.z, { ability: a.id });
   }
   if (w.elapsed >= a.wave.duration) {
     damageStructuresInArea(ctx, w.x, w.z, a.radius, (d) => a.onHit.damage * waveShare(a, d), u);

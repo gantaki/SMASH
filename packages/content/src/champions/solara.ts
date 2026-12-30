@@ -4,22 +4,24 @@ import type { Champion, CompanionDef, LeapAbility, ProjectileAbility } from "../
 const sun = "#ffcd44";
 const light = "#fff6bc";
 const blue = "#528cff";
-/** An ally she dashes through, or her disc, gives the dash back once in this many seconds. */
+/** An ally she dashes through, or her thrown hammer, gives the dash back once in this many seconds. */
 const AGAIN = { wait: 4 };
 const disc: CompanionDef = {
   id: "sunDisc",
   name: "Second Sun",
   hp: 35,
+  // Its button's cooldown is the only wait, broken or not.
+  respawn: 0,
   radius: 0.55,
   moveSpeed: 0,
   commandSpeed: 24,
   follow: { angleDeg: 0, distance: 1 },
   flying: false,
   attack: { kind: "none" },
-  color: sun,
-  links: ["secondary", "q", "ultimate"],
-  // A stationary aura like Trill's, spent on demand. No periodic status or triggered pulse.
-  command: { kind: "sanctuary", maxRange: 8, duration: 7, radius: 4 },
+  // Duller than her own gold: the ring that counts its time down lies on the floor for seconds.
+  color: "#b98f3c",
+  // It stands and takes half of what hurts her side near it: Solara is one of them, no more.
+  command: { kind: "sanctuary", maxRange: 8, duration: 7, radius: 4, share: 0.5 },
 };
 
 /** RMB's cooldown, shared with its EX. */
@@ -43,7 +45,7 @@ const comet: ProjectileAbility = {
     "It spends a charge of *Solar Bloom* and flies through everyone, the orb too. A wall or a raised shield stops it: it lies there.",
     "On the way back it follows her, flies through walls and can hit the same enemy again.",
     "*Sunrise* through the lying hammer works as through an ally, and she takes it up. It resets *Sunrise* once in {4 s}.",
-    "*Sunfall* calls it into her hand at once. She has one hammer: no second throw until it is back.",
+    "She has one hammer: no second throw until it is back. *Sunfall* and *Second Dawn* leave it where it lies.",
     "If she dies, or an enemy swallows or turns it, it is in her hand again.",
   ],
   cooldown: BLOOM_COOLDOWN,
@@ -71,10 +73,11 @@ const sunfall: LeapAbility = {
   shiftOnly: true,
   icon: "sunrise",
   description:
-    "After {0.2 s} leaps up to {9 m}, *Airborne* for {0.6 s}, and brings the hammer down: {20 damage} within {3 m} and *Knockback* {3 m} away from the landing.",
+    "After {0.2 s} leaps up to {9 m}, *Airborne* for {0.6 s}, and strikes the ground: {20 damage} within {3 m} and *Knockback* {3 m} away from the landing.",
   details: [
-    "Unlike *Sunrise*, it heals nobody, and passing over an ally or her disc does nothing.",
-    "A hammer thrown with *Comet* is back in her hand as she takes off.",
+    "She lands where the cursor is when the wind-up ends.",
+    "Unlike *Sunrise*, it heals nobody, and passing over an ally does nothing.",
+    "A hammer thrown with *Comet* stays where it lies and flies back to her as always.",
     "It neither gives nor spends [empowered]. The orb and an enemy's R are hit too.",
   ],
   cooldown: RISE_COOLDOWN,
@@ -83,7 +86,6 @@ const sunfall: LeapAbility = {
   castMoveMultiplier: 0.3,
   maxRange: 9,
   duration: 0.6,
-  recallsWeapon: true,
   landing: { radius: 3, onHit: { damage: 20, knockback: { distance: 3, duration: 0.25 } }, cratePush: 8 },
   color: sun,
   sfx: { cast: "windup_swing", fire: "leap", hit: "sun_land" },
@@ -94,7 +96,7 @@ export const solara: Champion = {
   name: "Solara",
   role: "Sun paladin · melee support",
   blurb:
-    "Spends health to heal and protect allies. Her disc pays the cost while she’s in its light.",
+    "Heals and shields allies from the front line. Her disc takes half of what hurts them.",
   playable: true,
   stats: { hp: 190, radius: 0.7 },
   color: sun,
@@ -134,12 +136,11 @@ export const solara: Champion = {
       name: "Solar Bloom",
       icon: "giftOfLife",
       description:
-        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s}: spend {10 health} to heal {22} in {3.5 m}. Excess gives up to {7} [shield]. {2} charges, one every {6 s}.",
+        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s} to heal {22} in {3.5 m}. Excess gives up to {7} [shield]. {2} charges, one every {6 s}.",
       details: [
         "It heals her only if she stands in the circle: aim it between her and an ally.",
-        "Let go early, it is the small heal, for free. At full charge it goes off by itself.",
-        "Within {4 m} of her disc, the disc pays first. The price is paid even if nobody is healed.",
-        "If the price would take her last health, a full charge gives the small heal.",
+        "Let go early, it is the small heal. At full charge it goes off by itself.",
+        "Her disc in the circle is healed as an ally is, but gets no [shield].",
         "The small heal's excess gives [shield] too. A stronger [shield] stays in place.",
       ],
       cooldown: BLOOM_COOLDOWN,
@@ -152,7 +153,8 @@ export const solara: Champion = {
       delay: 0,
       allies: {
         heal: 11,
-        bloom: { time: 0.8, cost: 10, heal: 22, radius: 3.5, shield: 7, duration: 2 },
+        bloom: { time: 0.8, heal: 22, radius: 3.5, shield: 7, duration: 2 },
+        companion: true,
       },
       onHit: { damage: 0 },
       color: blue,
@@ -160,22 +162,23 @@ export const solara: Champion = {
     },
     mobility: {
       // Battlerite's Intervene (Ulric): through a friend it heals both and comes back, through anybody it charges the
-      // hammer. Her disc is a friend to it, so the kit turns over in a duel too.
+      // hammer. Her hammer lying where she threw it is a friend to it, so the kit turns over in a duel too.
       kind: "scurry",
       vfx: { code: "solara_sun" },
       id: "solara.rise",
       name: "Sunrise",
       icon: "sunrise",
       description:
-        "Dashes up to {7 m} through everyone, *Immaterial*: enemies take {10 damage}, an ally and she heal {8}. An ally or her disc on the way resets it. Then *Sun Sweep* is [empowered].",
+        "Dashes up to {7 m} through everyone, *Immaterial*: enemies take {10 damage}, an ally and she heal {8}. An ally on the way resets it. Then *Sun Sweep* is [empowered].",
       details: [
-        "Her disc and her thrown hammer count as allies: a dash through one heals her and resets *Sunrise*.",
-        "The same ally, the disc or the hammer, resets it again only after {4 s}. They are still healed each time.",
+        "Her thrown hammer counts as an ally: a dash through it heals her and resets *Sunrise*. Her disc is only healed.",
+        "The same ally, or the hammer, resets it again only after {4 s}. They are still healed each time.",
         "Touching a body is enough to count as passing it. The dash ends at the cursor, but goes at least {3 m}.",
         "Passing through the orb or an enemy's R hurts them and gives [empowered] too.",
-        "Walls and obstacles stop it.",
+        "Only walls and obstacles stop it: not the orb, nor what an R has left standing.",
       ],
-      immaterial: { phase: "travel", skipStart: 0.05, skipEnd: 0.05 },
+      // Out of reach the whole way (the owner's call): the orb and every body on it are gone through.
+      immaterial: { phase: "travel", skipStart: 0, skipEnd: 0 },
       minRange: 3,
       maxRange: 7,
       duration: 0.35,
@@ -192,17 +195,16 @@ export const solara: Champion = {
       name: "I've Got You",
       icon: "solarCover",
       cooldown: 10,
-      description: "Takes {50%} of an ally's damage for {2.5 s}. Her disc pays first if nearby. Range {8 m}, breaks beyond {11 m}. On herself, a [shield] of {18} for {2 s}.",
+      description: "An ally takes {40%} less damage for {2.5 s}. Range {8 m}, the link breaks beyond {11 m}. On herself, a [shield] of {18} for {2 s}.",
       details: [
         "Goes to whoever is nearest the cursor: an ally in range or herself. An ally gets no [shield].",
-        "The ally's own [shield] is spent first; only the rest is shared.",
-        "Her part goes past her own [shield], but it cannot kill her: what she cannot pay stays with the ally.",
-        "The disc pays if she is within {4 m} of it when the hit lands. Where the ally stands does not matter.",
+        "The ally's own [shield] is spent first; only the rest is made less. She pays nothing for it.",
+        "Beside her disc both work: the disc takes its half of what the link has left.",
         "A broken link does not come back when they close in again.",
       ],
       radius: 0,
       target: { range: 8 },
-      redirect: { share: 0.5, reduction: 0, range: 11, duration: 2.5 },
+      ward: { share: 0.4, range: 11, duration: 2.5 },
       status: [{ id: "shield", duration: 2, amount: 18 }],
       color: light,
       sfx: { fire: "sun_guard" },
@@ -237,18 +239,20 @@ export const solara: Champion = {
       icon: "secondSun",
       cooldown: 13,
       energyCost: 25,
-      description: "Sends her disc up to {8 m} for {7 s}. While she is within {4 m} of it, its {35 health} pays her costs and the damage she takes for an ally first.",
+      description: "Sends her disc up to {8 m} for {7 s}. It links to allies and her within {4 m} and takes {50%} of their damage on its own {35 health}.",
       details: [
-        "It pays for a charged *Solar Bloom*, for *Second Dawn* and for her part of *I've Got You*. Hits on her it does not take.",
-        "With it nearby she can use them even when her own health is too low for the price.",
-        "It heals and shields nobody by itself, and does not block the way.",
-        "Enemies can destroy it: then it cannot be sent again for {15 s}. Spent on her costs, it adds no wait.",
+        "A [shield] is spent first: the disc takes its share of what gets past it.",
+        "*Solar Bloom* and *Sunrise* heal it. It cannot be given a [shield].",
+        "If its share is more than the health it has left, the rest stays with whoever was hit.",
+        "Enemies can strike it too. Destroyed, it adds no wait: only this button's cooldown.",
+        "It does not block the way.",
       ],
       color: sun,
       sfx: { fire: "sun_disc", recall: "sun_return" },
     },
     ultimate: {
-      kind: "nova",
+      // Dota's Dawnbreaker (Solar Guardian): to a friend wherever they are, and down beside them.
+      kind: "leap",
       vfx: { code: "solara_sun" },
       id: "solara.dawn",
       name: "Second Dawn",
@@ -256,23 +260,29 @@ export const solara: Champion = {
       cooldown: 0,
       energyCost: 100,
       description:
-        "After {0.75 s}, spends {30 health}. A wave ({7 m}) cleanses allies and her, heals allies for {32}, gives her a [shield] of {23} for {3 s}. Enemies take {30 damage} and *Knockback* {5 m}.",
+        "After {0.75 s} flies to an ally anywhere, *Airborne* for {0.5 s}. Within {6 m} allies heal {15}, they and she get [shield] {25} for {2.5 s}, enemies take {25 damage} and *Knockback* {5 m}.",
       details: [
-        "Within {4 m} of her disc, the disc pays first.",
-        "If the price would take her last health, it does not go off and spends nothing, energy included.",
-        "The wave runs from where she stood at release and does not follow her. It reaches its edge in {0.4 s}.",
-        "It does not heal her. The orb is hurt and pushed too.",
+        "The ally nearest the cursor. With the cursor within {2.5 m} of her, or no ally left, she lands where she stood.",
+        "The ally is chosen when the wind-up ends, and the landing stays where it was marked then.",
+        "Whole within {1.5 m} of the landing, less further out: {6} healing, {10 damage} and {2.5 m} at the edge.",
+        "The [shield] is the same anywhere in the circle. The landing does not heal her.",
+        "The orb and an enemy's R are hit too. A hammer thrown with *Comet* stays where it lies.",
       ],
       castTime: 0.75,
       castMoveMultiplier: 0,
-      radius: 7,
-      wave: { duration: 0.4, cost: 30, heal: 32 },
-      self: [{ id: "shield", amount: 23, duration: 3 }],
-      // 30 (was 24, less than some heavy hits): it takes the whole bar and 30 of her own health.
-      onHit: { damage: 30, knockback: { distance: 5, duration: 0.3 } },
-      cratePush: 10,
+      maxRange: 0,
+      duration: 0.5,
+      toAlly: { self: 2.5 },
+      landing: {
+        radius: 6,
+        onHit: { damage: 25, knockback: { distance: 5, duration: 0.3 } },
+        heal: 15,
+        edge: { from: 1.5, onHit: { damage: 10, knockback: { distance: 2.5, duration: 0.2 } }, heal: 6 },
+        allies: [{ id: "shield", amount: 25, duration: 2.5 }],
+        cratePush: 10,
+      },
       color: sun,
-      sfx: { cast: "ult_cast", fire: "second_dawn" },
+      sfx: { cast: "ult_cast", fire: "leap", hit: "second_dawn" },
     },
   },
 };

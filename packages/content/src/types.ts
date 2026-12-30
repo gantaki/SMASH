@@ -652,8 +652,8 @@ export interface GroundAoeAbility extends AbilityCommon {
    * cap, rules.healCap) and gets `status`: a heal that has to be landed (Battlerite's support heals; Trill's Aria).
    */
   allies?: {
-    /** Instant ally-only bloom. A full hold spends health for the larger circle. */
-    bloom?: ChargeSpec & { cost: number; heal: number; radius: number; shield: number; duration: number };
+    /** Instant ally-only bloom. A full hold heals more, in the larger circle. */
+    bloom?: ChargeSpec & { heal: number; radius: number; shield: number; duration: number };
     heal: number;
     status?: readonly StatusSpec[];
     /**
@@ -661,6 +661,8 @@ export interface GroundAoeAbility extends AbilityCommon {
      * would (CompanionDef lantern's `feed`, each up to its most).
      */
     feedsCompanion?: number;
+    /** The caster's own companion standing in the circle (the `sanctuary` command) is healed as an ally is, up to its full health. */
+    companion?: boolean;
   };
   /**
    * It hangs as a cloud for `duration` seconds from when it goes off (Phalena's Moonpollen): whoever comes into it in
@@ -747,7 +749,26 @@ export interface LeapAbility extends AbilityCommon {
    * `allies`: what the landing gives its own side: the caster (an ally of its own, however it lands) and every allied
    * champion inside the landing's radius get these statuses.
    */
-  landing: { radius: number; onHit: OnHit; cratePush?: number; allies?: readonly StatusSpec[] };
+  landing: {
+    radius: number;
+    onHit: OnHit;
+    cratePush?: number;
+    allies?: readonly StatusSpec[];
+    /** It heals every allied champion inside by this much (not the caster). */
+    heal?: number;
+    /**
+     * It thins out from the middle: whole within `from` meters of it, then the damage, the shove and the heal fall
+     * evenly to these at `radius`.
+     */
+    edge?: { from: number; onHit: OnHit; heal?: number };
+  };
+  /**
+   * It goes to an ally, however far off (Dota's Dawnbreaker, Solar Guardian; Solara's Second Dawn): the one nearest the
+   * cursor as the wind-up ends, and comes down beside them, on the side the caster came from. With the cursor within
+   * `self` meters of the caster (and no ally nearer to it), or with no ally on the field, it goes straight up and comes
+   * down where it was. `maxRange` is then 0: the cursor gives no point (`allyLanding` in the sim).
+   */
+  toAlly?: { self: number };
   /**
    * A blow where it takes off, as it leaves the ground: every enemy within `radius` of the place it leaves takes
    * `onHit` (shoved away from that place), so the leap throws off whoever stood on the caster and is gone (Trill's
@@ -794,18 +815,15 @@ export interface LeapAbility extends AbilityCommon {
    * comes down beside it on the side the caster leapt from (`companionLanding` in the sim).
    */
   toCompanion?: { reach: number; snap: number };
-  /** The caster's weapon, thrown (ProjectileSpec.thrown), is back in hand as the leap starts: it lands with it. */
-  recallsWeapon?: boolean;
 }
 
 export interface NovaAbility extends AbilityCommon {
   /**
    * It does not strike all at once: a front runs out from where it went off to `radius` in `duration` seconds and
-   * strikes each enemy as it reaches them, once. `cost`: health its caster pays for it. `heal`: it is for her side too:
-   * it cleanses her and every ally it reaches, and heals the ally. `falloff`: whole within `from` meters of the middle,
-   * then the damage and how long each status lasts fall evenly to `min` of themselves at `radius` (Efua's Masquerade).
+   * strikes each enemy as it reaches them, once. `falloff`: whole within `from` meters of the middle, then the damage
+   * and how long each status lasts fall evenly to `min` of themselves at `radius` (Efua's Masquerade).
    */
-  wave?: { duration: number; cost?: number; heal?: number; falloff?: { from: number; min: number } };
+  wave?: { duration: number; falloff?: { from: number; min: number } };
   kind: "nova";
   radius: number;
   onHit: OnHit;
@@ -1107,7 +1125,9 @@ export interface ScurryAbility extends AbilityCommon {
   /**
    * What passing through a body does (Battlerite's Intervene; Solara's Sunrise). An enemy it goes through (its
    * companion, the orb) takes `onHit`. An allied champion gets `allies`, and so does its caster, once a dash. With
-   * `companion`, the caster's own companion standing on the field is passed as an ally is (nothing is done to it).
+   * `companion`, the caster's own companion standing on the way gets the heal of `allies` too, and nothing more comes of
+   * it: no heal for the caster, no button back, no strike armed. It goes through every body: the orb and what lies as
+   * cover do not stop it (a wall and an obstacle do).
    * `again`: passing an ally gives the button back at once, from the same one not sooner than `wait` seconds later.
    * `empowers`: passing through anybody arms the caster's next empowered strike. Each body once a dash.
    * `weapon`: its caster's weapon lying where it was thrown (ProjectileSpec.thrown) is an ally on the way too, and is
@@ -1252,7 +1272,11 @@ export interface BuffAbility extends AbilityCommon {
    * (as a leap's take-off throws them), the orb too.
    */
   blast?: { radius: number; onHit: OnHit; cratePush?: number };
-  redirect?: { share: number; reduction: number; range: number; duration: number };
+  /**
+   * On an ally (`target`) it is a link instead of the statuses: for `duration` seconds they take `share` less from every
+   * hit, past their shield, until they and the caster are more than `range` meters apart. Nobody pays for it.
+   */
+  ward?: { share: number; range: number; duration: number };
   kind: "buff";
   radius: number;
   /**
@@ -1845,7 +1869,12 @@ export type CompanionCommand =
    * to the new point and its own gate opens there; its owner's gate stays where it is.
    */
   | { kind: "gate"; maxRange: number; duration: number; radius: number }
-  | { kind: "sanctuary"; maxRange: number; duration: number; radius: number }
+  /**
+   * It stands for `duration` seconds and links every champion of its side within `radius` meters, its owner too: of each
+   * hit on one of them it takes `share` on its own health, past their shield, for as long as it has any. Its owner's
+   * heals reach it (GroundAoeAbility.allies.companion, ScurryAbility.through.companion); a shield does not.
+   */
+  | { kind: "sanctuary"; maxRange: number; duration: number; radius: number; share: number }
   /**
    * A spirit that hangs or sits (Efua's Spirit). It flies to the point. Where it arrives it sits on the champion
    * nearest that point within `sit.radius` of it (friend, foe or its owner), and otherwise hangs there; hanging, it
@@ -1909,6 +1938,8 @@ export interface CompanionDef {
    */
   links?: readonly AbilitySlot[];
   hp: number;
+  /** Seconds after it is destroyed before it can be sent again, on top of its button's cooldown (rules.companion.respawn when left out). */
+  respawn?: number;
   radius: number;
   moveSpeed: number;
   /** Speed while executing a command. */

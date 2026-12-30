@@ -6,7 +6,7 @@ import { ABILITY_SLOTS, OBSTACLES, arena, getChampion, rules, type Ability, type
 import { cancelCast, movableOffPerch, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
-import { obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
+import { hitsSolid, obstacleDistance, reach, resolveSolid, tall } from "./geometry.ts";
 import { abilityOf, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type PerchOn, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, blocked, hasStatus, removeStatus } from "./status.ts";
 
@@ -303,6 +303,37 @@ export function companionLanding(state: MatchState, u: ChampionUnit, a: LeapAbil
   const nz = d > 1e-6 ? dz / d : -Math.cos(u.face);
   const out = best.radius + u.radius + 0.05;
   return resolveSolid(state, best.x + nx * out, best.z + nz * out, u.radius, { skipUnitId: u.id });
+}
+
+/**
+ * Whom a leap to an ally (LeapAbility.toAlly) goes to, aimed at `aim`: the ally nearest the cursor, however far off; null
+ * for the caster alone (the cursor on it, with no ally nearer the cursor, or no ally on the field).
+ */
+export function leapAlly(state: MatchState, u: ChampionUnit, a: LeapAbility, aim: { x: number; z: number }): ChampionUnit | null {
+  if (!a.toAlly) return null;
+  const to = (t: ChampionUnit): number => Math.hypot(t.x - aim.x, t.z - aim.z);
+  let best: ChampionUnit | null = null;
+  for (const t of champions(state)) if (t !== u && t.team === u.team && onField(t) && (!best || to(t) < to(best))) best = t;
+  return best && to(u) <= a.toAlly.self && to(u) <= to(best) ? null : best;
+}
+
+/** Places round an ally a flight to them tries, one after another out from the caster's side (LeapAbility.toAlly). */
+const BESIDE_TRIES = [0, 1, -1, 2, -2, 3, -3, 4];
+
+/**
+ * Where a leap to an ally comes down as things stand: beside them, on the side the caster comes from, or the nearest
+ * side that is clear (an ally with their back to a wall is not left alone behind it); or where the caster is.
+ */
+export function allyLanding(state: MatchState, u: ChampionUnit, a: LeapAbility, aim: { x: number; z: number }): { x: number; z: number } | null {
+  if (!a.toAlly) return null;
+  const t = leapAlly(state, u, a, aim);
+  if (!t) return { x: u.x, z: u.z };
+  const from = Math.atan2(u.x - t.x, u.z - t.z);
+  const out = t.radius + u.radius + 0.05;
+  const beside = (k: number) => ({ x: t.x + Math.sin(from + (k * Math.PI) / 4) * out, z: t.z + Math.cos(from + (k * Math.PI) / 4) * out });
+  const clear = BESIDE_TRIES.map(beside).find((p) => !hitsSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id }));
+  const p = clear ?? beside(0);
+  return clear ?? resolveSolid(state, p.x, p.z, u.radius, { skipUnitId: u.id });
 }
 
 /**

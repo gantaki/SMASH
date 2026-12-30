@@ -133,6 +133,19 @@ function padLanding(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "padLand", unit: u.id, x: u.x, z: u.z, radius });
 }
 
+const mix = (from: number, to: number, k: number): number => from + (to - from) * k;
+
+/** A blow `k` of the way from its middle's to its edge's (LeapAbility.landing.edge): its damage and its shove. */
+function betweenHits(middle: OnHit, edge: OnHit, k: number): OnHit {
+  const a = middle.knockback;
+  const b = edge.knockback;
+  return {
+    ...middle,
+    damage: mix(middle.damage, edge.damage, k),
+    ...(a && b ? { knockback: { ...a, distance: mix(a.distance, b.distance, k), duration: mix(a.duration, b.duration, k) } } : {}),
+  };
+}
+
 function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
   // A jump pad sets one down with its shove; an ally thrown by an ability (pad, not jumpPad) without a blow.
   if (leap.pad) {
@@ -152,15 +165,22 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   const { radius, cratePush } = a.landing;
   // Off a wall, the landing also leaves what the leap says (LeapAbility.offWall).
   const onHit = leap.offWall && a.offWall ? { ...a.landing.onHit, status: [...(a.landing.onHit.status ?? []), ...a.offWall.status] } : a.landing.onHit;
+  // Thinner toward its edge, if it is (LeapAbility.landing.edge).
+  const edge = a.landing.edge;
+  const thinned = (d: number): number => (edge ? Math.max(0, Math.min(1, (d - edge.from) / (radius - edge.from))) : 0);
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
-    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
+    const d = Math.hypot(pos.x - u.x, pos.z - u.z);
+    if (d < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, edge ? betweenHits(onHit, edge.onHit, thinned(d)) : onHit, u, u.x, u.z, { ground: true, metric: a.id });
   }
-  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage, u);
+  damageStructuresInArea(ctx, u.x, u.z, radius, edge ? (d) => mix(onHit.damage, edge.onHit.damage, thinned(d)) : onHit.damage, u);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   // What the landing carries for its side: the caster (an ally of its own) and every ally in the circle.
-  if (a.landing.allies && ctx.state.phase === "fight") {
+  if ((a.landing.allies || a.landing.heal) && ctx.state.phase === "fight") {
     const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && onField(t) && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
+    for (const t of beside) {
+      if (a.landing.heal) heal(ctx, t, mix(a.landing.heal, edge?.heal ?? a.landing.heal, thinned(Math.hypot(t.x - u.x, t.z - u.z))), u, leap.slot);
+    }
     for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
   }
   // Down beside its own standing fork: it rings (LeapAbility.ringsCompanion).
@@ -316,7 +336,8 @@ const WEAPON = -2;
 
 /**
  * A dash that goes through bodies (ScurryAbility.through): each enemy, the orb and a companion of theirs takes the blow,
- * each ally (and its caster's own companion standing) heals the two of them and gives the dash back. Once a dash each.
+ * each ally (and its caster's own weapon lying) heals the two of them and gives the dash back; its caster's own
+ * companion standing is only healed. Once a dash each.
  */
 function passThrough(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scurry"]>, a: Extract<Ability, { kind: "scurry" }>): void {
   const spec = a.through;
@@ -334,17 +355,21 @@ function passThrough(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scu
     if (spec.empowers) u.weapon.power = S.slot;
   }
   const pet = spec.companion ? companionOf(ctx.state, u) : undefined;
-  const friends: Unit[] = champions(ctx.state).filter((t) => t !== u && t.team === u.team && onField(t));
-  if (pet && onField(pet) && pet.mode === "stand") friends.push(pet);
+  const friends = champions(ctx.state).filter((t) => t !== u && t.team === u.team && onField(t));
+  if (pet && onField(pet) && pet.mode === "stand" && !passed.includes(pet.id) && touches(pet.x, pet.z, pet.radius)) {
+    passed.push(pet.id);
+    heal(ctx, pet, spec.allies.heal, u);
+    ctx.events.push({ t: "passThrough", unit: u.id, target: pet.id, who: "companion", again: false, x: pet.x, z: pet.z, abilityId: a.id });
+  }
   const thrown = spec.weapon ? lyingWeapon(ctx.state, u) : undefined;
-  const friendly: { id: number; x: number; z: number; radius: number; unit?: Unit }[] = friends.map((t) => ({ id: t.id, x: t.x, z: t.z, radius: t.radius, unit: t }));
+  const friendly: { id: number; x: number; z: number; radius: number; unit?: ChampionUnit }[] = friends.map((t) => ({ id: t.id, x: t.x, z: t.z, radius: t.radius, unit: t }));
   if (thrown) friendly.push({ id: WEAPON, x: thrown.x, z: thrown.z, radius: thrown.radius });
   for (const { unit: t, ...f } of friendly) {
     if (passed.includes(f.id) || !touches(f.x, f.z, f.radius)) continue;
     // Its caster is healed with the first of them only.
     const first = !passed.includes(u.id);
     passed.push(f.id, ...(first ? [u.id] : []));
-    for (const who of [t?.kind === "champion" ? t : null, first ? u : null]) {
+    for (const who of [t, first ? u : undefined]) {
       if (!who) continue;
       heal(ctx, who, spec.allies.heal, u);
       applyStatuses(ctx, who, spec.allies.status, { source: u });
@@ -356,9 +381,15 @@ function passThrough(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scu
       u.cooldowns[S.slot] = 0;
     }
     if (spec.empowers) u.weapon.power = S.slot;
-    ctx.events.push({ t: "passThrough", unit: u.id, target: f.id, who: !t ? "weapon" : t.kind === "companion" ? "companion" : "ally", again, x: f.x, z: f.z, abilityId: a.id });
+    ctx.events.push({ t: "passThrough", unit: u.id, target: f.id, who: t ? "ally" : "weapon", again, x: f.x, z: f.z, abilityId: a.id });
     if (!t) takeWeapon(ctx, u);
   }
+}
+
+/** In the middle of a dash that goes through bodies (ScurryAbility.through): the orb and resting cover are not in its way. */
+function passesBodies(u: ChampionUnit): boolean {
+  const a = u.scurry ? abilityOf(u, u.scurry.slot) : undefined;
+  return a?.kind === "scurry" && !!a.through;
 }
 
 /** What stops a slide that shoves: the wall, anything solid but a crate (it is shoved off), resting cover. Not the orb. */
@@ -391,8 +422,10 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
   }
   // Into its own jar standing in the way: in it goes, before the jar stops it as anything solid would (jar.ts).
   if (a.kind === "scurry" && a.hidesInCompanion && scurryIntoJar(ctx, u, S.slot)) return;
-  if (shoves ? slideBlocked(ctx, u) : hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
-    const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
+  // One that goes through bodies (ScurryAbility.through) goes through the orb and what lies as cover too.
+  const skipBodies = passesBodies(u);
+  if (shoves ? slideBlocked(ctx, u) : hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipBodies })) {
+    const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipBodies });
     u.x = resolved.x;
     u.z = resolved.z;
     u.scurry = null;
@@ -862,7 +895,7 @@ export function pushOut(ctx: Ctx, t: Unit): void {
   const skipLow = hasStatus(t, "hover");
   const slide = t.kind === "champion" && t.scurry ? abilityOf(t, t.scurry.slot) : undefined;
   const shoving = slide?.kind === "scurry" && !!slide.shoves;
-  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id, shoving });
+  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id, shoving, skipBodies: t.kind === "champion" && passesBodies(t) });
   t.x = p.x;
   t.z = p.z;
 }

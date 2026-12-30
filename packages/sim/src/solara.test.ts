@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rules, solara, type Ability, type AbilitySlot, type ProjectileAbility } from "@smash/content";
+import { rules, solara, type Ability, type AbilitySlot, type LeapAbility, type ProjectileAbility } from "@smash/content";
 import { TICK_DT, champions, companionOf, createMatch, emptyInput, isImmaterial, isReady, powerReady, step, statusOf, type SimEvent } from "./index.ts";
 import { hurt } from "./combat.ts";
 import { lyingWeapon } from "./projectiles.ts";
@@ -100,27 +100,28 @@ describe("Solara", () => {
     expect(ally.hp).toBe(ally.maxHp - 6);
     expect(a.cooldowns.secondary).toBeGreaterThan(4.7);
   });
-  it.each([false, true])("only a full hold expands the bloom and charges its cost (%s)", full => {
+  it.each([false, true])("only a full hold expands the bloom, and neither costs health (%s)", full => {
     const { a, s, ally, cast, run } = scene();
     ally.hp -= 35;
     s.held = ["secondary"];
     const aim = { x: 3.3, z: -2 };
     cast("secondary", aim, 0.5);
-    expect(a.hp).toBe(190);
     if (!full) s.held = [];
     const burst = run(0.5).find(e => e.t === "groundBurst");
     expect(burst?.radius).toBe(full ? 3.5 : 2.5);
     expect(ally.hp).toBe(ally.maxHp - (full ? 13 : 35));
-    expect(a.hp).toBe(full ? 180 : 190);
+    expect(a.hp).toBe(190);
   });
-  it("pays from the disc and converts only excess healing into a temporary shield", () => {
+  it("heals her standing disc with the bloom, without a shield, and turns only a champion's excess into one", () => {
     const { a, s, pet, ally, cast, run } = scene();
     cast("companion", { x: 2, z: 5 }, 0.35);
+    pet.hp = 5;
     ally.z = 2;
     ally.hp -= 21;
     s.held = ["secondary"];
     cast("secondary", a, 1);
-    expect(pet.hp).toBe(25);
+    expect(pet.hp).toBe(27);
+    expect(statusOf(pet, "shield")).toBeUndefined();
     expect(a.hp).toBe(190);
     expect(statusOf(a, "shield")?.amount).toBe(7);
     expect(statusOf(ally, "shield")?.amount).toBe(1);
@@ -136,44 +137,99 @@ describe("Solara", () => {
     const burst = cast("secondary", { x: 16, z: 5 }, 0.4).find(e => e.t === "groundBurst");
     expect(burst?.x).toBeCloseTo(9);
   });
-  it("splits damage equally for 2.5 seconds and checks disc range on each hit", () => {
-    const { a, ally, foe, ctx, pet, cast, run } = scene();
-    cast("companion", { x: 3, z: 5 }, 0.35);
+  it("links an ally for 2.5 seconds: every hit on them is 40% less, and nobody pays for it", () => {
+    const { a, ally, foe, ctx, cast, run } = scene();
     cast("q", ally, 0.1);
     hurt(ctx, ally, 40, foe);
-    expect(pet.hp).toBe(15);
+    expect(ally.hp).toBe(ally.maxHp - 24);
     expect(a.hp).toBe(a.maxHp);
-    a.x = -2;
-    run(2.2);
+    run(2.6);
     hurt(ctx, ally, 20, foe);
-    expect(pet.hp).toBe(15);
-    expect(a.hp).toBe(a.maxHp - 10);
-    expect(ally.hp).toBe(ally.maxHp - 30);
-    run(0.3);
-    hurt(ctx, ally, 20, foe);
-    expect(ally.hp).toBe(ally.maxHp - 50);
+    expect(ally.hp).toBe(ally.maxHp - 44);
   });
-  it("uses the standing disc first, spills onto its owner, and breaks the bond on separation", () => {
-    const { a, ally, foe, ctx, pet, cast, run } = scene();
-    cast("companion", { x: 2, z: 5 }, 0.35);
-    expect(pet.mode).toBe("stand");
-    pet.hp = 5;
+  it("breaks the link on separation", () => {
+    const { ally, cast, run } = scene();
     cast("q", ally, 0.1);
-    hurt(ctx, ally, 40, foe);
-    expect(ally.hp).toBe(ally.maxHp - 20);
-    expect(pet.dead).toBe(true);
-    expect(a.hp).toBe(175);
+    expect(ally.cover).toBeDefined();
     ally.x = 11;
     run(0.1);
     expect(ally.cover).toBeUndefined();
   });
-  it("redirects only affordable damage, never the last health point", () => {
-    const { a, ally, foe, ctx, cast } = scene();
-    a.hp = 4;
-    cast("q", ally, 0.1);
-    hurt(ctx, ally, 40, foe);
-    expect(a.hp).toBe(1);
-    expect(ally.hp).toBe(ally.maxHp - 37);
+
+  describe("Second Sun: a disc that shares the hurt", () => {
+    const disc = solara.companion!;
+
+    it("takes half of what hurts her and an ally near it, off its own health, and nothing from beyond its reach", () => {
+      const { a, ally, foe, ctx, pet, cast } = scene();
+      cast("companion", { x: 2, z: 3 }, 0.5);
+      expect(pet.mode).toBe("stand");
+      Object.assign(ally, { x: 4, z: 1 });
+      hurt(ctx, ally, 20, foe);
+      hurt(ctx, a, 12, foe);
+      expect([ally.maxHp - ally.hp, a.maxHp - a.hp, pet.maxHp - pet.hp]).toEqual([10, 6, 16]);
+      ally.x = 7;
+      hurt(ctx, ally, 20, foe);
+      expect(ally.maxHp - ally.hp).toBe(30);
+      expect(pet.maxHp - pet.hp).toBe(16);
+      expect(ctx.events.filter((e) => e.t === "discShare")).toMatchObject([{ unit: pet.id, target: ally.id, amount: 10 }, { target: a.id, amount: 6 }]);
+    });
+
+    it("does not link an enemy, nor while it is on its way", () => {
+      const { a, foe, ally, ctx, pet, cast, run } = scene();
+      cast("companion", { x: 0, z: 1 }, TICK_DT);
+      expect(pet.mode).toBe("go");
+      hurt(ctx, a, 10, foe);
+      expect(a.maxHp - a.hp).toBe(10);
+      run(0.5);
+      hurt(ctx, foe, 10, ally);
+      expect(foe.maxHp - foe.hp).toBe(10);
+      expect(pet.hp).toBe(pet.maxHp);
+    });
+
+    it("shares only what gets past a shield", () => {
+      const { a, foe, ctx, pet, cast } = scene();
+      cast("companion", { x: 2, z: 5 }, 0.5);
+      setStatus(a, "shield", { time: 3, amount: 10 });
+      hurt(ctx, a, 30, foe);
+      expect(a.maxHp - a.hp).toBe(10);
+      expect(pet.maxHp - pet.hp).toBe(10);
+    });
+
+    it("broken by its share, it leaves the rest on whoever was hit, pays whoever broke it, and adds no wait to its button", () => {
+      const { a, ally, foe, ctx, pet, cast, run } = scene();
+      cast("companion", { x: 2, z: 5 }, 0.5);
+      pet.hp = 5;
+      ally.x = 10;
+      foe.energy = 0;
+      hurt(ctx, a, 40, foe);
+      expect(pet.dead).toBe(true);
+      expect(a.maxHp - a.hp).toBe(35);
+      expect(foe.energy).toBeGreaterThan(rules.companion.killEnergy);
+      const wait = a.cooldowns.companion;
+      expect(pet.respawn).toBe(0);
+      expect(wait).toBeLessThanOrEqual(solara.abilities.companion!.cooldown);
+      run(wait + 0.1);
+      expect(cast("companion", { x: 2, z: 5 }, 0.5).some((e) => e.t === "companionStand")).toBe(true);
+      expect(pet.hp).toBe(disc.hp);
+    });
+
+    it("struck down by an enemy, it is no different", () => {
+      const { foe, ctx, pet, cast } = scene();
+      cast("companion", { x: 2, z: 5 }, 0.5);
+      hurt(ctx, pet, 50, foe);
+      expect(pet.dead).toBe(true);
+      expect(pet.respawn).toBe(0);
+    });
+
+    it("beside an ally's link both work: less first, then shared", () => {
+      const { ally, foe, ctx, pet, cast } = scene();
+      ally.z = 2;
+      cast("companion", { x: 2, z: 4 }, 0.5);
+      cast("q", ally, 0.1);
+      hurt(ctx, ally, 20, foe);
+      expect(ally.maxHp - ally.hp).toBeCloseTo(6);
+      expect(pet.maxHp - pet.hp).toBeCloseTo(6);
+    });
   });
   it("shields herself and blinds only when the marker bursts", () => {
     const { a, foe, cast, run } = scene();
@@ -219,46 +275,66 @@ describe("Solara", () => {
       expect(a.cooldowns.mobility).toBe(0);
     });
 
-    it("her disc standing on the way is an ally to it: in a duel it heals her and gives the dash back; the disc is not touched", () => {
+    it("her disc standing on the way is healed, and gives her nothing", () => {
       const { a, foe, ally, pet, cast } = scene();
       foe.x = 10;
       ally.x = -10;
       cast("companion", { x: 0, z: 2 }, 0.5);
-      expect(pet.mode).toBe("stand");
+      pet.hp = 10;
       a.hp -= 30;
       const ev = cast("mobility", { x: 0, z: -1 }, 0.5);
-      expect(a.hp).toBe(a.maxHp - 22);
-      expect(pet.hp).toBe(pet.maxHp);
-      expect(a.cooldowns.mobility).toBe(0);
-      expect(ev.filter((e) => e.t === "passThrough")).toMatchObject([{ target: pet.id, who: "companion", again: true }]);
+      expect(pet.hp).toBe(18);
+      expect(a.hp).toBe(a.maxHp - 30);
+      expect(a.cooldowns.mobility).toBeGreaterThan(0);
+      expect(powerReady(a)).toBe(false);
+      expect(ev.filter((e) => e.t === "passThrough")).toMatchObject([{ target: pet.id, who: "companion", again: false }]);
     });
 
     it("heals her once however many friends it goes through, and the orb arms the hammer as an enemy does", () => {
-      const { a, foe, ally, pet, ctx, cast } = scene();
+      const { a, foe, ally, ctx, cast } = scene();
+      const second = champions(ctx.state)[3]!;
       foe.x = 10;
-      cast("companion", { x: 0, z: 2.5 }, 0.5);
+      Object.assign(second, { x: 0, z: 2.8, team: a.team });
       Object.assign(ally, { x: 0, z: 0.8 });
       a.hp -= 30;
       cast("mobility", { x: 0, z: -2 }, 0.5);
       expect(a.hp).toBe(a.maxHp - 22);
-      expect(a.gaveBack?.map((g) => g.id).sort()).toEqual([ally.id, pet.id].sort());
+      expect(a.gaveBack?.map((g) => g.id).sort()).toEqual([ally.id, second.id].sort());
       a.weapon.power = null;
       Object.assign(a, { x: 0, z: 5 });
       Object.assign(ctx.state.orb, { alive: true, hp: 100, maxHp: 100, x: 0, z: 2.5 });
       Object.assign(ally, { x: 10, z: -4 });
+      Object.assign(second, { x: 10, z: -6 });
       cast("mobility", { x: 0, z: 0 }, 0.5);
       expect(ctx.state.orb.hp).toBe(90);
       expect(powerReady(a)).toBe(true);
     });
 
-    it("is out of reach between its ends", () => {
+    it("goes through the orb and an enemy's cover, and comes out clear of the orb when it ends in it", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      foe.x = ally.x = -10;
+      const { orb } = ctx.state;
+      Object.assign(orb, { alive: true, hp: 100, maxHp: 100, x: 0, z: 2, vx: 0, vz: 0 });
+      cast("mobility", { x: 0, z: -1.5 }, 0.5);
+      expect(a.z).toBeCloseTo(-1.5, 1);
+      Object.assign(a, { x: 0, z: 5 });
+      Object.assign(orb, { x: 0, z: 1, vx: 0, vz: 0 });
+      a.cooldowns.mobility = 0;
+      cast("mobility", { x: 0, z: 1.2 }, 0.5);
+      run(0.1);
+      expect(Math.hypot(a.x - orb.x, a.z - orb.z)).toBeGreaterThanOrEqual(a.radius + orb.radius - 0.02);
+    });
+
+    it("is out of reach from its first tick to its last", () => {
       const { a, foe, ctx, cast, run } = scene();
       foe.x = 10;
-      cast("mobility", { x: 0, z: -2 }, 0.1);
-      expect(isImmaterial(a)).toBe(true);
-      hurt(ctx, a, 40, foe);
+      cast("mobility", { x: 0, z: -2 }, TICK_DT);
+      while (a.scurry) {
+        expect(isImmaterial(a)).toBe(true);
+        hurt(ctx, a, 40, foe);
+        run(TICK_DT);
+      }
       expect(a.hp).toBe(a.maxHp);
-      run(0.4);
       expect(isImmaterial(a)).toBe(false);
     });
 
@@ -353,14 +429,16 @@ describe("Solara", () => {
       expect(ctx.state.projectiles).toHaveLength(0);
     });
 
-    it("Sunfall calls it into her hand", () => {
-      const { a, foe, ctx, cast } = scene();
+    it("stays where it lies when she leaps (Sunfall), and flies back to where she came down", () => {
+      const { a, foe, ctx, cast, run } = scene();
       foe.x = 10;
       cast("secondary", { x: 0, z: -2 }, 0.8, true);
       cast("mobility", { x: 4, z: 5 }, 0.4, true);
       expect(a.leap).toBeTruthy();
+      expect(a.unarmed).toBe(true);
+      expect(lyingWeapon(ctx.state, a)).toBeDefined();
+      expect(phases(run(2.5))).toEqual(["return", "catch"]);
       expect(a.unarmed).toBeUndefined();
-      expect(ctx.state.projectiles).toHaveLength(0);
     });
 
     it("falls before a wall, and flies back through it", () => {
@@ -414,54 +492,104 @@ describe("Solara", () => {
     expect(isReady(a, "secondary")).toBe(true);
     expect(a.spent.secondary).toBe(1);
   });
-  it("expands from the release point, healing each ally once and never refunding the caster", () => {
-    const { a, foe, ally, ctx, cast, run } = scene();
-    hurt(ctx, ally, 60, foe);
-    ally.x = -4;
-    ally.z = 1; // Off the shove line so the enemy cannot push the ally past the wave.
-    cast("ultimate", foe, 0.7);
-    expect(a.dawn).toBeUndefined();
-    run(0.1);
-    expect(a.hp).toBe(160);
-    expect(statusOf(a, "shield")?.amount).toBe(23);
-    expect(foe.hp).toBe(foe.maxHp);
-    a.x = 8;
-    run(0.38);
-    expect(foe.hp).toBe(foe.maxHp - 30);
-    expect(ally.hp).toBe(ally.maxHp - 60 + 32);
-    expect(a.dawn).toBeUndefined();
+  it("Sunfall lands where the cursor is as its wind-up ends", () => {
+    const { a, foe, s, cast, run } = scene();
+    foe.x = 10;
+    cast("mobility", { x: 0, z: 0 }, 0.1, true);
+    s.aim = { x: -4, z: 5 };
+    run(1);
+    expect(a.x).toBeCloseTo(-4, 1);
+    expect(a.z).toBeCloseTo(5, 1);
   });
-  it("can release Dawn at one health inside the disc, spending only the disc", () => {
-    const { a, pet, foe, cast } = scene();
-    cast("companion", { x: 2, z: 5 }, 0.35);
-    a.hp = 1;
-    a.energy = 100;
-    cast("ultimate", foe, 0.8);
-    expect(a.hp).toBe(1);
-    expect(pet.hp).toBe(5);
-    expect(a.dawn).toBeDefined();
-  });
-  it("keeps the energy if the disc is destroyed during the wind-up", () => {
-    const { a, pet, ctx, foe, cast, run } = scene();
-    cast("companion", { x: 2, z: 5 }, 0.35);
-    a.hp = 25;
-    a.energy = 100;
-    cast("ultimate", foe, 0.32);
-    expect(a.cast).toBeTruthy();
-    hurt(ctx, pet, 50, foe);
-    run(0.45);
-    expect(pet.respawn).toBeGreaterThan(0);
-    expect(a.dawn).toBeUndefined();
-    expect(a.energy).toBe(100);
-    expect(a.hp).toBe(25);
-  });
-  it("uses the small heal if fully charging would spend the last health point", () => {
-    const { a, s, ally, cast } = scene();
-    a.hp = 10;
-    ally.hp -= 35;
-    s.held = ["secondary"];
-    cast("secondary", ally, 1.3);
-    expect(a.hp).toBe(10);
-    expect(ally.hp).toBe(ally.maxHp - 24);
+
+  describe("Second Dawn: a flight to an ally", () => {
+    const dawn = solara.abilities.ultimate as LeapAbility;
+    const flight = dawn.castTime! + dawn.duration + 2 * TICK_DT;
+
+    it("goes to the ally nearest the cursor, however far, and comes down beside them out of reach on the way", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      foe.x = 10;
+      Object.assign(a, { x: 0, z: 13 });
+      // (A wooden barrier of the test ground stands between them, against the ally's back: she comes down on their side of it.)
+      Object.assign(ally, { x: 0, z: -7.6 });
+      cast("ultimate", { x: 1, z: -4 }, dawn.castTime! + 0.1);
+      expect(a.leap).toBeTruthy();
+      expect(isImmaterial(a)).toBe(true);
+      hurt(ctx, a, 40, foe);
+      expect(a.hp).toBe(a.maxHp);
+      const ev = run(dawn.duration);
+      expect(ev.some((e) => e.t === "leapLand")).toBe(true);
+      expect(Math.hypot(a.x - ally.x, a.z - ally.z)).toBeCloseTo(a.radius + ally.radius + 0.05, 1);
+      expect(a.z).toBeLessThan(-6.5);
+      expect(a.energy).toBeLessThan(20);
+    });
+
+    it("heals the ally whole beside her, less at the edge, and shields them both alike; her own health costs nothing", () => {
+      const { a, foe, ally, ctx, cast } = scene();
+      const far = champions(ctx.state)[3]!;
+      far.team = a.team;
+      foe.x = -11;
+      for (const t of [ally, far]) t.hp -= 60;
+      Object.assign(ally, { x: 0, z: 0 });
+      // The landing is on her side of the ally, 1.45 m from its middle.
+      Object.assign(far, { x: 6, z: 1.45 });
+      cast("ultimate", ally, flight);
+      expect(ally.hp).toBe(ally.maxHp - 45);
+      expect(far.hp).toBeCloseTo(far.maxHp - 54, 1);
+      for (const t of [a, ally, far]) expect(statusOf(t, "shield")?.amount).toBe(25);
+      expect(a.hp).toBe(a.maxHp);
+    });
+
+    it("strikes enemies harder and throws them further the nearer they stand", () => {
+      const { a, foe, ally, ctx, cast, run } = scene();
+      const other = champions(ctx.state)[3]!;
+      ally.dead = true;
+      Object.assign(foe, { x: -1.4, z: 5 });
+      Object.assign(other, { x: 0, z: -1 });
+      cast("ultimate", a, flight);
+      expect(foe.maxHp - foe.hp).toBe(25);
+      expect(other.maxHp - other.hp).toBeCloseTo(10);
+      run(0.5);
+      expect(foe.x).toBeCloseTo(-6.4, 0);
+      expect(other.z).toBeCloseTo(-3.5, 0);
+    });
+
+    it("goes up and down on the spot with the cursor on her, or with nobody left to go to", () => {
+      for (const alone of [false, true]) {
+        const { a, ally, foe, cast } = scene();
+        foe.x = 10;
+        if (alone) ally.dead = true;
+        cast("ultimate", alone ? { x: 0, z: -6 } : { x: 0.5, z: 5.5 }, flight);
+        expect(a.leap).toBeNull();
+        expect([a.x, a.z]).toEqual([0, 5]);
+        expect(statusOf(a, "shield")?.amount).toBe(25);
+      }
+    });
+
+    it("an ally nearer the cursor than she is wins over her, though she is near it", () => {
+      const { a, ally, foe, cast } = scene();
+      foe.x = 10;
+      Object.assign(ally, { x: 0, z: 2.5 });
+      cast("ultimate", { x: 0, z: 3 }, dawn.castTime! + 0.1);
+      expect(a.leap!.z1).toBeLessThan(5);
+    });
+
+    it("can be cast at one health", () => {
+      const { a, cast } = scene();
+      a.hp = 1;
+      cast("ultimate", a, dawn.castTime! + 0.1);
+      expect(a.leap).toBeTruthy();
+      expect(a.hp).toBe(1);
+    });
+
+    it("leaves a thrown hammer where it lies", () => {
+      const { a, foe, ctx, cast } = scene();
+      foe.x = 10;
+      cast("secondary", { x: 0, z: -2 }, 0.8, true);
+      a.energy = 100;
+      cast("ultimate", a, dawn.castTime! + 0.1);
+      expect(a.leap).toBeTruthy();
+      expect(lyingWeapon(ctx.state, a)).toBeDefined();
+    });
   });
 });

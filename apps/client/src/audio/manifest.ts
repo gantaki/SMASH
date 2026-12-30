@@ -293,7 +293,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   sun_return: s("sun_return", 0.45, 0, 110),
   sun_heal: s("sun_heal", 0.39, 0, 150),
   disc_cost: s("disc_cost", 0.5, 0, 95),
-  life_cost: s("life_cost", 0.5, 0, 95),
   sun_land: s("sun_land", 0.57, 0, 90),
   axe_cut: s("axe_cut", 0.47, 0.035, 60, 3),
   axe_bite: s("axe_bite", 0.51, 0.04, 80, 3),

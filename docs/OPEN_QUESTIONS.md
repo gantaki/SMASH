@@ -141,6 +141,15 @@ and Borza beat him in about nine of ten. A round has 16 tones and two chords wit
 that break. **What these runs do not measure**: the bots play Arpeggio about once in ten rounds, so its price and its
 strength are for people to judge.
 
+**30 December: Solara without a health cost.** The disc takes half of her side's damage (it paid her costs before), a held
+Solar Bloom is free, the dash goes through the orb and has no reset off the disc, Second Dawn is a flight to a friend. Her
+duels alone, 10 a pairing on the stone arena and 10 on the Forge, beside the same seeds before the change (380 a level).
+Matches: normal 20% → 43%, hard 17% → 29%; rounds: 28% → 46% and 22% → 34%. She now beats every melee kit but Rosmar (Krom and
+Atrax 100% on both levels, Gochu 95–100%, Hystrix 95%, Grakk 85% and 70%), and still takes next to nothing off Pyra, Lune,
+Tala, Chanchu and Trill (0–5%). The skew against melee is the thing to watch: the free Bloom and the 35 health of the
+disc are worth most to whoever stands and trades. **What these runs do not measure**: a friend, whom the link, half of the
+disc and the whole of Second Dawn are for. Her matches in pairs have not been played since.
+
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
 **The same day, Grakk after his stored shield and the Standard's ring** (220 health, the longer axe slow, a 5 m ring of 30%

@@ -9,7 +9,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -469,6 +469,8 @@ export class Fx {
       }
     }
     add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
+    // Their geometry is made for the ability's own metres and kept: it goes up now, not on the first wind-up.
+    root.traverse((o) => (o.userData.ownUpload = true));
     return root;
   }
 
@@ -831,6 +833,12 @@ export class Fx {
         outer.scale.setScalar(bloom.radius);
         group.add(outer);
       }
+      progress = fill;
+    } else if (a.kind === "leap" && a.landing.radius > 0) {
+      // Where it will come down, and how far the blow there reaches: it stays under the flight (sync).
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.35, true));
+      fill.position.y = 0.005;
+      group.add(this.rim(a.landing.radius, team, 0.1), fill);
       progress = fill;
     } else if (a.kind === "blink") {
       // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
@@ -1522,6 +1530,12 @@ export class Fx {
             const bloom = a.kind === "groundAoe" && a.allies?.bloom;
             const fill = bloom ? a.radius + (bloom.radius - a.radius) * k : a.radius * k;
             v.progress.scale.setScalar(Math.max(0.01, fill));
+          } else if (a.kind === "leap") {
+            // Where it would come down were it to take off now: it follows the cursor (or the ally it goes to). The
+            // fill runs through the wind-up and the flight, one clock to the blow.
+            const t = allyLanding(state, u, a, u.aim) ?? reach(state, u, u.aim, leapReach(a, false));
+            v.group.position.set(t.x, 0.035, t.z);
+            v.progress.scale.setScalar(Math.max(0.01, (a.landing.radius * (u.cast.total - Math.max(0, u.cast.time))) / (u.cast.total + a.duration)));
           } else if (a.kind === "blink") {
             // Draw the same legal landing the cast will use, including a blink to the caster's companion.
             const t = blinkTarget(state, u, a);
@@ -1687,13 +1701,21 @@ export class Fx {
         if (a?.kind === "leap" && a.landing.radius > 0 && !(u.leap.second && !a.recast?.blow)) {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
+          // The wind-up's own marker goes on as the landing's: nothing is built on the frame of the take-off.
+          const aimed = v ? undefined : this.casts.get(u.id);
+          if (aimed?.kind === "leap" && aimed.abilityId === a.id) {
+            this.casts.delete(u.id);
+            v = { group: aimed.group, fill: aimed.progress as THREE.Mesh };
+            this.leaps.set(u.id, v);
+          }
           if (!v) {
             const support = u.team !== this.viewerTeam && isSupportArea(a);
             v = this.voiced(this.makeArea(a.landing.radius, u.team, a.color, true, support), u.team, u.id);
             this.leaps.set(u.id, v);
           }
           v.group.position.set(u.leap.x1, 0.035, u.leap.z1);
-          v.fill?.scale.setScalar(Math.max(0.01, a.landing.radius * Math.min(1, u.leap.t / u.leap.duration)));
+          const wound = (a.castTime ?? 0) * state.tuning.castTime;
+          v.fill?.scale.setScalar(Math.max(0.01, a.landing.radius * Math.min(1, (wound + u.leap.t) / (wound + u.leap.duration))));
         }
       }
       if (u.channel) {

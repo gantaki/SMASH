@@ -250,7 +250,7 @@ export interface CastState {
 }
 
 export interface ChampionUnit extends UnitBase {
-  cover?: { owner: number; end: number; range: number; share: number; reduction: number };
+  cover?: { owner: number; end: number; range: number; share: number };
   dawn?: { x: number; z: number; elapsed: number; touched: number[] };
   sewing?: import("./stitch.ts").Sewing;
   kind: "champion";

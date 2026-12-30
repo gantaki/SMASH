@@ -135,9 +135,9 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   solara: {
     epithet: tKey("The Unsetting Sun"),
     group: "support",
-    weakness: tKey("A charged heal costs health if her disc cannot pay."),
+    weakness: tKey("While her hammer lies where she threw it, she cannot swing."),
     pair: ["mobility", "primary", tKey("Dash through the enemy, then bring the charged hammer down to stun them.")],
-    advanced: ["mobility", "primary", tKey("Dash through the disc and the enemy: the dash comes back, and the hammer stuns.")],
+    advanced: ["mobility", "primary", tKey("Throw the hammer past the enemy and dash through it: the dash comes back, and the next blow stuns.")],
   },
   efua: {
     epithet: tKey("The Dread Masquerade"),
