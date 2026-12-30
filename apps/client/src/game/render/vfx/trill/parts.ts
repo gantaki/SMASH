@@ -435,6 +435,7 @@ export class Quads {
       blending: normal ? THREE.NormalBlending : THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
+    if (!normal && (kind === "glow" || kind === "streak" || kind === "noteGlow")) kit.silhouettes.protect(mat);
     this.mesh = new THREE.InstancedMesh(quad, mat, max);
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.instanceColor = this.tint;
@@ -856,7 +857,7 @@ void main() {
   float lines = 0.0; for (int i = 0; i < 5; i++) { float fi = float(i); float xi = (fi - 2.0) * 0.36 + 0.05 * sin(wz * 1.6 + fi * 1.3); lines += exp(-pow((x - xi) / 0.03, 2.0)); }
   float n = fbm(vec3(x * 2.2, (b + uTime * 6.0) * 0.8, 0.0)); float energy = smoothstep(0.3, 0.8, n);
   float v = (crest + ahead * 0.6 + body * uBody * (0.3 + 0.9 * energy) + rip * body * 0.8 + lines * body * uLines * 1.1) * edge * uA;
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.15) * smoothstep(0.02, 0.2, v), 1.0);
+  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * .85) * smoothstep(0.04, 0.42, v) * .72, 1.0);
 ${END}`;
 /** Standing on the crest: a curved sheet of sound, five waving lines of light, hot at its foot, energy flowing up and out. */
 const SHEET_FRAG = /* glsl */ `uniform float uA, uDist, uTime;
@@ -869,7 +870,7 @@ void main() {
   float n = fbm(vec3(abs(x) * 1.7 - uTime * 1.6, y * 2.4 - uTime * 2.2, 0.0)); float energy = smoothstep(0.32, 0.82, n);
   float foot = exp(-y * 9.0) * 1.1 + exp(-y * 3.0) * 0.7;
   float v = (foot * 0.8 + lines * 0.8 + energy * 0.5 * top) * edge * top * uA;
-  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * 1.1) * smoothstep(0.02, 0.2, v), 1.0);
+  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v * .97) * smoothstep(0.04, 0.38, v) * .79, 1.0);
 ${END}`;
 /**
  * The stave written out ahead of him on the floor through the wind-up (uK of it unrolled, a hot point leading), lit
@@ -898,6 +899,7 @@ function lit(kit: Kit, geo: THREE.BufferGeometry, vert: string, frag: string, un
     [under, order - 1, THREE.NormalBlending],
   ] as const) {
     const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: un > 0 ? { ...u, uUnder: { value: un } } : u, transparent: true, depthWrite: false, blending, side });
+    if (un === 0) kit.silhouettes.protect(mat);
     const m = new THREE.Mesh(geo, mat);
     m.renderOrder = ord;
     m.frustumCulled = false;
@@ -909,7 +911,7 @@ function lit(kit: Kit, geo: THREE.BufferGeometry, vert: string, frag: string, un
 const uOf = (g: THREE.Group): Record<string, THREE.IUniform> => g.userData.u as Record<string, THREE.IUniform>;
 
 /** The wave's look (the owner's pick, «Поток нот»): a low sheet on the crest, the floor's body and lines softer. */
-const WAVE_LOOK = { sheetH: 0.95, sheetA: 0.9, body: 0.55, lines: 0.7, washUnder: 0.62, sheetUnder: 0.4 };
+const WAVE_LOOK = { sheetH: 0.86, sheetA: 0.64, body: 0.34, lines: 0.48, washUnder: 0.62, sheetUnder: 0.4 };
 
 /** A wave made once (the floor wash and one sheet), for a half-width `half` (m): `set` places and lights it. */
 export class Wave {

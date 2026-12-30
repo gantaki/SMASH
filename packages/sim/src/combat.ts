@@ -89,6 +89,8 @@ export interface HurtOptions {
   ability?: string;
   /** Attribution for a delayed effect without changing its existing presentation or sound. */
   metric?: string;
+  /** Visual identity for abilities that have separate contact audio and damage accounting. */
+  impactId?: string;
   release?: number;
   /** A shot that went through a gate pair: its pull drags the target back through it (`pull`'s `via`). */
   via?: PullVia;
@@ -371,7 +373,13 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
-  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, ...(bubbleAbsorbed ? { bubbleAbsorbed } : {}), reduced, x: target.x, z: target.z, dot, ...origin, ...ability });
+  // A delayed blast can have its centre exactly on the victim. Preserve its identity without
+  // retriggering the voice and hit sounds attached to abilityId, or promoting DoT ticks.
+  const impactId = opts.impactId ?? opts.metric
+    ?? (source?.kind === "companion" && credit && !isDouble(state, source) ? abilityOf(credit, "companion")?.id : undefined);
+  const impact = !dot && !opts.ability && impactId ? { impactId } : {};
+  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed,
+    ...(bubbleAbsorbed ? { bubbleAbsorbed } : {}), reduced, x: target.x, z: target.z, dot, ...origin, ...ability, ...impact });
   if (credit && credit !== target) addEnergy(credit, taken * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;

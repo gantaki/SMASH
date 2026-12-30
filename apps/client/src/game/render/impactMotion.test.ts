@@ -1,6 +1,7 @@
-import type { SimEvent } from "@smash/sim";
+import { playableChampions } from "@smash/content";
+import { championOfSlot, createMatch, emptyInput, step, type SimEvent } from "@smash/sim";
 import { describe, expect, it } from "vitest";
-import { cameraWeight, directContact, ImpactMotion, strongestKick } from "./impactMotion.ts";
+import { cameraWeight, directContact, HitSequence, ImpactMotion, strongestContacts, strongestKick } from "./impactMotion.ts";
 
 const hit: Extract<SimEvent, { t: "damage" }> = {
   t: "damage", source: 1, target: 2, targetKind: "champion", dot: false, amount: 20, absorbed: 0,
@@ -79,3 +80,108 @@ describe("combat reactions", () => {
     expect(motion.x).toBe(0);
   });
 });
+
+describe("impact hierarchy", () => {
+  it.each(playableChampions)("recognises $name by slot even when damage or delivery differs", (hero) => {
+    for (const [slot, kind] of [["primary", "light"], ["secondary", "heavy"], ["ultimate", "ultimate"]] as const) {
+      const a = hero.abilities[slot];
+      if (!a) continue;
+      for (const ability of [a, a.ex]) {
+        if (!ability) continue;
+        const e = { ...hit, amount: slot === "primary" ? 24 : 7 };
+        expect(directContact({ ...e, abilityId: ability.id })).toBe(kind);
+        expect(directContact({ ...e, impactId: ability.id })).toBe(kind);
+        expect(directContact({ ...e, impactId: ability.id, dot: true })).toBeNull();
+        expect(directContact({ ...e, abilityId: ability.id, absorbed: 30 })).toBe("guard");
+      }
+    }
+  });
+
+  it("chooses one blow per target independently of pellet order", () => {
+    const ultimate = { ...hit, impactId: "pyra.meteor", amount: 8 };
+    const other = { ...hit, target: 3, abilityId: "pyra.fireball", amount: 10 };
+    const events = [hit, ultimate, other, { ...hit, dot: true, amount: 45 }, hit];
+    for (const batch of [events, [...events].reverse()]) {
+      const picks = strongestContacts(batch);
+      expect(picks.size).toBe(2);
+      expect(picks.get(2)).toBe(ultimate);
+      expect(picks.get(3)).toBe(other);
+    }
+  });
+
+  it("softens a rapid series but accents its finisher, another caster and the next round", () => {
+    const seq = new HitSequence();
+    const shot = { ...hit, abilityId: "tally.drumfire", amount: 14 };
+    expect(seq.resolve(shot, 0)).toBe("ultimate");
+    expect(seq.resolve(shot, 0.3)).toBe("pulse");
+    expect(seq.resolve(shot, 0.6)).toBe("pulse");
+    expect(seq.resolve({ ...shot, amount: 20 }, 0.9)).toBe("ultimate");
+    expect(seq.resolve({ ...shot, source: 4 }, 1)).toBe("ultimate");
+    expect(seq.resolve(shot, 1.05)).toBe("pulse");
+    seq.reset();
+    expect(seq.resolve({ ...shot, source: 4 }, 1.1)).toBe("ultimate");
+    expect(seq.resolve({ ...shot, source: 4 }, 1.9)).toBe("ultimate");
+  });
+
+  it.each([30, 60, 120])("preserves the peak, hold and full recovery at %i fps", (fps) => {
+    let previous = 0;
+    for (const [kind, pause] of [["light", 0], ["heavy", 0.035], ["ultimate", 0.068]] as const) {
+      const motion = new ImpactMotion();
+      motion.hit(kind, 1, 0);
+      let held = 0, peak = 0;
+      for (let i = 0; i < fps; i++) {
+        motion.update(1 / fps, 0, false, null, false);
+        held += motion.heldTime;
+        peak = Math.max(peak, motion.x);
+        expect(motion.squash).toBe(1);
+      }
+      expect(held).toBeCloseTo(pause, 6);
+      expect(peak).toBeGreaterThan(previous);
+      previous = peak;
+      expect(Math.hypot(motion.x, motion.z, motion.twist)).toBe(0);
+      motion.hit(kind, -1, 0);
+      motion.update(0.08, 0, true, null, false);
+      expect(motion.heldTime).toBe(0);
+      expect(motion.twist).toBeGreaterThan(0);
+    }
+  });
+
+  it("protects a centred impact from pellets, limits combined lean and resets on hide", () => {
+    const motion = new ImpactMotion();
+    motion.hit("ultimate", 0, 0);
+    motion.update(0.1, 0, false, null, true);
+    expect(motion.z).toBeCloseTo(0.46);
+    expect(motion.twist).toBeCloseTo(0);
+    expect(motion.hit("light", 1, 0)).toBe(false);
+    motion.reset();
+    expect(motion.hit("light", 1, 0)).toBe(true);
+    motion.update(0.02, 0, false, null, false);
+    expect(motion.z).toBe(0);
+  });
+});
+
+it.each([["pyra", "pyra.meteor", 5], ["grakk", "grakk.whirlwind", 2.4]] as const)(
+  "keeps the visual identity of %s's indirect ultimate separate from ability audio", (hero, id, distance) => {
+    const state = createMatch({ mode: "duel", seed: 21, testGround: true, players: [
+      { champion: hero === "grakk" ? "pyra" : "grakk", controller: "human" },
+      { champion: hero, controller: "human" },
+    ] });
+    state.phase = "fight";
+    state.obstacles = [];
+    const target = championOfSlot(state, 0);
+    Object.assign(target, { x: distance / 2, z: 4.5 });
+    Object.assign(championOfSlot(state, 1), { x: -distance / 2, z: 4.5, energy: 100, face: Math.PI / 2 });
+    const series = new HitSequence();
+    const reactions = [];
+    for (let t = 0; t < 90; t++) {
+      const events = step(state, [emptyInput(), { ...emptyInput(), aim: { x: target.x, z: target.z }, press: t ? [] : ["ultimate"] }]);
+      const e = strongestContacts(events).get(target.id);
+      if (!e) continue;
+      expect(e.abilityId).toBeUndefined();
+      expect(e.impactId).toBe(id);
+      reactions.push(series.resolve(e, t / 60));
+    }
+    expect(reactions[0]).toBe("ultimate");
+    if (hero === "grakk") expect(reactions[1]).toBe("pulse");
+  },
+);

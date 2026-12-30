@@ -21,7 +21,7 @@ import { STATUSES, STATUS_IDS, type StatusId } from "@smash/content";
 import { hasStatus, statusStrength, type Unit } from "@smash/sim";
 
 /** The mark on the floor under the feet. */
-export type FloorKind = "frost" | "vines" | "swirl" | "cracks" | "streaks" | "ring";
+export type FloorKind = "frost" | "vines" | "swirl" | "cracks" | "streaks" | "ring" | "flight" | "mute" | "cross";
 /** A sign round the head. */
 export type Glyph = "star" | "z";
 /** Round the body: a shell of plain light, shields circling it (a guard), or a net thrown over it. */
@@ -49,6 +49,9 @@ export interface StatusLook {
 export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   stun: { glyph: "star", glyphs: 3, freeze: true },
   root: { floor: "vines" },
+  fear: { floor: "flight" },
+  silence: { floor: "mute" },
+  disarm: { floor: "cross" },
   slow: { floor: "frost", byStrength: true },
   adrift: { floor: "swirl" },
   ground: { floor: "cracks" },
@@ -85,7 +88,7 @@ export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hov
  * of icons round every head in a fight; the owner had them all taken off but the stun's stars and the sleep's Zs.
  */
 export const TAG_ONLY: readonly StatusId[] = [
-  "silence", "disarm", "fear", "revealed", "light", "blind", "weaken", "regen", "surge", "reload", "lure", "jinx", "tempo", "lento", "frenzy",
+  "revealed", "light", "blind", "weaken", "regen", "surge", "reload", "lure", "jinx", "tempo", "lento", "frenzy",
 ];
 
 /** Signs round the head at most, for the sprites made ahead. */
@@ -94,7 +97,11 @@ export const MAX_GLYPHS = Math.max(...Object.values(LOOKS).map((l) => l?.glyphs 
 export const PLACES: readonly Place[] = ["feet", "body", "head"];
 
 /** The place a status shows in (a shell is none of them). */
-export const placeOf = (id: StatusId): Place | undefined => (LOOKS[id]?.shell ? undefined : STATUSES[id].mote);
+export function placeOf(id: StatusId): Place | undefined {
+  // Reserve the head for stun and sleep. Other control silhouettes share the existing floor mesh.
+  if (LOOKS[id]?.floor) return "feet";
+  return LOOKS[id]?.shell ? undefined : STATUSES[id].mote;
+}
 
 /** Which status takes a place first: highest rank, then the table's order (the tag's own rule, statusTags.ts). */
 const ORDER = [...STATUS_IDS].sort((a, b) => STATUSES[b].rank - STATUSES[a].rank || STATUS_IDS.indexOf(a) - STATUS_IDS.indexOf(b));
@@ -122,7 +129,7 @@ export function shownOn(u: Unit, shellOk: (id: StatusId) => boolean = () => true
       if (!out.shell && shellOk(id) && (id !== "shield" || statusStrength(u, id) > 0)) out.shell = id;
       continue;
     }
-    const place = STATUSES[id].mote;
+    const place = placeOf(id);
     if (place && !out[place]) out[place] = id;
   }
   return out;

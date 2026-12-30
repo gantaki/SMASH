@@ -124,3 +124,33 @@ export function bumpBurst(kit: Kit, x: number, z: number, nx: number, nz: number
 export function wake(kit: Kit, x: number, y: number, z: number): void {
   kit.wave(x, z, 0.25, 1.15, 0.36, 0xa8e9ea, 0.48, false, y + 0.025);
 }
+
+/** The last step of a shot. Dust falls back from cover, a piercing shot carries chips
+ * through it. Expiry in empty air never uses the contact flare or a ricochet. */
+export function projectileDebris(
+  particles: Pick<Kit["particles"], "emit">, look: ArenaLook, x: number, z: number,
+  kind: ObstacleKind | "rim", flight: { dx: number; dz: number } | undefined,
+  through: boolean, reduced: boolean,
+): void {
+  const surface = impactSurface(look, kind);
+  const sign = through ? 1 : -1;
+  const dx = (flight?.dx ?? 0) * sign, dz = (flight?.dz ?? 0) * sign;
+  const metal = surface === IRON;
+  const wood = surface === WOOD || surface === LEAF;
+  const raised = kind === "wall";
+  const cold = surface === ICE || raised;
+  const size = metal ? 0.16 : wood ? 0.28 : 0.23;
+  particles.emit(x, 1.05, z, {
+    n: reduced ? 3 : through ? 5 : metal ? 12 : 8,
+    dx, dz, cone: flight ? (metal ? 0.38 : 0.77) : 1,
+    spd: reduced ? 1.5 : surface.speed * (metal ? 0.51 : 0.41),
+    up: metal ? 0.16 : 0.55, vy: cold ? 1.95 : 0.45,
+    size, size1: 0.025, life: wood ? 0.48 : cold ? 0.41 : 0.29,
+    drag: metal ? 2 : 3.7, grav: cold ? 1.5 : wood ? 10 : 7,
+    col: raised ? ICE.hot : surface.hot, col2: surface.cold,
+  });
+  if (reduced || through || metal || cold) return;
+  // A low, short puff on the ground, separate from the bright tips near the impact.
+  particles.emit(x, 0.11, z, { n: 4, dx, dz, cone: 0.91, spd: 2.1, vy: 0.38, drag: 3,
+    col: surface.cold, life: 0.38, size: 0.23, size1: 0.57, jit: 0.25 });
+}

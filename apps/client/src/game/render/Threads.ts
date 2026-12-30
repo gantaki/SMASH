@@ -1,6 +1,7 @@
 // Team tint on the floor shows the hit area. The silk itself runs between needle eyes above it.
 import * as THREE from "three";
 import { abilityOf, companionOf, kitAbility, needlePosition, reach, seamPath, tripPath, type ChampionUnit, type MatchState, type NeedleFlight } from "@smash/sim";
+import type { SilhouetteLight } from "./vfx/SilhouetteLight.ts";
 import { Silk } from "./vfx/nagi/silk.ts";
 import { G, basic } from "./gfx.ts";
 
@@ -11,14 +12,16 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 
 export class Threads {
   readonly group = new THREE.Group();
-  private readonly silk = new Silk(this.group);
+  private readonly silk: Silk;
   private readonly marks: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private used = 0;
   // A returning needle and an ultimate pin already landed before the sim gave them new IDs.
   private readonly arrivals = new Set<number>();
   private readonly landing: Point[] = [];
 
-  constructor(private team: number) {}
+  constructor(private team: number, silhouettes?: SilhouetteLight) {
+    this.silk = new Silk(this.group, silhouettes);
+  }
 
   private mark(shape: THREE.BufferGeometry, color: number, alpha: number, at: Point, y: number) {
     let m = this.marks[this.used++];

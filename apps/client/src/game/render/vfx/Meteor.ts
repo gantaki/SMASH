@@ -140,10 +140,11 @@ export class Meteor {
   impact(id: number, x: number, z: number, r: number, col: [RGB, RGB]): void {
     const kit = this.kit;
     this.end(id);
-    flareAt(kit, tex().glow, x, 0.8, z, 6, 0.18, HOT);
+    flareAt(kit, tex().glow, x, 0.32, z, 3.1, 0.064, HOT);
 
     // The fireball: its flames stream upward, it grows fast, rises a little and burns away, cooling as it goes.
-    const ball = fireBall(col, { tail: 1.6, steps: 28, gain: 0.62, flow: 1.4 });
+    const ball = fireBall(col, { tail: 1.6, steps: 28, gain: 0.42, flow: 1.4 });
+    kit.silhouettes.protect(ball.material);
     ball.rotation.x = Math.PI / 2;
     ball.position.set(x, 0.2, z);
     const bu = ball.material.uniforms;
@@ -154,7 +155,10 @@ export class Meteor {
     kit.fade(ball, [ball.material], BLAST_TIME, (k) => {
       const grow = 1 - (1 - Math.min(1, k * 3)) ** 3;
       ball.scale.setScalar(r * BLAST_SIZE * (0.3 + 0.7 * grow));
-      ball.position.y = 0.2 + 0.55 * k * r * BLAST_SIZE;
+      // Keep the shoulders above the bright centre during the recoil.
+      ball.scale.z *= 0.38;
+      ball.position.y = 0.1 + 0.19 * k * r * BLAST_SIZE;
+      bu.uGain!.value = 0.35 - 0.24 * Math.min(1, k * 4);
       bu.uAge!.value = 0.08 + 0.95 * k;
       bu.uTime!.value = kit.time;
     }, [ball.geometry]);
@@ -170,7 +174,7 @@ export class Meteor {
       const sp = rand(4, 9);
       const size = rand(0.16, 0.38);
       chips.push({
-        p: new THREE.Vector3(x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6),
+        p: new THREE.Vector3(x + Math.cos(a) * r * 0.34, 0.4, z + Math.sin(a) * r * 0.34),
         v: new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp),
         s: size, floor: size, life: rand(0.9, 1.3),
       });
@@ -192,8 +196,8 @@ export class Meteor {
 
     // Embers.
     const p = kit.particles;
-    p.emit(x, 0.5, z, { n: 90, spd: 10, up: 1.3, vy: 3, col: col[0], col2: col[1], life: 1, size: 0.55, drag: 1.4, grav: 8, jit: 1.5 });
-    p.emit(x, 1, z, { n: 30, spd: 2, vy: 7, col: [1, 0.95, 0.78], col2: col[0], life: 0.7, size: 0.4, drag: 1, jit: r * 0.6 });
+    p.emit(x, 0.5, z, { n: 40, spd: 11, up: 1.3, vy: 3, col: col[0], col2: col[1], life: 1, size: 0.42, drag: 1.4, grav: 8, jit: 1.5 });
+    p.emit(x, 1, z, { n: 10, spd: 4, vy: 7, col: [1, 0.95, 0.78], col2: col[0], life: 0.7, size: 0.4, drag: 1, jit: r * 0.6 });
   }
 
   /** Rocks of ground effects not in `alive` are gone without landing (round over, rewound). */

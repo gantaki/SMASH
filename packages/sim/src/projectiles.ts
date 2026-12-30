@@ -203,7 +203,7 @@ function burst(ctx: Ctx, p: Projectile, struck: number | null): void {
   }
 }
 
-function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { well: number }, obstacle?: Obstacle["kind"], quillTarget?: number): void {
+function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { well: number }, obstacle?: Obstacle["kind"], quillTarget?: number, shielded = false): void {
   const p = ctx.state.projectiles[index]!;
   if (reason === "expired" || reason === "blocked") {
     const owner = unitById(ctx.state, p.owner);
@@ -212,7 +212,7 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason | { 
   endTone(ctx, p);
   ctx.state.projectiles.splice(index, 1);
   const quillHit = quillTarget === undefined ? {} : { quillHit: { salvo: p.salvo, target: quillTarget } };
-  ctx.events.push({ t: "projectileEnd", id: p.id, ...quillHit, ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, ...(typeof reason === "string" ? { reason } : { reason: "swallowed" as const, well: reason.well }), heavy: !!p.visual.heavy, owner: p.owner, abilityId: p.abilityId, team: p.team });
+  ctx.events.push({ t: "projectileEnd", id: p.id, ...quillHit, ...(shielded ? { shielded } : {}), ...(obstacle ? { obstacle } : {}), x: p.x, z: p.z, ...(typeof reason === "string" ? { reason } : { reason: "swallowed" as const, well: reason.well }), heavy: !!p.visual.heavy, owner: p.owner, abilityId: p.abilityId, team: p.team });
 }
 
 /**
@@ -837,6 +837,7 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     let hit = false;
+    let stoppedByShield = false;
     let quillTarget: number | undefined;
     let struck: number | null = null;
     let dropped = false;
@@ -913,13 +914,14 @@ export function updateProjectiles(ctx: Ctx): void {
         break;
       }
       hit = true;
+      stoppedByShield = shielded;
       struck = key;
       break;
     }
     if (dropped) continue;
     if (hit) {
       burst(ctx, p, struck);
-      endProjectile(ctx, i, "hit", undefined, quillTarget);
+      endProjectile(ctx, i, "hit", undefined, quillTarget, stoppedByShield);
     } else if (atEnd && homing) catchWeapon(ctx, i, wielder);
     else if (atEnd && !suspendDisc(ctx, p)) {
       catchDisc(ctx, p);
