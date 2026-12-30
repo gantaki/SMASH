@@ -364,6 +364,20 @@ To check a new profile, sample the same clip at rest and moving, with and withou
 feet in world space, the grip span, wrist and elbow rotations, local translations and scales. Repeat an
 unchanged frame to catch drift. Check the hand, weapon and shadow at game zoom before and after release.
 
+### Taking a hit in the client
+
+`ImpactMotion` drives the upper spine in the direction of the blow. A centred ground blast folds the
+torso forward. Apply arm spread before the shared turn so the hand span survives a hit during a cast.
+Keep the hips, feet, weapon sockets and gameplay position intact. LMB recovers immediately. RMB and an
+ultimate can briefly hold the stationary flinch for 35 and 68 ms respectively. Running and casting keep
+their clocks. Preserve the wind-up, channel and release even on a heavy hit unless the simulation
+interrupts them. Check both attack directions, a simultaneous stagger, a running cast and reduced motion.
+
+Match the upper-body flinch to the contact family in `impactMotion.ts`. A tether pulls toward the
+source while a bash pushes away. Keep the snare low, the echo short and companion contacts light.
+EX accents follow the same joint limits. Check the overlaps in `teamfightFixture.ts` with the
+capture command in `VFX_GUIDE.md`.
+
 ## 6. Check
 
 1. **Contact sheets** of the unpacked build: `blender -b --factory-startup --python tools/blender/clip_review.py --

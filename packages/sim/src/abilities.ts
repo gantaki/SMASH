@@ -932,8 +932,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const onHit = a.companionBurst ? burstOnHit(ctx.state, u, t, a.onHit) : a.onHit;
       // From the spirit: what it carries that walks its bearer (a fear) walks it away from the spirit, not from her.
       // (Not the one it sits on: it rides on their back, and they would run from it wherever they look.)
-      if (second && inSecond && t !== host && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second });
-      else applyOnHit(ctx, t, onHit, u, u.x, u.z);
+      if (second && inSecond && t !== host && (!inOwn || far < own)) applyOnHit(ctx, t, onHit, u, second.x, second.z, { walksFrom: second, impactId: a.id });
+      else applyOnHit(ctx, t, onHit, u, u.x, u.z, { impactId: a.id });
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage, u);
     if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);

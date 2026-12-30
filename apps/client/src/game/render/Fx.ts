@@ -1371,7 +1371,7 @@ export class Fx {
       seen.add(u.id);
       let view = this.threads.get(u.id);
       if (!view) {
-        view = new Threads(this.teamColor(u.team));
+        view = new Threads(this.teamColor(u.team), this.kit.silhouettes);
         this.threads.set(u.id, view);
         this.group.add(view.group);
       }

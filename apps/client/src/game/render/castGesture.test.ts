@@ -115,6 +115,29 @@ describe("casting on an animated rig", () => {
     expect(actor.progress).toBeCloseTo(0.55);
   });
 
+  it.each(["borza", "pyra"])("preserves %s’s cast, hand span and planted feet under shoulder recoil", hero => {
+    const { root, actor, left, right, foot } = rig();
+    const g = new CastGesture(hero, root);
+    actor.play("cast", false, { duration: 1 });
+    g.update(0.04, "cast", "secondary", 0.5, 0.7);
+    actor.update(0.2, 0, 0, g);
+    const before = pos(left), planted = pos(foot), gap = before.distanceTo(pos(right));
+    const wrist = left.quaternion.clone(), elbow = left.parent!.quaternion.clone();
+    actor.update(0, 0.18, 0.05, g, -0.12);
+    const recoil = pos(left);
+    expect(before.distanceTo(recoil)).toBeGreaterThan(0.04);
+    for (let i = 0; i < 30; i++) actor.update(0, 0.18, 0.05, g, -0.12);
+    expect(pos(left).distanceTo(recoil)).toBeLessThan(1e-8);
+    expect(pos(foot)).toEqual(planted);
+    expect(pos(left).distanceTo(pos(right))).toBeCloseTo(gap, 8);
+    expect(left.quaternion.equals(wrist)).toBe(true);
+    expect(left.parent!.quaternion.equals(elbow)).toBe(true);
+    actor.update(0, 0, 0, g);
+    expect(pos(left).distanceTo(before)).toBeLessThan(1e-8);
+    expect(actor.current).toBe("cast");
+    expect(actor.progress).toBeCloseTo(0.2);
+  });
+
   it("a tap raises the crossbow without displaying a full charge", () => {
     const a = getChampion("borza").abilities.secondary;
     const tap = { slot: "secondary", time: 0.01, total: 0.3, charge: { held: 0, released: true } } as const;

@@ -98,6 +98,12 @@ export class Allegro {
     e.haste(unit, 0.05);
   }
 
+  breakShield(unit: number): void {
+    const s = this.shells.get(unit);
+    if (s) this.give(s);
+    this.shells.delete(unit);
+  }
+
   /** Every frame: a shell round each body whose shield an Allegro gave, fading when it goes. */
   frame(c: FxCtx, dt: number): void {
     for (const u of c.state.units) {
@@ -139,8 +145,8 @@ export class Allegro {
       m.position.set(at.x, SHELL.y, at.z);
       m.rotation.y = age * 0.5;
       m.scale.set(SHELL.scale[0] * pop, SHELL.scale[1] * pop, SHELL.scale[0] * pop);
-      u.uHit!.value = age < 0.15 ? 0.5 * (1 - age / 0.15) : 0;
-      u.uA!.value = (age < 0.1 ? 1.8 - 0.8 * (age / 0.1) : 1) * out ** 1.4;
+      u.uHit!.value = age < 0.15 ? 0.21 * (1 - age / 0.15) : 0;
+      u.uA!.value = (age < 0.1 ? 1.03 - 0.35 * (age / 0.1) : 0.68) * out ** 1.4;
       u.uOpen!.value = Math.min(1, age / 0.25);
       u.uTime!.value = age;
     }

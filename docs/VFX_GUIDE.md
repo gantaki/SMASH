@@ -47,12 +47,38 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
   The bright core fits the collision radius. A longer tail describes direction and never adds reach.
   Limit straight wakes to `FxCtx.trail` (metres on the visible leg). Test late entry, reversal, a locked disc,
   a portal and the last frame after impact. Keep a physical tether attached to its owner.
+- Match the contact flare to the victim's pose. LMB has a short pinpoint, RMB throws two chips back
+  and sprays sparks through the target, and an ultimate clears the middle between longer shards.
+  Keep the hit area unchanged. Check the shoulders at 33, 83 and 150 ms, then look for lingering light.
+  The shape must read in greyscale. Preserve the hero's palette and the original hit direction.
+- In `impactMotion.ts`, prefer the ability's slot (including EX) over its damage. Keep `impactId` for
+  indirect hits without an audio trigger. Pick one contact per target per batch. Soften repeated hits
+  of the same ultimate unless damage rises for a finisher. A burn tick gets only a faint flash.
 - R commands can overlap an attack. Follow the companion's velocity without replacing the owner's casting gesture.
   A deployed companion has a small lifetime arc at its feet. Keep doubles indistinguishable to the opposing team.
 - `DurationArc.ts` drains from both tips of a guard without changing its angle. Wells and gates use the same arc
   for their remaining lifetime. Each owns its draw range, so simultaneous casts count down independently.
 - Use one timer inside a stationary danger edge. Register the `clock` hook when an authored animation already
   counts down the delay. Check overlaps from both teams and let the next threat show through the recovery.
+
+### Six players on screen
+
+- Keep danger edges, hit direction and the first contact visible. Reduce secondary debris where several
+  contacts overlap. Give the local player's exchanges priority. Do not use a distant fight to dim this one.
+- Use `kit.silhouettes.protect` on broad translucent light at construction, including warm-up. The mask
+  follows visible upper bodies in framebuffer pixels. Bloom uses it only on the final full-size pass.
+  Leave ground timers, projectile heads and collision
+  geometry alone. Check Pyra's Meteor, Trill's Ritardando and Zari's Needlefall together.
+- Use the action to choose the pose and contact shape together. An EX keeps its base gesture and adds
+  gold accents. For companion attacks use the actual command ID, preserving the existing audio key.
+- Show control from the first frame. Use the existing floor slot for fear, silence and disarm. Keep the
+  overhead space for stun and sleep. A cleanse gets one outward pulse even if it removes multiple effects.
+- Distinguish a stopped projectile from a shield absorbing damage. Keep a blocked explosion's area visible.
+  Partial absorption leaves a gap in the arc. Shatter on a confirmed break, let expired shields fade.
+  Aim a counter at the incoming blow only when the attacker is visible.
+- A collision throws debris back in the surface material, a piercing shot carries it forward and an
+  expiring shot only sheds a few motes. Healing draws inward. Buffs climb up either side of the body.
+  Reserve the second layer of leaves for large heals and rescues at low health.
 
 ### Rules for every effect, whichever way it is made
 
@@ -388,6 +414,18 @@ Heights that read: 1 m for a swing at axe height, 1.25 m for a hit on a chest wi
 attacker, so the body does not hide it), 0.08 m for something that belongs to the ground.
 
 ## 8. Checks
+
+For a repeatable team fight start `pnpm dev:client` and run
+`node scripts/vfx-3v3.mjs /tmp/team-before http://localhost:5173` in a second terminal. Set `CHROMIUM`
+to a system executable if needed. Repeat with `/tmp/team-after` after the change. Append `?bloom=1` to
+both origins to check the post effect. The fixture uses scripted inputs, a fixed seed, a clear arena and
+no HUD. Compare `trace.json` positions, HP and events over 270 ticks. When comparing against versions
+without `impactId` and `shielded`, exclude only those presentation fields. Each 30 fps image represents
+two ticks. Inspect frames 009 (bash), 027 (block and snare), 035 (cleanse), 078 (shield break) and
+083 (three ultimates). Particle counts and draw calls describe this fixture, not device frame time.
+With FFmpeg and its WebP encoder installed, run
+`node scripts/vfx-3v3-compare.mjs /tmp/team-before /tmp/team-after /tmp/comparison.html`.
+This verifies the traces and exports a standalone viewer with a timeline, a wipe and a greyscale mode.
 
 - **`pnpm check`** before the commit. Do not trust `pnpm -s typecheck`: `-s` hid real errors once.
 - **`apps/client/src/game/render/SpineFx.test.ts`** loads the shipped files through the runtime. It fails when an

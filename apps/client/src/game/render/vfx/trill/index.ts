@@ -55,6 +55,9 @@ export const trillFx: ChampionFxFactory = (kit) => {
 
     event(e: SimEvent, c: FxCtx): void {
       switch (e.t) {
+        case "statusEnd":
+          if (e.status === "shield" && e.reason === "broken") allegro.breakShield(e.unit);
+          return;
         case "shotJump":
           if (isChord(e.abilityId)) jump(e, c);
           return;

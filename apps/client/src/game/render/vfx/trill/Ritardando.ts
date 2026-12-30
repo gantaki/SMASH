@@ -20,7 +20,7 @@ import { GLYPH, SHOT_Y, Score, Wave, type Disc, type Glyph } from "./parts.ts";
 /** The wave: how far beyond its radius its sides reach (m), how far the score runs past its range (m). */
 const WAVE = { side: 0.3, over: 0.5, in: 1.5, break: 0.35, breakRun: 2.5 };
 /** The river of notes in the wave, a second, and their speeds (m/s); motes shed off the crest, a second. */
-const RIVER = { notes: 130, v: [17, 27], motes: 120 } as const;
+const RIVER = { notes: 78, v: [17, 27], motes: 72 } as const;
 /** The conductor's ring round him (m): from, to; notes spiralling in, a second; motes into his hands, a second. */
 const CONDUCTOR = { r: [2.8, 1.6], spin: 9, notes: 34, gather: 60, top: 2.2 } as const;
 /** A note written on the score every this many metres. */
@@ -217,8 +217,8 @@ export class Ritardando {
     if (!owner || c.hidden.has(owner.id)) return;
     const at = c.pos(owner);
     const top = V(x, SHOT_Y, z);
-    e.pop(top, 3.8, 0.28, { rosin: true });
-    e.pop(top, 5, 0.5, { hot: 0, a: 0.4 });
+    e.pop(top, 2.8, 0.21, { rosin: true, a: .65 });
+    e.pop(top, 3.8, 0.36, { hot: 0, a: 0.32 });
     e.ring(top, 0.3, 2.6, 0.32, { w: 0.1, a: 1, hot: 0.6 });
     e.floor(at.x, at.z, { r0: 0.4, r1: 3.2, n: 3, gap: 0.4, w: 0.12, dur: 0.5, a: 1.6 });
   }
@@ -234,16 +234,15 @@ export class Ritardando {
     const at = c.pos(u);
     const ch = chestAt(at.x, at.z);
     const dir = s?.dir ?? V(0, 0, 1);
-    e.pop(ch, 3.4, 0.26, { rosin: true });
-    e.blast(ch, 1.5, dir);
     if (c.hidden.has(foe)) return;
-    e.pop(ch, 5.2, 0.7, { hot: 0.3, a: 0.8, pal: "lento" });
-    e.pop(V(at.x, 1.9, at.z), 3.0, 0.5, { hot: 0.4, a: 0.55, pal: "lento" });
+    // One low accent, then the stave carries the movement. The wave itself stays bright at both tips.
+    e.pop(V(at.x, 0.45, at.z), 3.4, 0.29, { hot: 0.25, a: 0.55, pal: "lento" });
+    e.blast(ch, 0.82, dir);
     const P = V();
     const col = V();
     e.live(0.55, (k) => {
       const p = e.at(foe, P);
-      if (p) e.stl.ax(col.set(p.x, 1.5, p.z), UP, 3.4 * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))), 1.0 * (1 - 0.55 * k), tail(k, 0.15), 1 - k);
+      if (p) e.stl.ax(col.set(p.x, 1.5, p.z), UP, 2.6 * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))), 0.53 * (1 - 0.55 * k), tail(k, 0.15), 1 - k);
     });
     e.staveFor("lento", 0.7, (k) => {
       const p = e.at(foe, P);
@@ -253,8 +252,8 @@ export class Ritardando {
     e.ring(ch, 0.3, 1.9, 0.35, { w: 0.09, a: 1, pal: "lento", delay: 0.25 });
     e.ring(ch, 0.3, 1.3, 0.3, { w: 0.07, a: 0.8, pal: "lento", delay: 0.33 });
     e.body(u, false, 1.4);
-    e.freeze(at.x, at.z, 10, { hold: 0.85, life: 1.6 });
-    e.sink(foe, 1.6, 26, 0.15);
+    e.freeze(at.x, at.z, 6, { hold: 0.5, life: 1.1 });
+    e.sink(foe, 1.15, 14, 0.15);
   }
 
   /** Its end: the crest breaks, the notes in it thrown on, the score fading. */

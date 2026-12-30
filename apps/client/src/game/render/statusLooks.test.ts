@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import { StatusMarks } from "./statusMarks.ts";
 import { describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS } from "@smash/content";
 import { championOfTeam, createMatch, setStatus, type MatchState } from "@smash/sim";
@@ -69,4 +71,27 @@ describe("status looks", () => {
     expect(markStrength(u, "slow")).toBeLessThan(0.5);
     expect(markStrength(u, "root")).toBe(1);
   });
+});
+
+it("switches control immediately, takes down a broken shield and never adds head icons", () => {
+  const u = championOfTeam(match(), 0);
+  const marks = new StatusMarks(new THREE.Group(), 2);
+  const frame = { time: 0, dt: 1 / 60, lift: 0, opacity: 1, shellOk: () => true, off: false };
+  setStatus(u, "slow", { time: 2, amount: 0.4 });
+  setStatus(u, "shield", { time: 2, amount: 12 });
+  marks.update(u, frame);
+  expect(marks.shown.shell).toBe("shield");
+  u.status.shield!.time = 0;
+  setStatus(u, "root", { time: 1 });
+  marks.update(u, frame);
+  expect(marks.shown.feet).toBe("root");
+  expect(marks.shown.shell).toBeUndefined();
+  u.status.root!.time = u.status.slow!.time = 0;
+  for (const id of ["silence", "fear", "disarm"] as const) {
+    setStatus(u, id, { time: 1 });
+    marks.update(u, frame);
+    expect(marks.shown.feet).toBe(id);
+    expect(marks.shown.head).toBeUndefined();
+    u.status[id]!.time = 0;
+  }
 });

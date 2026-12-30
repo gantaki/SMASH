@@ -318,7 +318,7 @@ export class Animator {
     return this.shot !== null && this.shotFull;
   }
 
-  update(dt: number, bendX = 0, bendZ = 0, gesture?: CastGesture): void {
+  update(dt: number, bendX = 0, bendZ = 0, gesture?: CastGesture, hitTurn = 0): void {
     // The mixer writes a bone only when its clip's value changed since it last wrote it: the turn put on last time is
     // taken off first, or a pose held still (a stun) would be turned again every frame.
     this.untwist();
@@ -336,7 +336,6 @@ export class Animator {
     this.cape?.restore();
     this.mixer.update(dt);
     this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
-    this.turnLegs(bendX, bendZ, gesture);
     if (gesture?.spread && this.twistBones) {
       // Open the free upper arms in model space. Preserve elbow flexion, wrists and socket transforms.
       this.root.getWorldQuaternion(q1);
@@ -348,14 +347,16 @@ export class Animator {
       }
       this.spread = true;
     }
+    // Turn the posed arms and torso together so a glancing blow cannot change the hand span.
+    this.turnLegs(bendX, bendZ, gesture, hitTurn);
     this.cape?.update(dt);
   }
 
   /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
-  private turnLegs(bendX: number, bendZ: number, gesture?: CastGesture): void {
+  private turnLegs(bendX: number, bendZ: number, gesture: CastGesture | undefined, hitTurn: number): void {
     bendX -= gesture?.bank ?? 0;
     bendZ += gesture?.pitch ?? 0;
-    const turn = gesture?.yaw ?? 0;
+    const turn = (gesture?.yaw ?? 0) + hitTurn;
     const bend = Math.hypot(bendX, bendZ);
     if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4 && !turn)) return;
     // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.

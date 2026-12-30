@@ -138,13 +138,13 @@ const RIFLE_MUZZLE = 1.1;
 
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
-  grakk_cleave_slash: { ...grakk("cleave_slash", "floor", 1, 0, 1.12), opacity: 0.46 },
+  grakk_cleave_slash: { ...grakk("cleave_slash", "floor", 1, 0, 1.12), opacity: 0.31 },
   // The hit: on the target's chest, a little toward the attacker so that the body does not hide it.
-  grakk_cleave_hit: { ...grakk("cleave_hit", "billboard", 1.25, -0.35, 1.3), opacity: 0.5 },
+  grakk_cleave_hit: { ...grakk("cleave_hit", "billboard", 1.25, -0.35, 1.3), opacity: 0.29 },
   // Axe Throw: the release at the hand, where the muzzle flash of other projectiles is, and the blow where the axe
   // lands. Still the Harpoon's two animations (a fling and a bite) until the axe's own are drawn.
   grakk_axe_throw: grakk("harpoon_throw", "floor", 1.15, 0.9),
-  grakk_axe_hit: grakk("harpoon_hit", "billboard", 1.15, -0.2),
+  grakk_axe_hit: { ...grakk("harpoon_hit", "billboard", 1.15, -0.2), opacity: 0.61 },
   // The landing: cracks and a shock ring on the ground, sized to the leap's 2.4 m.
   grakk_leap_land: skill("leap_land", "floor", ON_FLOOR),
   // The stance: a ring closing on Grakk at shield height; the answer when it is struck is on his chest.
@@ -163,9 +163,9 @@ export const SPINE_VFX = {
   pyra_cast: pyra("cast", "floor", SHOT_HEIGHT, { offset: 0.9 }),
   pyra_cast_big: pyra("cast", "floor", SHOT_HEIGHT, { offset: 0.9, scale: 1.5 }),
   pyra_bolt_loop: pyra("bolt_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.24 }),
-  pyra_bolt_hit: pyra("bolt_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, coreSize: 0.24 }),
+  pyra_bolt_hit: pyra("bolt_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, opacity: 0.58, coreSize: 0.24 }),
   pyra_fireball_loop: pyra("fireball_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.44 }),
-  pyra_fireball_hit: pyra("fireball_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, coreSize: 0.44 }),
+  pyra_fireball_hit: pyra("fireball_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, opacity: 0.69, coreSize: 0.44 }),
   // Blink: where she left and where she arrives.
   pyra_blink_out: pyra("blink_out", "floor", 1),
   pyra_blink_in: pyra("blink_in", "floor", 1),

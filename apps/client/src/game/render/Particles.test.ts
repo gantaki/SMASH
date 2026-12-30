@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Particles } from "./Particles.ts";
 import { Kit } from "./vfx/kit.ts";
 import { ARENA_LOOKS } from "./arenaLook.ts";
-import { bumpBurst, impactSurface, shockwave, slamBurst } from "./vfx/impacts.ts";
+import { bumpBurst, impactSurface, projectileDebris, shockwave, slamBurst } from "./vfx/impacts.ts";
 
 const white: [number, number, number] = [1, 1, 1];
 
@@ -121,4 +121,38 @@ describe("particle pool", () => {
     for (let i = 0; i < 30; i++) expect(pos.getX(i)).toBeLessThan(0);
     p.dispose();
   });
+});
+
+it("attenuates local debris during overlap without hiding a distant fight or priority sparks", () => {
+  const p = new Particles();
+  const alpha = p.points.geometry.getAttribute("alpha");
+  p.emit(0, 1, 0, { col: white, life: 2 });
+  p.emit(0, 1, 0, { col: white, life: 2, signal: true });
+  p.emit(17, 1, 0, { col: white, life: 2 });
+  p.contact(0, 0, true);
+  p.update(0);
+  expect(alpha.getX(0)).toBe(1);
+  p.contact(1, 0, false);
+  p.contact(17, 0, false);
+  p.update(0);
+  expect(alpha.getX(0)).toBeLessThan(0.7);
+  expect(alpha.getX(1)).toBe(1);
+  expect(alpha.getX(2)).toBe(1);
+  p.update(0.34);
+  expect(alpha.getX(0)).toBe(1);
+  p.dispose();
+});
+
+it("throws a chip through wood on pierce and back from iron on stop", () => {
+  const emit = vi.fn<Particles["emit"]>();
+  const flight = { dx: 1, dz: 0 };
+  for (const surface of ["wood", "stake", "wall", "stone", "hedge", "rim"] as const) {
+    projectileDebris({ emit }, ARENA_LOOKS.classic, 0, 0, surface, flight, surface === "wood", false);
+  }
+  const hits = emit.mock.calls.filter(([, y]) => y > 1).map(([, , , options]) => options);
+  expect(hits[0]!.dx).toBe(1);
+  expect(hits[1]!.dx).toBe(-1);
+  expect(hits[1]!.spd).toBeGreaterThan(hits[0]!.spd!);
+  expect(hits[2]!.vy).toBeGreaterThan(hits[3]!.vy!);
+  expect(hits[4]!.col).not.toEqual(hits[5]!.col);
 });
