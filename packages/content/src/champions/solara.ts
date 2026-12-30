@@ -136,7 +136,7 @@ export const solara: Champion = {
       name: "Solar Bloom",
       icon: "giftOfLife",
       description:
-        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s} to heal {22} in {3.5 m}. Excess gives up to {7} [shield]. {2} charges, one every {6 s}.",
+        "Heals her and allies for {11} in a {2.5 m} radius up to {9 m} away. Hold {0.8 s} to heal {16} in {3.5 m}. Excess gives up to {7} [shield]. {2} charges, one every {6 s}.",
       details: [
         "It heals her only if she stands in the circle: aim it between her and an ally.",
         "Let go early, it is the small heal. At full charge it goes off by itself.",
@@ -153,7 +153,8 @@ export const solara: Champion = {
       delay: 0,
       allies: {
         heal: 11,
-        bloom: { time: 0.8, heal: 22, radius: 3.5, shield: 7, duration: 2 },
+        // 16 (was 22, when it cost her 10 health): free, it was worth waiting for every time.
+        bloom: { time: 0.8, heal: 16, radius: 3.5, shield: 7, duration: 2 },
         companion: true,
       },
       onHit: { damage: 0 },

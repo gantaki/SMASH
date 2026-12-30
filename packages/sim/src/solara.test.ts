@@ -109,7 +109,7 @@ describe("Solara", () => {
     if (!full) s.held = [];
     const burst = run(0.5).find(e => e.t === "groundBurst");
     expect(burst?.radius).toBe(full ? 3.5 : 2.5);
-    expect(ally.hp).toBe(ally.maxHp - (full ? 13 : 35));
+    expect(ally.hp).toBe(ally.maxHp - (full ? 19 : 35));
     expect(a.hp).toBe(190);
   });
   it("heals her standing disc with the bloom, without a shield, and turns only a champion's excess into one", () => {
@@ -117,10 +117,10 @@ describe("Solara", () => {
     cast("companion", { x: 2, z: 5 }, 0.35);
     pet.hp = 5;
     ally.z = 2;
-    ally.hp -= 21;
+    ally.hp -= 15;
     s.held = ["secondary"];
     cast("secondary", a, 1);
-    expect(pet.hp).toBe(27);
+    expect(pet.hp).toBe(21);
     expect(statusOf(pet, "shield")).toBeUndefined();
     expect(a.hp).toBe(190);
     expect(statusOf(a, "shield")?.amount).toBe(7);
