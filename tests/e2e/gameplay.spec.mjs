@@ -143,6 +143,68 @@ test("fog remembers the last visible position and draws every eye in a 3v3", asy
   expect(result.uniform).toBe(result.watchers);
 });
 
+test("a crowded centre keeps status timers, shields and team notices distinct", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const result = await page.evaluate(async () => {
+    const [sim, { GameView }, { Hud }, { lang }] = await Promise.all([
+      import("/@id/@smash/sim"), import("/src/game/render/GameView.ts"), import("/src/game/Hud.ts"),
+      import("/src/i18n/locale.ts"), import("/src/styles.css"),
+    ]);
+    lang.set("en");
+    const canvas = document.querySelector("canvas");
+    canvas.style.cssText = "width:1280px;height:720px";
+    const root = document.querySelector("#hud");
+    root.className = "hud";
+    const layer = document.querySelector("#overlay");
+    layer.className = "ov";
+    const players = ["pyra", "grakk", "cairn", "solara"].map(champion => ({ champion, controller: "human" }));
+    const state = sim.createMatch({ seed: 42, mode: "duel", arena: "classic", players });
+    state.phase = "fight";
+    state.orb.alive = true;
+    const champions = players.map((_, i) => sim.championOfSlot(state, i));
+    const [me, foe, ally] = champions;
+    for (const u of champions) Object.assign(u, { x: 0, z: 0 });
+    sim.setStatus(me, "stun", { time: 0.5, total: 1 });
+    sim.setStatus(me, "shield", { time: 2, amount: 38 });
+    sim.setStatus(ally, "root", { time: 1.5, total: 2 });
+    sim.setStatus(foe, "counter", { time: 0.2, total: 1 });
+    const hud = new Hud(root, me, foe, false, false, champions);
+    const notices = [];
+    const view = new GameView(canvas, layer, state, 0, null, {
+      message(text, time, big) { notices.push(text); hud.message(text, time, big); },
+    });
+    try {
+      view.handle([{ t: "orbSpawn" }], state);
+      view.render(state, 1, 1 / 60, 0, me.aim);
+      hud.update(state, me, 1 / 60);
+      const bars = [...layer.querySelectorAll(".hb")].filter(el => el.offsetWidth);
+      const rects = [...bars, root.querySelector(".msg.small")].map(el => el.getBoundingClientRect());
+      const overlap = rects.some((a, i) => rects.slice(i + 1).some(b =>
+        a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top));
+      const clocks = [...root.querySelectorAll(".st:not([hidden])")].map(el => el.style.getPropertyValue("--left"));
+      const tags = [...layer.querySelectorAll(".tag:not([hidden]) span")].map(el => el.textContent).sort();
+      const icons = document.querySelectorAll(".hb .tag svg, .frame .st svg").length;
+      const shield = [layer.querySelector(".viewer .shielded"), root.querySelector(".you .shielded")]
+        .every(el => el && getComputedStyle(el, "::before").backgroundImage !== "none");
+      for (const by of [me.id, ally.id, foe.id, -1]) {
+        view.handle([{ t: "orbBreak", by, x: 0, z: 0, heal: 20, energy: 25 }], state);
+      }
+      for (const owner of [me, ally, foe]) {
+        view.handle([{ t: "companionDeath", unit: sim.companionOf(state, owner).id, killer: -1 }], state);
+      }
+      return { notices, count: bars.length, overlap, clocks, tags, icons, shield };
+    } finally {
+      view.dispose();
+      hud.dispose();
+    }
+  });
+  expect(result).toEqual({
+    notices: ["Orb at centre", "Orb · +20 health · +25 energy", "Ally took the orb", "The opponent took the orb",
+      "Your companion is back in 15 s", "Ally companion down", "Enemy companion down"],
+    count: 5, overlap: false, clocks: ["0.50", "0.75"], tags: ["counter", "root", "stun"], icons: 0, shield: true,
+  });
+});
+
 test("a reloaded player's score screen shows its server pick and the next match uses its new choice", async ({ page }) => {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -278,8 +340,8 @@ test("authored strikes and cancelled wind-ups follow the simulation on the shipp
 
 test("private casts stay off enemy models and bars, including cancellation and EX", async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const [{ GameView }, { Overlay }, sim] = await Promise.all([
-      import("/src/game/render/GameView.ts"), import("/src/game/render/Overlay.ts"), import("/@id/@smash/sim"),
+    const [{ GameView }, { Overlay }, sim, { PerspectiveCamera }] = await Promise.all([
+      import("/src/game/render/GameView.ts"), import("/src/game/render/Overlay.ts"), import("/@id/@smash/sim"), import("/@id/three"),
     ]);
     const state = sim.createMatch({ mode: "duel", testGround: true, seed: 21,
       players: ["feint", "grakk"].map(champion => ({ champion, controller: "human" })) });
@@ -299,7 +361,7 @@ test("private casts stay off enemy models and bars, including cancellation and E
         game.viewerTeam = team;
         poses.push(!!game.presentedChampion(jana).cast);
         const root = document.createElement("div");
-        const overlay = new Overlay(root, document.createElement("canvas"), null);
+        const overlay = new Overlay(root, document.createElement("canvas"), new PerspectiveCamera());
         overlay.toScreen = () => ({ visible: true, x: 0, y: 0 });
         overlay.addChampion(jana, "Jana", team === 0);
         overlay.update(state, 1 / 60, true, u => u, () => 2, undefined, new Set());
@@ -474,7 +536,9 @@ test("wing joints, Vigil finale, shield hold and Bloom cost follow the actual si
 
 test("a note resolves on the right side, a blocked note never confirms a cooldown hit", async ({ page }) => {
   const out = await page.evaluate(async () => {
-    const [{ GameView }, sim] = await Promise.all([import("/src/game/render/GameView.ts"), import("/@id/@smash/sim")]);
+    const [{ GameView }, sim, { HitSequence }] = await Promise.all([
+      import("/src/game/render/GameView.ts"), import("/@id/@smash/sim"), import("/src/game/render/impactMotion.ts"),
+    ]);
     function exchange(slot, friend = false, block = false, melee = false) {
       const state = sim.createMatch({ mode: "duel", testGround: true, seed: 21,
         players: [melee ? "grakk" : "trill", "grakk", "solara", "cairn"].map(champion => ({ champion, controller: "human" })) });
@@ -484,28 +548,36 @@ test("a note resolves on the right side, a blocked note never confirms a cooldow
       Object.assign(foe, { x: melee ? 0 : 2, z: 0, face: -Math.PI / 2 });
       Object.assign(ally, { x: 0, z: friend ? 0 : 8 });
       Object.assign(far, { x: 8, z: 8 });
-      const calls = [], reactions = [];
+      const calls = [], reactions = [], targets = [];
       const game = Object.assign(Object.create(GameView.prototype), {
-        viewerSlot: 0, viewerTeam: 0, champs: new Map([[foe.id, { flash() {}, react(kind) { reactions.push(kind); } }]]),
-        flights: new Map(), lastHit: new Map(), feel: {}, hitKick() {}, combatLight: { hit() {} },
-        fx: { claims: () => false, kitEvent() {}, returnedShot() {}, boom() {}, wave() {} }, particles: { emit() {} },
+        viewerSlot: 0, viewerTeam: 0, champs: new Map([[foe.id, { hits: new HitSequence(), flash() {}, react(kind) { reactions.push(kind); } }]]),
+        flights: new Map(), lastHit: new Map(), feel: {}, hitKick() {}, combatLight: { hit() {}, block() {} },
+        fx: { claims: () => false, kitEvent() {}, returnedShot() {}, boom() {}, wave() {} }, particles: { contact() {}, emit() {} },
         unseen: () => false, overlay: { floatDamage() {}, floatText() {} }, spine: { play: () => true },
         sound(key) { if (key) calls.push(key); },
       });
-      const include = new Set(["shieldBlock", "throughAlly", "damage", "shotJump", "projectileEnd", "projectilePierce"]);
-      for (let i = -4; i < 60; i++) {
+      const include = new Set(["shieldBlock", "throughAlly", "damage", "shotJump", "projectileEnd", "projectilePierce", "tone", "statusEnd"]);
+      // Follow the guard through its release. Grakk receives the stored shield when the stance ends.
+      for (let i = -4; i < 90; i++) {
         const press = (key, to) => ({ ...sim.emptyInput(), aim: { x: to.x, z: 0 }, press: i === 0 && key ? [key] : [] });
         const batch = sim.step(state, [press(slot, foe), press(block ? "q" : null, me), sim.emptyInput(), sim.emptyInput()]);
+        for (const e of batch) {
+          if (e.t === "tone") targets.push(e.target === ally.id ? "ally" : e.target === foe.id ? "foe" : "other");
+        }
         game.handle(batch.filter(e => include.has(e.t)), state);
       }
-      return { calls, reactions };
+      return { calls, reactions, targets };
     }
     return [exchange("primary", true), exchange("primary"), exchange("secondary"),
       exchange("primary", false, true), exchange("primary", false, true, true), exchange("e", false, true)];
   });
-  expect(out.map(x => x.calls)).toEqual([["tempo_up"], ["tempo_down"], ["tempo_down", "tempo_up"],
-    ["shield_stop"], ["shield_punish"], ["shield_stop"]]);
-  for (const blocked of out.slice(3)) expect(blocked.reactions).toEqual(["guard"]);
+  // Note plays the same first tone on either target. Aria still plays the two sides in order.
+  expect(out.map(x => x.targets)).toEqual([["ally"], ["foe"], [], [], [], []]);
+  expect(out.slice(0, 3).map(x => x.calls)).toEqual([["trill_tone_1"], ["trill_tone_1"], ["tempo_down", "tempo_up"]]);
+  for (const blocked of out.slice(3)) {
+    expect(blocked.calls).toEqual(["shield_stop", "shield_punish"]);
+    expect(blocked.reactions).toEqual(["guard"]);
+  }
 });
 
 test("a fan hits once, Moonshard stays extended, steam stays behind and stitches follow actual pins", async ({ page }) => {
@@ -1329,14 +1401,17 @@ test("Lune clears her thighs and keeps each support foot planted when strafing",
   const samples = await page.evaluate(async () => {
     const ch = await import("/src/game/render/characters.ts");
     const { Animator } = await import("/src/game/render/animator.ts");
+    const { TravelPose } = await import("/src/game/render/TravelPose.ts");
     await ch.loadCharacter("lune");
     const results = [];
     // Contact intervals in lune_clips.py, sampled between the baked keys too.
     for (const [speed, cycle, contact] of [[6.6, 16, 5], [2.2, 24, 14]]) {
-      for (const heading of [0, Math.PI / 2, Math.PI]) {
+      for (const heading of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) for (const reduced of [false, true]) {
         const { model, clips } = ch.characterModel("lune");
         model.scale.setScalar(1.22);
         const anim = new Animator(model, clips, ch.modelAnim("lune").gait);
+        const travel = new TravelPose("lune");
+        const vx = Math.sin(heading) * speed, vz = Math.cos(heading) * speed;
         const dt = 1 / 120;
         const legs = ["Left", "Right"].map(side => ({
           toe: model.getObjectByName(side + "ToeBase"),
@@ -1346,10 +1421,11 @@ test("Lune clears her thighs and keeps each support foot planted when strafing",
         const point = () => model.position.clone();
         let slide = 0, gap = Infinity, plants = 0;
         for (let tick = 0; tick < 360; tick++) {
-          model.position.x += Math.sin(heading) * speed * dt;
-          model.position.z += Math.cos(heading) * speed * dt;
+          model.position.x += vx * dt;
+          model.position.z += vz * dt;
           anim.locomote(speed, "idle", heading);
-          anim.update(dt);
+          if (!reduced) travel.update(dt, vx, vz, 0, "ground", false);
+          anim.update(dt, travel.x, travel.z);
           if (tick < 120) continue;
           const frame = anim.base.lower.time * 24;
           legs.forEach((leg, i) => {
@@ -1367,7 +1443,7 @@ test("Lune clears her thighs and keeps each support foot planted when strafing",
             slide = Math.max(slide, Math.hypot(toe.x - leg.start.x, toe.z - leg.start.z));
           });
         }
-        results.push({ speed, heading, slide, gap, plants });
+        results.push({ speed, heading, reduced, slide, gap, plants });
       }
     }
     return results;

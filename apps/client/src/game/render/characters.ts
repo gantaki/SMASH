@@ -29,6 +29,7 @@ import { asset } from "../../asset.ts";
  *   while it is within 2 cm of the floor (median over quarter-frame samples; tools/blender/gait.py), and checked in
  *   the game, where it is the stride the feet slide least at (tools/characters/foot_slip.cjs --fit). The client matches
  *   the stride to the champion's speed with it, whichever way the legs run (animator.ts).
+ *   `runPhase` is the offset of the left foot's forward reach in a run relative to the walk, in cycles.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's, dash's, brace's, roll's or bristle stance's clip with
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
@@ -118,7 +119,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.52, run: 8.53 },
+      gait: { walk: 2.52, run: 8.53, runPhase: -0.07 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
         // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
@@ -137,7 +138,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
   ferro: {
     swingAxis: "y",
     anim: {
-      weapon: "RightHand", stow: "Core", gait: { walk: 2.3, run: 7.6 },
+      weapon: "RightHand", stow: "Core", gait: { walk: 2.3, run: 7.6, runPhase: -0.02 },
       abilities: {
         // Contact frames at 30 fps. Discs 9/18, heavy 21/37, blink 10/23,
         // field 15/27 and five-shot fan 17/39.
@@ -157,7 +158,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.28, run: 7.87 },
+      gait: { walk: 2.28, run: 7.87, runPhase: -0.07 },
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
@@ -177,7 +178,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // The staff rides her left hand; spells leave the free right one.
       weapon: "RightHand",
-      gait: { walk: 2.34, run: 8.5 },
+      gait: { walk: 2.34, run: 8.5, runPhase: -0.07 },
       abilities: {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
@@ -196,7 +197,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.34, run: 8.9 },
+      gait: { walk: 2.34, run: 8.9, runPhase: -0.07 },
       abilities: {
         // Both cuts land on the first ground contact of the packed two-handed slam.
         "cairn.maul": { clip: "overhead", strike: 0.6, empowered: { clip: "powerMaul", strike: 32 / 60 } },
@@ -213,7 +214,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 1.6313, run: 5.5046 },
+      gait: { walk: 1.6313, run: 5.5046, runPhase: -0.13 },
       abilities: {
         // Release frame / last frame in tools/blender/lune_clips.py.
         "lune.moonshard": { clip: "volley", strike: 8 / 20 },
@@ -231,7 +232,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       // Short legs: a shorter stride than the rest of the roster.
-      gait: { walk: 1.6, run: 6.832 },
+      gait: { walk: 1.6, run: 6.832, runPhase: -0.07 },
       abilities: {
         // Every clip of his is keyed by hand (key_clips.py), the strike where the blow lands in it: both paws shoved
         // out for the spray (frame 8 of 19), the javelin throw of the long quill (let go at 13.5 of 30, the paw passing his shoulder), the bow that flings the
@@ -254,7 +255,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The revolver rides her right hand (a helper bone under it, hidden while the rifle is out); the rifle rides her
       // back, and a second copy rides the right hand in the Longshot and Drumfire clips (anim_import.py `carry`).
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 8.5 },
+      gait: { walk: 2.4, run: 8.5, runPhase: -0.07 },
       abilities: {
         // The 40 ms cast ends on the aimed pose. The quick and final takes recoil after release.
         "tally.sixShooter": { clip: "quick", lastRound: "last", strike: 0.08, min: 0.5 },
@@ -279,7 +280,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant), the rest keyed by hand (key_clips.py). The hand mirror rides her left hand in
       // every clip; the right hand throws.
       weapon: "RightHand",
-      gait: { walk: 2.194, run: 7.14 },
+      gait: { walk: 2.194, run: 7.14, runPhase: -0.07 },
       abilities: {
         // The strike is where the throwing hand arrives: the backhand flick of the Quick Feather (frame 8 of 18), the
         // overhand dart of the Pincer (15 of 28), the underhand toss of the Lure with the mirror flashed (9 of 22),
@@ -308,7 +309,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       // The stride the planted feet slide least at in the game (foot_slip.cjs --fit: 0.26 and 0.39 m/s); gait.py reads
       // 2.01 and 6.93 on the build.
-      gait: { walk: 2.17, run: 7.07 },
+      gait: { walk: 2.17, run: 7.07, runPhase: -0.07 },
       abilities: {
         // Measured with clip_review.py. Needlework: the needle cocked beside the ear and darted overhand, let go at
         // frame 7 of 16. Unravel: the right hand reaches ahead and yanks the threads up past her shoulder at 8 of 20
@@ -336,7 +337,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // keyed by hand (key_clips.py). Her throwing hand is the right.
       weapon: "RightHand",
       // Fitted across five headings on the shipped rig (foot_slip.cjs).
-      gait: { walk: 2.131, run: 7.16 },
+      gait: { walk: 2.131, run: 7.16, runPhase: -0.07 },
       abilities: {
         // The strike is where the hand lets go: the overhand Paper Dart from beside her ear (frame 7 of 18), both palms
         // driven out ahead and apart for the Crease (13 of 28), the underhand lob of the Paper Frog, the left hand
@@ -362,7 +363,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // with both feet off the floor between steps. He casts with his mouth: the wind-up glow sits at the front of
       // his face.
       weapon: "headfront",
-      gait: { walk: 1.58, run: 5.34 },
+      gait: { walk: 1.58, run: 5.34, runPhase: -0.13 },
       abilities: {
         // The strike is where the mouth lets go: the Spitball's head snapped forward (frame 8 of 18), Spit Out's
         // lurch after the heave, hands pressed to the belly (15 of 30), the Tongue's head thrown out (11 of 24), the
@@ -386,7 +387,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The lantern hangs from her right hand, kept hanging through every clip (anim_import.py "staff" from the rest
       // pose); the wind-up glow sits on it.
       weapon: "RightHand",
-      gait: { walk: 2.49, run: 8.2 },
+      gait: { walk: 2.49, run: 8.2, runPhase: -0.07 },
       abilities: {
         // Measured with clip_review.py. Mothdust: the lantern hand flicked out ahead at frame 12 of
         // 32. Lullaby: the lantern thrust toward the circle, ahead by frame 9 of 34, then held. Flit: the feet leave
@@ -412,7 +413,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // (retarget_clips.py --plant): a half-turned fighter's crouch. The rest keyed by hand (key_clips.py). The hooks
       // ride his forearms; the right one swings first.
       weapon: "RightHand",
-      gait: { walk: 2.21, run: 7.313 },
+      gait: { walk: 2.21, run: 7.313, runPhase: -0.07 },
       // Crouched on the wall's top, hands on it, while his perch lasts.
       perch: "perch",
       abilities: {
@@ -443,7 +444,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       // The harpoon glows while his next thrust of the Gaff hooks.
       glow: "Harpoon",
-      gait: { walk: 1.63, run: 6.49 },
+      gait: { walk: 1.63, run: 6.49, runPhase: -0.1 },
       abilities: {
         // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a level thrust straight ahead,
         // read from above: the harpoon drawn back along his right side, then driven out with a lunge, the point fully
@@ -536,7 +537,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // hit retargeted from Jana's build with the feet planted (retarget_clips.py --plant), the Fork stood upright in
       // them (key_clips.py `carry`); the rest keyed by hand (key_clips.py). The right hand is free.
       weapon: "LeftHand",
-      gait: { walk: 2.15, run: 7.4 },
+      gait: { walk: 2.15, run: 7.4, runPhase: -0.07 },
       stow: "Fork",
       abilities: {
         // Measured with clip_review.py. Note: the Fork thrust out ahead, prongs first, at frame 7 of 16. Aria: both
@@ -568,7 +569,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       // The stride the planted feet slide least at in the game (foot_slip.cjs --fit: 0.22 and 0.53 m/s); gait.py reads
       // 2.04 and 6.45 on the build.
-      gait: { walk: 2.09, run: 6.62 },
+      gait: { walk: 2.09, run: 6.62, runPhase: -0.07 },
       abilities: {
         // Measured with clip_review.py. Bolt: swung down off the shoulder into the aim at chest height, loosed at
         // frame 7 of 18 as it kicks. The Windlass: the aim set low, the right elbow drawn back on the crank, reached
@@ -593,7 +594,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       stow: "SpiritMask",
-      gait: { walk: 1.9, run: 5.38 },
+      gait: { walk: 1.9, run: 5.38, runPhase: -0.09 },
       // Fractions are the release frames in key_clips.py. R is instant, the hand follows the departing Spirit.
       abilities: {
         "efua.cowrie": { clip: "sling", alternate: "cowrie", strike: 7 / 12 },

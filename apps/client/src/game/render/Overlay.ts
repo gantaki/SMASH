@@ -12,6 +12,8 @@ import * as THREE from "three";
 import { getChampion, healthBlocks, rules } from "@smash/content";
 import { abilityBlocked, abilityOf, castProgress, centerIncome, magazineOf, melodySpec, secondPressOf, statusStrength, tonesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { keyLabel } from "../../i18n/content.ts";
+import { t } from "../../i18n/t.ts";
+import { crowded, separateBars, type BarAnchor } from "./barLayout.ts";
 import { BlockBar } from "./blockBar.ts";
 import { denialIcon } from "./denial.ts";
 import { amountScale, damageText, mergeTarget, type Tally } from "./floatMerge.ts";
@@ -51,9 +53,14 @@ interface AgainSlot {
 /** The last part of a second press's window, in seconds, in which its ring turns warm: about to close. */
 export const AGAIN_CLOSING = 0.4;
 
-interface Bar {
+interface Bar extends BarAnchor {
   ally?: boolean;
   el: HTMLElement;
+  priority: number;
+  link: HTMLElement;
+  /** Re-measure only on a change of contents. All visible bars are measured in one batch. */
+  measure: boolean;
+  compact: boolean;
   /** The health, in equal blocks (healthBlocks); a champion's also shows its shield after the health. */
   health: BlockBar;
   /** A champion's energy, in parts of one command's cost; its element is lit while it charges on the dais and when it is full. */
@@ -102,6 +109,7 @@ export interface ScreenPoint {
 
 export class Overlay {
   private readonly bars = new Map<number, Bar>();
+  private readonly visible: Bar[] = [];
   private readonly orbBar: Bar;
   private readonly floats: Float[] = [];
   /** An enemy's doubles (the `double` companion command), by unit id: the champion each passes for. */
@@ -116,7 +124,7 @@ export class Overlay {
     private readonly teamFight = false,
   ) {
     root.replaceChildren();
-    this.orbBar = this.makeBar("hb orb", "Orb", false, false);
+    this.orbBar = this.makeBar("hb orb", t("Orb"), false, false);
     this.edge = document.createElement("div");
     this.edge.className = "edge";
     root.appendChild(this.edge);
@@ -137,7 +145,15 @@ export class Overlay {
       (full ? `<div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
-    const bar: Bar = { el, health: new BlockBar(q(".tr")!, full), energyEl: q(".en"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    const link = document.createElement("div");
+    link.className = "bar-link";
+    link.hidden = true;
+    this.root.prepend(link);
+    const bar: Bar = {
+      el, link, priority: full ? 1 : name ? 2 : 3, measure: true, compact: false,
+      x: 0, y: 0, dx: 0, dy: 0, width: 0, height: 0,
+      health: new BlockBar(q(".tr")!, full), energyEl: q(".en"), cast: q(".cast"), castFill: q(".cast i"), name: q("b"),
+    };
     if (bar.energyEl) bar.energy = new BlockBar(bar.energyEl, false);
     if (bar.name) bar.name.textContent = name;
     if (tag) bar.tag = { el: q(".tag")!, word: q(".tag span")!, fill: q(".tag i")!, shown: "" };
@@ -149,6 +165,7 @@ export class Overlay {
     const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
     // An enemy double always shares the enemy treatment. Only the viewer gets the team-fight marker.
     if (viewer && this.teamFight) bar.el.classList.add("viewer");
+    if (viewer) bar.priority = 0;
     bar.ally = ally;
     this.bars.set(u.id, bar);
     const again = document.createElement("div");
@@ -223,15 +240,15 @@ export class Overlay {
     const tag = unitTag(state, u);
     const shown = tag ? `${tag.key}|${tag.text}` : "";
     if (shown !== slot.shown) {
+      bar.measure = true;
       slot.el.hidden = !tag;
-      if (bar.name) bar.name.hidden = !!tag;
       if (tag) {
         slot.word.textContent = tag.text;
         slot.el.style.setProperty("--c", tag.color);
       }
       slot.shown = shown;
     }
-    if (tag) slot.fill.style.width = `${tag.left * 100}%`;
+    if (tag) slot.fill.style.transform = `scaleX(${tag.left.toFixed(3)})`;
   }
 
   /** The second-press marker: the icon and key written when the button changes, the ring every frame. */
@@ -254,8 +271,7 @@ export class Overlay {
     slot.el.classList.toggle("closing", !slot.el.classList.contains("shut") && sp.left < AGAIN_CLOSING);
   }
 
-  toScreen(x: number, y: number, z: number): ScreenPoint {
-    const r = this.canvas.getBoundingClientRect();
+  toScreen(x: number, y: number, z: number, r = this.canvas.getBoundingClientRect()): ScreenPoint {
     this.v.set(x, y, z).project(this.camera);
     return { x: ((this.v.x + 1) / 2) * r.width, y: ((1 - this.v.y) / 2) * r.height, visible: this.v.z < 1 && this.v.z > -1 };
   }
@@ -302,12 +318,53 @@ export class Overlay {
     sizeByAmount(made);
   }
 
-  private place(bar: Bar, show: boolean, x: number, y: number, z: number): boolean {
-    const s = this.toScreen(x, y, z);
-    const visible = show && s.visible;
-    bar.el.style.display = visible ? "" : "none";
-    if (visible) bar.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`;
-    return visible;
+  private place(bar: Bar, show: boolean, x: number, y: number, z: number, rect: DOMRect): boolean {
+    const s = this.toScreen(x, y, z, rect);
+    if (!show || !s.visible || s.x < 0 || s.y < 0 || s.x > rect.width || s.y > rect.height) {
+      bar.el.style.display = "none";
+      bar.link.hidden = true;
+      bar.dx = bar.dy = 0;
+      bar.compact = false;
+      return false;
+    }
+    bar.el.style.display = "";
+    bar.x = s.x;
+    bar.y = s.y;
+    this.visible.push(bar);
+    return true;
+  }
+
+  private arrange(rect: DOMRect): void {
+    // Viewer, other champions (including doubles), orb, companions. Never sort by the
+    // underlying unit kind or the layout could give an enemy double away.
+    this.visible.sort((a, b) => a.priority - b.priority);
+    for (const bar of this.visible) {
+      if (!bar.name) continue;
+      bar.compact = this.teamFight && bar.priority === 1 && crowded(bar, this.visible, bar.compact);
+      const hide = bar.compact || !!bar.tag?.shown;
+      if (bar.name.hidden !== hide) {
+        bar.name.hidden = hide;
+        bar.measure = true;
+      }
+    }
+    for (const bar of this.visible) {
+      if (!bar.measure) continue;
+      bar.width = Math.max(bar.el.offsetWidth, bar.tag?.el.offsetWidth ?? 0) + (bar.health.shielded ? 32 : 0);
+      bar.height = bar.el.offsetHeight + (bar.again?.shown ? bar.again.el.offsetHeight + 14 : 0);
+      bar.measure = false;
+    }
+    separateBars(this.visible, rect.width, rect.height);
+    for (const bar of this.visible) {
+      const x = bar.x + bar.dx;
+      const y = bar.y + bar.dy;
+      bar.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+      // A light leader behind the plates keeps the owner clear in a pile-up.
+      const length = Math.hypot(bar.dx, bar.dy);
+      bar.link.hidden = length < 13;
+      if (length >= 13) {
+        bar.link.style.transform = `translate(${x}px,${y - 1}px) rotate(${Math.atan2(-bar.dy, -bar.dx)}rad) scaleX(${length})`;
+      }
+    }
   }
 
   update(
@@ -319,6 +376,10 @@ export class Overlay {
     arrowTarget: Unit | undefined,
     hidden: ReadonlySet<number>,
   ): void {
+    // Projection runs before renderer.render(), including the first frame after camera.lookAt().
+    this.camera.updateMatrixWorld();
+    const rect = this.canvas.getBoundingClientRect();
+    this.visible.length = 0;
     for (const bar of this.bars.values()) {
       const d = bar.deny;
       if (!d || d.t >= DENY_LIFE) continue;
@@ -330,17 +391,23 @@ export class Overlay {
       const bar = this.bars.get(at.id);
       if (!bar) continue;
       const p = pose(at);
-      if (!this.place(bar, show && !at.dead && !hidden.has(at.id), p.x, height(at.id), p.z)) continue;
+      if (!this.place(bar, show && !at.dead && !hidden.has(at.id), p.x, height(at.id), p.z, rect)) continue;
       // An enemy's double stands where it stands and reads as the champion it passes for.
       const twin = this.doubles.get(at.id);
       const u = twin === undefined ? at : (state.units.find((o) => o.id === twin) ?? at);
       // A shield is a white stretch after the health. What of it does not fit in the bar (a shield on full health)
       // gets a block of its own after the last one, and the others get narrower with it.
       // A champion's heal cap: the faint stretch after the health is what a heal could still bring back.
-      bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp), u.kind === "champion" ? u.healCap : u.hp);
+      const shield = u.kind === "champion" ? statusStrength(u, "shield") : 0;
+      if (bar.health.shielded !== (shield > 0)) bar.measure = true;
+      bar.health.update(u.hp, shield, u.maxHp, healthBlocks(u.maxHp), u.kind === "champion" ? u.healCap : u.hp);
       if (bar.tag) this.drawTag(state, bar, bar.tag, u);
       if (u.kind !== "champion") continue;
-      if (bar.again) this.drawAgain(bar.again, u);
+      if (bar.again) {
+        const previous = bar.again.shown;
+        this.drawAgain(bar.again, u);
+        if (bar.again.shown !== previous) bar.measure = true;
+      }
       if (bar.energy && bar.energyEl) {
         bar.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
         const charged = u.energy >= rules.energy.max;
@@ -366,15 +433,15 @@ export class Overlay {
       }
     }
     const orb = state.orb;
-    if (this.place(this.orbBar, show && orb.alive, orb.x, 2.5, orb.z)) this.orbBar.health.update(orb.hp, 0, orb.maxHp, 1);
+    if (this.place(this.orbBar, show && orb.alive, orb.x, 2.5, orb.z, rect)) this.orbBar.health.update(orb.hp, 0, orb.maxHp, 1);
+    this.arrange(rect);
 
     // Arrow at the screen edge pointing to an off-screen enemy.
     let arrow = false;
     if (show && arrowTarget && !arrowTarget.dead) {
-      const r = this.canvas.getBoundingClientRect();
-      const s = this.toScreen(arrowTarget.x, 1, arrowTarget.z);
-      const W = r.width;
-      const H = r.height;
+      const s = this.toScreen(arrowTarget.x, 1, arrowTarget.z, rect);
+      const W = rect.width;
+      const H = rect.height;
       if (!s.visible || s.x < 24 || s.x > W - 24 || s.y < 24 || s.y > H - 24) {
         arrow = true;
         const dx = s.x - W / 2;
@@ -388,7 +455,7 @@ export class Overlay {
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i]!;
       f.t += dt;
-      const s = this.toScreen(f.x, f.y + f.t * 1.6, f.z);
+      const s = this.toScreen(f.x, f.y + f.t * 1.6, f.z, rect);
       f.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%) scale(${f.t - f.pop < 0.08 ? 1.3 : 1})`;
       f.el.style.opacity = String(Math.max(0, 1 - (f.t / FLOAT_LIFE) ** 2));
       if (f.t > FLOAT_LIFE) {

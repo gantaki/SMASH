@@ -350,7 +350,7 @@ function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageEleme
   g.globalCompositeOperation = "multiply";
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
   grd.addColorStop(0, "#ffffff");
-  grd.addColorStop(0.6, "#f6f3ef");
+  grd.addColorStop(0.46, "#f6f3ef");
   grd.addColorStop(1, look.pavingEdge);
   g.fillStyle = grd;
   g.fillRect(0, 0, S, S);
@@ -737,7 +737,9 @@ export function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: num
   if (inlays.complete && inlays.naturalWidth > 0) {
     g.save();
     g.clip();
-    g.globalAlpha = 0.72;
+    // Keep the carving one value step below the active clock. A busy engraving behind a fight
+    // should still read as stone when the runes change hands.
+    g.globalAlpha = 0.5;
     const [cx, cy] = INLAY_CENTRES[look.inlay];
     const x = (look.inlay % 3) * 512 + cx;
     const y = Math.floor(look.inlay / 3) * 512 + cy;
@@ -745,7 +747,18 @@ export function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: num
     g.drawImage(inlays, x - half, y - half, 2 * half, 2 * half, m - inner, m - inner, inner * 2, inner * 2);
     g.restore();
   }
-  g.strokeStyle = "rgba(60,40,30,.65)";
+  // Bake the shadow into the same canvas, before the bevel, rune lights or occupation ring.
+  // The outer course is set a little deeper to separate the blue ticks from the stone.
+  const shade = g.createRadialGradient(m, m, 0, m, m, px(R));
+  shade.addColorStop(0, "#dedede");
+  shade.addColorStop(band.inner / R, "#d7d7d7");
+  shade.addColorStop(1, "#c6c6c6");
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = shade;
+  g.fillRect(m - px(R), m - px(R), px(R) * 2, px(R) * 2);
+  g.restore();
+  g.strokeStyle = "rgba(60,40,30,.52)";
   g.lineWidth = 2;
   g.stroke();
   g.restore();

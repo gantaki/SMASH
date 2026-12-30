@@ -16,6 +16,7 @@ import { HitSequence, ImpactMotion, type Contact, type Strike } from "./impactMo
 import { mothMotion } from "./mothRig.ts";
 import { CastGesture } from "./castGesture.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
+import { TravelPose } from "./TravelPose.ts";
 import { stoneSkin } from "./vfx/Stoneskin.ts";
 import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
 import { ReleaseMark, WindUp, poseShare, windUpShare } from "./vfx/WindUp.ts";
@@ -1441,6 +1442,7 @@ export class ChampionView {
   /** Clip playback for an animated model, or null for pivots driven in code. */
   private readonly field?: ReturnType<typeof attachField>;
   private readonly animator: Animator | null;
+  private readonly travel: TravelPose;
   private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
@@ -1586,6 +1588,7 @@ export class ChampionView {
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
+    this.travel = new TravelPose(u.champion);
 
     const ring = new THREE.Mesh(G.ring, basic(team, HERO_MARK.ring));
     ring.position.y = 0.03;
@@ -1755,6 +1758,7 @@ export class ChampionView {
   }
 
   clearCombatEffects(): void {
+    this.travel.reset();
     if (this.animator?.current === (this.field ? "flinch" : "hit")) this.animator.cancel();
     this.hits.reset();
     this.impact.reset();
@@ -2093,7 +2097,16 @@ export class ChampionView {
     const k = u.cast ? poseShare(u.cast, a ?? undefined) : 0;
     if (a && this.winding?.id === a.id) animator.holdAt(this.winding.clip, k);
     this.gesture.update(elapsed, animator.current, u.cast?.slot, k, u.cast?.total ?? 0);
-    animator.update(elapsed, this.impact.x, this.impact.z, this.reducedMotion ? undefined : this.gesture, this.impact.twist);
+    const travel = this.travel;
+    if (!this.reducedMotion) {
+      const locked = u.forced || u.roll || u.melt || this.marks.animRate < 1 || hasStatus(u, "perch") || hasStatus(u, "hover");
+      const mode = locked ? "off" : u.leap ? "leap" : u.dash || u.scurry ? "dash" : "ground";
+      travel.update(dt, speed ? u.vx : 0, speed ? u.vz : 0, this.body.rotation.y, mode, !!action || animator.busy);
+    }
+    // A hard hit owns the spine. Let the gait back in as the reaction fades.
+    const travelWeight = Math.max(0, 1 - Math.hypot(this.impact.x, this.impact.z) / 0.26);
+    animator.update(elapsed, this.impact.x + travel.x * travelWeight, this.impact.z + travel.z * travelWeight,
+      this.reducedMotion ? undefined : this.gesture, this.impact.twist);
     this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
   }
 
@@ -2199,7 +2212,8 @@ export class ChampionView {
       // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
+      // A knock or a pull displaces the body without running the legs at the speed of the hit.
+      const moving = speed > 0.6 && !u.forced && !gathering && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).

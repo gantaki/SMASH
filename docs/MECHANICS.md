@@ -351,7 +351,8 @@ client (`LOOKS` in `render/statusLooks.ts`), one line.
   burn and then gives the slot back. Rank 4: the unit can do nothing of its own (`content.test.ts` holds it to the
   control that blocks abilities, the basic attack and the walk). Rank 3: what the unit can do, or what hitting it does,
   is different right now; any control that blocks something is 3 at least. Rank 2: worth knowing while nothing of
-  rank 3 is on. Rank 1: what lingers. Rank 0: no tag; a shield is a white stretch on the health bar.
+  rank 3 is on. Rank 1: what lingers. Rank 0: no tag. A shield has its own mark beside the health bar
+  and a white stretch showing how much it can still absorb.
 - **The tag is one bare word** of at most 6 letters (`LABEL_MAX_LETTERS`; 7 only where there is no shorter word,
   listed in `content.test.ts`): STUN, not STUNNED. No two statuses share a word or a colour. An action that gives an
   immunity reads as that immunity: a brace is IMMUNE.
