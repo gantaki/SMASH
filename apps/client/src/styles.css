@@ -466,24 +466,12 @@ body,
   white-space: nowrap;
   color: color-mix(in srgb, var(--c) 80%, white);
 }
-.hb .tag span,
-.frame .st {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 .hb .tag span {
+  display: inline-block;
   vertical-align: bottom;
-  padding: 2px 5px;
+  padding: 2px 7px;
   background: rgb(14 10 10 / 88%);
   border-radius: 5px 5px 0 0;
-}
-.hb .tag svg,
-.frame .st svg {
-  width: 1.05em;
-  height: 1.05em;
-  fill: currentColor;
-  flex: none;
 }
 /* The countdown is as long as the health bar under it, so the two read as one block; it is thinner and in the
    status's colour, so it is not taken for health. */

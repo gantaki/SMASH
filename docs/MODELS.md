@@ -418,12 +418,20 @@ An entry under the champion's id with `anim`:
   game with `tools/characters/foot_slip.cjs --fit` (§6), which wins when the two disagree: it measures what is drawn.
   A short-legged body has a shorter stride. The same `gait` serves the run backwards, which is the run played back to
   front; a model that has its own backward clips names them `walkBack` and `runBack` and gives their strides as
-  `gait.walkBack` and `gait.runBack`.
+  `gait.walkBack` and `gait.runBack`. When the feet reach forward at different times in a walk and a run, set
+  `gait.runPhase` to the run phase minus the walk phase, in cycles. Sample the forward separation of left and right
+  feet 48 times per clip and take the phase of the first harmonic. The animator carries that step across changes
+  of pace and direction, and resumes the arm swing on the current step after a moving attack.
 
 The legs turn to the way the champion goes (`render/animator.ts`): a champion faces its aim, so running sideways the
 hips are turned up to a quarter turn toward the way and the spine turned back in three parts (`Spine02`, `Spine01`,
 `Spine`) so the chest stays on the aim; past a quarter turn it runs backwards. It needs the hips and those three spine
 bones in a chain, as Meshy's humanoid skeleton has them; a model without them runs as it faces.
+
+`render/TravelPose.ts` bends the spine over the animated legs on starts, turns and stops. Each movement style sets
+the response to acceleration, the lean on a sideways step and the resting rhythm. Keep the hips and feet in the
+clip. The bend fades during attacks and hit reactions and is disabled with reduced motion.
+
 - `stow`: the bone of the R's thing in hand, hidden while that thing stands on the field (Trill's `Fork`). The thing
   on the field is the same model, cut from the build by `tools/characters/extract_prop.py <id> <bone> <out> --whole`
   into `assets/characters/<id>_<prop>.glb` (it reads `assets/characters/<id>.glb`, which must be the unpacked build:

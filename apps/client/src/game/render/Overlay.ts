@@ -17,7 +17,7 @@ import { crowded, separateBars, type BarAnchor } from "./barLayout.ts";
 import { BlockBar } from "./blockBar.ts";
 import { denialIcon } from "./denial.ts";
 import { amountScale, damageText, mergeTarget, type Tally } from "./floatMerge.ts";
-import { unitTag, writeTag } from "./statusTags.ts";
+import { unitTag } from "./statusTags.ts";
 import { INTERRUPT, drawsWindUp, privateCast } from "./telegraph.ts";
 
 /**
@@ -243,7 +243,7 @@ export class Overlay {
       bar.measure = true;
       slot.el.hidden = !tag;
       if (tag) {
-        writeTag(slot.word, tag);
+        slot.word.textContent = tag.text;
         slot.el.style.setProperty("--c", tag.color);
       }
       slot.shown = shown;
