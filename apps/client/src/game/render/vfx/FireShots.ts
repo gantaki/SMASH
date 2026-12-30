@@ -108,24 +108,26 @@ export class FireShots {
   }
 
   /** A heavy shot's blast at (x, z), its core `size` m. */
-  blast(x: number, z: number, size: number, col: [RGB, RGB]): void {
+  blast(x: number, z: number, size: number, col: [RGB, RGB], shielded = false): void {
     const kit = this.kit;
     const r = size * BLAST.size;
-    flareAt(kit, tex().glow, x, 1.15, z, r * 2.6, 0.18);
-    const ball = fireBall(col, { tail: 1.6, steps: 32, gain: 0.69, flow: 1.4 });
+    if (!shielded) flareAt(kit, tex().glow, x, 1.15, z, r * 2.25, 0.115);
+    const ball = fireBall(col, { tail: 1.6, steps: 32, gain: shielded ? 0.17 : 0.49, flow: 1.4 });
+    kit.silhouettes.protect(ball.material);
     ball.rotation.x = Math.PI / 2;
     const bu = ball.material.uniforms;
     bu.uMid!.value.set(0xff6817);
     bu.uYel!.value.set(0xffac22);
     kit.fade(ball, [ball.material], BLAST.time, (k) => {
       ball.scale.setScalar(r * (0.3 + 0.7 * (1 - (1 - Math.min(1, k * 3)) ** 3)));
-      ball.position.set(x, 0.7 + 0.5 * k * r, z);
+      if (shielded) ball.scale.multiplyScalar(0.56);
+      ball.position.set(x, 0.5 + 0.36 * k * r, z);
       bu.uAge!.value = 0.08 + 0.95 * k;
       bu.uTime!.value = kit.time;
     }, [ball.geometry]);
     ringWave(kit, x, z, r * 0.25, r * 1.7, 0.4, col, 0.3, 1);
     scorch(kit, x, z, r * 1.07, 1.4, col);
-    kit.particles.emit(x, 1.15, z, { n: 40, spd: 7, up: 1, vy: 2, col: [1, 0.95, 0.78], col2: col[0], life: 0.6, size: 0.45, drag: 1.6, grav: 6 });
+    kit.particles.emit(x, 1.15, z, { n: shielded ? 7 : 24, spd: 7, up: 1, vy: 2, col: [1, 0.95, 0.78], col2: col[0], life: 0.36, size: 0.36, drag: 1.6, grav: 6 });
     const smoke = smokeTexture();
     for (let i = 0; i < 3; i++) {
       kit.puff(x + rand(-0.5, 0.5), 1.6, z + rand(-0.5, 0.5), { v: new THREE.Vector3(rand(-1, 1), rand(1.5, 2.5), rand(-1, 1)), life: 1, s0: 0.8, s1: 2, tint: 0x5a4840, opacity: 0.25, delay: 0.2, map: smoke });

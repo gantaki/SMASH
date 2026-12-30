@@ -13,10 +13,11 @@ import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { EMBER_A, EMBER_B, StatusMarks } from "./statusMarks.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, propModel, type ModelAnim } from "./characters.ts";
-import { ImpactMotion, type Contact } from "./impactMotion.ts";
+import { HitSequence, ImpactMotion, type Contact, type Strike } from "./impactMotion.ts";
 import { mothMotion } from "./mothRig.ts";
 import { CastGesture } from "./castGesture.ts";
 import { Animator, type StrikeTiming } from "./animator.ts";
+import { TravelPose } from "./TravelPose.ts";
 import { stoneSkin } from "./vfx/Stoneskin.ts";
 import { faultCharge, faultHeight } from "./vfx/FaultCharge.ts";
 import { ReleaseMark, WindUp, poseShare, windUpShare } from "./vfx/WindUp.ts";
@@ -48,6 +49,21 @@ export interface Pose {
 }
 
 const FLASH_TIME = 0.12;
+// Glow lifts the lit side without turning the whole model white. Guard and health have different hues.
+const damageFlash = {
+  tick: { duration: 0.075, gain: 0.085 },
+  guard: { duration: 0.11, gain: 0.21 },
+  light: { duration: 0.095, gain: 0.24 },
+  bash: { duration: 0.14, gain: 0.37 },
+  repulse: { duration: 0.15, gain: 0.34 },
+  tether: { duration: 0.10, gain: 0.24 },
+  snare: { duration: 0.105, gain: 0.23 },
+  echo: { duration: 0.13, gain: 0.26 },
+  companion: { duration: 0.09, gain: 0.22 },
+  pulse: { duration: 0.115, gain: 0.32 },
+  heavy: { duration: 0.15, gain: 0.43 },
+  ultimate: { duration: 0.17, gain: 0.4 },
+};
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
 /** Trill's Fork on the field (its height and bead: thrown.ts). */
@@ -1427,6 +1443,7 @@ export class ChampionView {
   /** Clip playback for an animated model, or null for pivots driven in code. */
   private readonly field?: ReturnType<typeof attachField>;
   private readonly animator: Animator | null;
+  private readonly travel: TravelPose;
   private readonly moth?: ReturnType<typeof mothMotion>;
   /** The weapon in hand lit while the chain's last swing is ready (render/weaponGlow.ts), when the model has one. */
   private readonly weaponGlow: WeaponGlow | null;
@@ -1485,6 +1502,9 @@ export class ChampionView {
   /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
   private readonly held: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
   private readonly pcol: readonly [RGB, RGB];
+  readonly hits = new HitSequence();
+  private flashLook = damageFlash.light;
+  private flashBase?: THREE.Color[];
   private flashT = 0;
   private flashOn = false;
   private swing = 0;
@@ -1569,6 +1589,7 @@ export class ChampionView {
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     if (u.champion === "hush" && this.rig.anim && !reducedMotion) this.moth = mothMotion(this.rig.anim.root);
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
+    this.travel = new TravelPose(u.champion);
 
     const ring = new THREE.Mesh(G.ring, basic(team, HERO_MARK.ring));
     ring.position.y = 0.03;
@@ -1660,15 +1681,33 @@ export class ChampionView {
     if (this.voidMelt < 0) this.voidMelt = 0;
   }
 
-  flash(): void {
-    this.flashT = FLASH_TIME;
+  flash(kind: Strike | "tick" = "light"): void {
+    const next = damageFlash[kind];
+    if (next.gain < this.flashLook.gain * this.flashT / this.flashLook.duration) return;
+    this.flashLook = next;
+    this.flashT = next.duration;
+  }
+
+  private showFlash(): void {
+    if (!this.flashOn && this.flashT <= 0) return;
+    const f = this.flashLook.gain * (this.flashT / this.flashLook.duration) ** 1.55 * (this.reducedMotion ? 0.5 : 1);
+    const guard = this.flashLook === damageFlash.guard;
+    this.flashBase ??= this.mats.map((m) => m.emissive.clone());
+    for (let i = 0; i < this.mats.length; i++) {
+      const tint = this.mats[i]!.emissive.copy(this.flashBase[i]!);
+      tint.r += f * (guard ? 0.33 : 1);
+      tint.g += f * 0.78;
+      tint.b += f * (guard ? 1 : 0.53);
+    }
+    this.flashOn = this.flashT > 0;
   }
 
   react(kind: Contact, dx = 0, dz = 0): void {
-    if (this.reducedMotion) return;
-    this.impact.hit(kind, dx, dz);
-    // Preserve authored reactions at rest. Keep an ongoing attack or guard visible under the additive layer.
-    if (kind === "heavy" && this.animator && !this.animator.busy) this.animator.play(this.field ? "flinch" : "hit", true);
+    if (this.reducedMotion || !this.impact.hit(kind, dx, dz)) return;
+    // An authored flinch is upper-body only. Never replace a cast, guard, channel or another action.
+    if ((kind === "heavy" || kind === "ultimate") && this.animator && !this.animator.busy) {
+      this.animator.play(this.field ? "flinch" : "hit", true, { duration: kind === "ultimate" ? 0.43 : 0.29 });
+    }
   }
 
   /** The veil look its materials have now. */
@@ -1719,7 +1758,13 @@ export class ChampionView {
     if (this.stanceClip === id) this.stanceClip = null;
   }
 
-  clearCastEffects(): void {
+  clearCombatEffects(): void {
+    this.travel.reset();
+    if (this.animator?.current === (this.field ? "flinch" : "hit")) this.animator.cancel();
+    this.hits.reset();
+    this.impact.reset();
+    this.flashT = 0;
+    this.showFlash();
     this.releaseMark.visible = this.charge.visible = false;
     this.gesture.reset();
   }
@@ -2043,20 +2088,36 @@ export class ChampionView {
       }
     }
     // A stun or a sleep all but stops it (statusMarks.ts).
-    if (!this.reducedMotion) this.impact.update(dt, this.body.rotation.y, animator.busy, u.forced, hasStatus(u, "stun"));
-    const elapsed = (dt - this.impact.heldTime) * this.marks.animRate;
+    const flinching = animator.current === (this.field ? "flinch" : "hit");
+    const acting = !!u.cast || (animator.busy && !flinching);
+    if (!this.reducedMotion) this.impact.update(dt, this.body.rotation.y, acting, u.forced, hasStatus(u, "stun"));
+    // Pausing a running mixer would slide planted feet. The bend still holds at its peak in motion.
+    const hold = speed > 0.6 ? 0 : this.impact.heldTime;
+    const elapsed = Math.max(0, dt - hold) * this.marks.animRate;
     const a = u.cast && abilityOf(u, u.cast.slot);
     const k = u.cast ? poseShare(u.cast, a ?? undefined) : 0;
     if (a && this.winding?.id === a.id) animator.holdAt(this.winding.clip, k);
     this.gesture.update(elapsed, animator.current, u.cast?.slot, k, u.cast?.total ?? 0);
-    animator.update(elapsed, this.impact.x, this.impact.z, this.reducedMotion ? undefined : this.gesture);
+    const travel = this.travel;
+    if (!this.reducedMotion) {
+      const locked = u.forced || u.roll || u.melt || this.marks.animRate < 1 || hasStatus(u, "perch") || hasStatus(u, "hover");
+      const mode = locked ? "off" : u.leap ? "leap" : u.dash || u.scurry ? "dash" : "ground";
+      travel.update(dt, speed ? u.vx : 0, speed ? u.vz : 0, this.body.rotation.y, mode, !!action || animator.busy);
+    }
+    // A hard hit owns the spine. Let the gait back in as the reaction fades.
+    const travelWeight = Math.max(0, 1 - Math.hypot(this.impact.x, this.impact.z) / 0.26);
+    animator.update(elapsed, this.impact.x + travel.x * travelWeight, this.impact.z + travel.z * travelWeight,
+      this.reducedMotion ? undefined : this.gesture, this.impact.twist);
     this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
     const { root, body, rig, particles } = this;
     // Alive again (next round, training respawn): put the model back together.
-    if (this.ragdoll && !u.dead) this.endRagdoll();
+    if (this.ragdoll && !u.dead) {
+      this.endRagdoll();
+      this.clearCombatEffects();
+    }
     if (u.dead) {
       this.gesture.reset();
       this.releaseMark.visible = false;
@@ -2085,12 +2146,8 @@ export class ChampionView {
       this.field?.update(time, 0);
       // Its candles go out as it falls.
       this.flames?.update(time, dt, false, VEIL_OPACITY[this.veilLook]);
-      if (this.flashT > 0 || this.flashOn) {
-        this.flashT = Math.max(0, this.flashT - dt);
-        const f = (this.flashT / FLASH_TIME) * 0.9;
-        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
-        this.flashOn = this.flashT > 0;
-      }
+      this.flashT = Math.max(0, this.flashT - dt);
+      this.showFlash();
       return;
     }
     this.flashT = Math.max(0, this.flashT - dt);
@@ -2156,7 +2213,8 @@ export class ChampionView {
       // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !gathering && !u.leap && !charge && !jumping && !u.roll;
+      // A knock or a pull displaces the body without running the legs at the speed of the hit.
+      const moving = speed > 0.6 && !u.forced && !gathering && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
@@ -2174,7 +2232,7 @@ export class ChampionView {
           // While deployed, the filaments meet at the vacant chest socket.
           if (this.fieldSocket) this.stowBone?.position.copy(this.fieldSocket);
         } else if (!this.field) this.stowBone?.scale.setScalar(1);
-        this.field?.update(time, this.stowed ? 0.45 : u.cast ? 2.2 : 1.55, this.flashT / FLASH_TIME);
+        this.field?.update(time, this.stowed ? 0.45 : u.cast ? 2.2 : 1.55, this.flashT / this.flashLook.duration);
       } else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       // A roll: curled up, turning over about its middle. On the spot first, then with the ground it covers.
       this.tumble = u.roll ? this.tumble + dt * (u.roll.phase === "spin" ? TUMBLE_SPIN * (1.4 - u.roll.time) : TUMBLE_ROLL) : 0;
@@ -2339,11 +2397,7 @@ export class ChampionView {
       off: u.dead,
     });
 
-    if (this.flashT > 0 || this.flashOn) {
-      const f = (this.flashT / FLASH_TIME) * 0.9;
-      for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
-      this.flashOn = this.flashT > 0;
-    }
+    this.showFlash();
 
     // Arm: raised while winding up, swings through on release.
     const sw = this.swing / SWING_TIME;

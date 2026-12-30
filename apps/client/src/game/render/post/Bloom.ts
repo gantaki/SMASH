@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { freeMaterial } from "../gfx.ts";
+import type { SilhouetteLight } from "../vfx/SilhouetteLight.ts";
 
 export const BLOOM = {
   /** How bright a pixel has to read (0 to 1, as shown) before it glows, and how soft that edge is. */
@@ -111,11 +112,14 @@ export class Bloom {
   private readonly prefilter = pass(PREFILTER, false);
   private readonly down = pass(DOWN, false);
   private readonly up = pass(UP, true);
+  private readonly composite = pass(UP, true);
   private frame: THREE.FramebufferTexture | null = null;
   private targets: THREE.WebGLRenderTarget[] = [];
   private readonly size = new THREE.Vector2();
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, silhouettes: SilhouetteLight) {
+    // Only the last add uses full-resolution screen coordinates. The blur chain is unchanged.
+    silhouettes.protect(this.composite);
     // One triangle that covers the screen.
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -159,7 +163,7 @@ export class Bloom {
     for (let i = 1; i < targets.length; i++) this.draw(this.down, targets[i - 1]!.texture, targets[i - 1]!.width, targets[i - 1]!.height, targets[i]!);
     // Back up the chain, each level added into the one above it, and the last onto the screen.
     for (let i = targets.length - 1; i > 0; i--) this.draw(this.up, targets[i]!.texture, targets[i]!.width, targets[i]!.height, targets[i - 1]!);
-    this.draw(this.up, targets[0]!.texture, targets[0]!.width, targets[0]!.height, null, BLOOM.strength);
+    this.draw(this.composite, targets[0]!.texture, targets[0]!.width, targets[0]!.height, null, BLOOM.strength);
     renderer.autoClear = autoClear;
   }
 
@@ -173,6 +177,6 @@ export class Bloom {
   dispose(): void {
     this.release();
     this.quad.geometry.dispose();
-    for (const m of [this.prefilter, this.down, this.up]) freeMaterial(m);
+    for (const m of [this.prefilter, this.down, this.up, this.composite]) freeMaterial(m);
   }
 }

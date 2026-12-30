@@ -14,6 +14,8 @@ import { CapeMotion } from "./CapeMotion.ts";
 
 /** Cross-fade between locomotion states and in and out of one-shots, in seconds. */
 const FADE = 0.16;
+/** The first foot needs to take the load before the upper body finishes leaning into a start. */
+const STEP_FADE = 0.08;
 /** Below this ground speed (m/s) the champion stands; up to WALK_MAX it walks, above it runs. */
 const STILL = 0.6;
 const WALK_MAX = 3;
@@ -29,7 +31,7 @@ const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase)|Pelvis|(Front|Hind)(U
 const BACK_FROM = Math.PI / 2 + 0.2;
 const FORE_FROM = Math.PI / 2 - 0.2;
 /** How fast the hips turn to the way the legs go (1/s, smoothing). */
-const TWIST_RATE = 12;
+const TWIST_RATE = 14;
 /**
  * The bones the turn of the legs is put on, in order from the hips up, on Meshy's humanoid skeleton:
  * the hips take all of it, and the spine gives it back in three parts so the chest faces the aim.
@@ -51,6 +53,8 @@ const axis = new THREE.Vector3();
 export interface Gait {
   walk: number;
   run: number;
+  /** Difference in cycles between the same foot reaching forward in a run and in a walk. */
+  runPhase?: number;
   /** The slowest a walk or run clip plays (a flyer's wingbeat never slower than its hover). Default 0. */
   minScale?: number;
   /**
@@ -71,6 +75,20 @@ export interface StrikeTiming {
 interface Halves {
   lower: THREE.AnimationAction;
   upper: THREE.AnimationAction;
+}
+
+/** Carry the supporting foot through a change of gait, even when the two clips differ in length.
+ * Backward clips mirror the foot cycle, including Solara's separately keyed backward steps. */
+function stepTime(from: THREE.AnimationAction, to: THREE.AnimationAction, runPhase: number): number {
+  const src = from.getClip();
+  const dst = to.getClip();
+  const a = src.name.replace(/\.lower$/, "");
+  const b = dst.name.replace(/\.lower$/, "");
+  if (!/^(walk|run)(Back)?$/.test(a) || !/^(walk|run)(Back)?$/.test(b)) return 0;
+  const cycle = from.time / src.duration;
+  const foot = (a.endsWith("Back") ? -cycle : cycle) - (a.startsWith("run") ? runPhase : 0);
+  const next = (foot + (b.startsWith("run") ? runPhase : 0)) * (b.endsWith("Back") ? -1 : 1);
+  return (next - Math.floor(next)) * dst.duration;
 }
 
 /** Wraps an angle into -PI..PI. */
@@ -122,6 +140,7 @@ export class Animator {
   private shotName = "";
   /** The one-shot drives the lower half too (it started while standing). */
   private shotFull = false;
+  private rejoinStride = false;
   /** A held one-shot (a cast being charged) stays on its last frame until released. */
   private holding = false;
   private strike: { at: number; before: number; after: number; released?: boolean } | null = null;
@@ -318,7 +337,7 @@ export class Animator {
     return this.shot !== null && this.shotFull;
   }
 
-  update(dt: number, bendX = 0, bendZ = 0, gesture?: CastGesture): void {
+  update(dt: number, bendX = 0, bendZ = 0, gesture?: CastGesture, hitTurn = 0): void {
     // The mixer writes a bone only when its clip's value changed since it last wrote it: the turn put on last time is
     // taken off first, or a pose held still (a stun) would be turned again every frame.
     this.untwist();
@@ -335,8 +354,14 @@ export class Animator {
     }
     this.cape?.restore();
     this.mixer.update(dt);
-    this.twist = wrap(this.twist + wrap(this.twistTo - this.twist) * Math.min(1, dt * TWIST_RATE));
-    this.turnLegs(bendX, bendZ, gesture);
+    // A clip can finish inside mixer.update, before or after the legs advance in that frame.
+    if (this.rejoinStride && this.base && !this.shot) {
+      this.base.upper.time = this.base.lower.time;
+      this.rejoinStride = false;
+    }
+    // Cross through the front on a strafe reversal. Wrapping the difference at PI turns
+    // the pelvis behind the chest when both steps are a little past perpendicular.
+    this.twist += (this.twistTo - this.twist) * (1 - Math.exp(-dt * TWIST_RATE));
     if (gesture?.spread && this.twistBones) {
       // Open the free upper arms in model space. Preserve elbow flexion, wrists and socket transforms.
       this.root.getWorldQuaternion(q1);
@@ -348,23 +373,27 @@ export class Animator {
       }
       this.spread = true;
     }
+    // Turn the posed arms and torso together so a glancing blow cannot change the hand span.
+    this.turnLegs(bendX, bendZ, gesture, hitTurn);
     this.cape?.update(dt);
   }
 
   /** Turns the hips by `twist` about the model's up and the spine back by as much, over the pose the clips gave. */
-  private turnLegs(bendX: number, bendZ: number, gesture?: CastGesture): void {
+  private turnLegs(bendX: number, bendZ: number, gesture: CastGesture | undefined, hitTurn: number): void {
     bendX -= gesture?.bank ?? 0;
     bendZ += gesture?.pitch ?? 0;
-    const turn = gesture?.yaw ?? 0;
+    const turn = (gesture?.yaw ?? 0) + hitTurn;
     const bend = Math.hypot(bendX, bendZ);
-    if (!this.twistBones || (Math.abs(this.twist) < 1e-4 && bend < 1e-4 && !turn)) return;
+    // Use the same straight-ahead cutoff for the hips with or without a spine bend.
+    const twist = Math.abs(this.twist) < 1e-4 ? 0 : this.twist;
+    if (!this.twistBones || (!twist && bend < 1e-4 && !turn)) return;
     // The orientation in the model of the parent of the bone being turned: up is the model's +y taken into it.
     const parent = q1.copy(this.twistBase);
     for (const [i, { bone, share }] of this.twistBones.entries()) {
       this.posed[i]?.copy(bone.quaternion);
       axis.copy(UP).applyQuaternion(q2.copy(parent).invert());
-      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, (this.twist - (i ? turn : 0)) * share));
-      // Add the hit across the spine after the clip. Never rotate the hips or move the planted feet.
+      bone.quaternion.premultiply(q2.setFromAxisAngle(axis, (twist - (i ? turn : 0)) * share));
+      // Add the lean or hit across the spine after the clip, leaving the planted feet in place.
       if (i > 0 && bend > 1e-4) {
         axis.set(bendZ / bend, 0, -bendX / bend).applyQuaternion(q2.copy(parent).invert());
         bone.quaternion.premultiply(q2.setFromAxisAngle(axis, -share * bend));
@@ -398,6 +427,9 @@ export class Animator {
     if (this.base) {
       this.base.upper.reset().fadeIn(fade).play();
       if (this.shotFull) this.base.lower.reset().fadeIn(fade).play();
+      // The legs kept stepping during a moving swing. Resume the arm swing on that same step.
+      this.base.upper.time = this.base.lower.time;
+      this.rejoinStride = !this.shotFull;
     }
     this.shot = null;
     this.shotFull = false;
@@ -410,10 +442,7 @@ export class Animator {
     if (next === this.base) return;
     const prev = this.base;
     this.base = next;
-    // A turn between a clip and its backward version picks up where the other left off, the same pose read back to
-    // front, so the feet do not change step.
-    const prevName = prev?.lower.getClip().name.replace(/\.lower$/, "");
-    const mirrored = prev && prevName && (BACK[prevName] === name || BACK[name] === prevName) ? prev.lower.getClip().duration - prev.lower.time : null;
+    const start = prev ? stepTime(prev.lower, next.lower, this.gait.runPhase ?? 0) : 0;
     // The lower half always follows the locomotion state unless a standing one-shot holds it; the upper half only
     // when no one-shot is playing.
     const halves: THREE.AnimationAction[] = [];
@@ -421,9 +450,12 @@ export class Animator {
     if (!this.shot) halves.push(next.upper);
     for (const a of halves) {
       a.reset().play();
-      if (mirrored !== null) a.time = mirrored;
+      a.time = start;
       const from = a === next.lower ? prev?.lower : prev?.upper;
-      if (from && fade > 0) a.crossFadeFrom(from, fade, false);
+      if (from && fade > 0) {
+        const stepping = a === next.lower && this.twistBones && /^(walk|run)/.test(name);
+        a.crossFadeFrom(from, stepping ? STEP_FADE : fade, false);
+      }
     }
     // Halves the new state does not take yet stop now, so nothing stale is left running under the one-shot.
     if (prev) {

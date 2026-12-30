@@ -1,6 +1,7 @@
 // Zari · Royal Silk. Shared by the match and the review stage. All distances are metres.
 // One shader for the thread, metal, and signs. Alpha covers pale stone, the extra light is additive.
 import * as THREE from "three";
+import { SilhouetteLight } from "../SilhouetteLight.ts";
 import { G } from "../../gfx.ts";
 
 type Point = { x: number; z: number };
@@ -199,7 +200,7 @@ export class Silk {
   private time = 0;
 
   private readonly group: THREE.Group;
-  constructor(group: THREE.Group) { this.group = group; }
+  constructor(group: THREE.Group, private readonly silhouettes = new SilhouetteLight()) { this.group = group; }
 
   begin(time: number) {
     this.time = time;
@@ -221,6 +222,7 @@ export class Silk {
         uniforms: { uRise: { value: 0 }, uSize: { value: new THREE.Vector2() }, uK: { value: 0 }, uTime: { value: 0 },
           uShape: { value: 0 }, uFade: { value: 1 }, uAccent: { value: 0 } },
       });
+      this.silhouettes.protect(material, true);
       m = particles ? new THREE.InstancedMesh(G.line, material, 19) : new THREE.Mesh(G.line, material);
       // The parent view may discard the entire subtree without calling Silk.clear().
       if (m instanceof THREE.InstancedMesh) {

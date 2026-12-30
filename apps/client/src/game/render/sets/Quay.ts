@@ -112,7 +112,8 @@ export class QuayScene implements Ground {
     const far = L + BEYOND;
 
     // The ground: sudden death's void does not cut it, its floor lies over it (ZoneFloor.ts).
-    const cobbles = toon(0xffffff, arenaTexture("cobbles", THREE.RepeatWrapping), "ground");
+    // The quay has no painted floor. Keep the street in cool shade between the warm lamps and pale kerbs.
+    const cobbles = toon(0xd3dce9, arenaTexture("cobbles", THREE.RepeatWrapping), "ground");
     const masonry = toon(0xf2ece2, arenaTexture("masonry", THREE.RepeatWrapping));
     const atlas = toon(0xffffff, arenaTexture("quay-atlas"));
     const roof = toon(0xffffff, arenaTexture("roof-tiles", THREE.RepeatWrapping));

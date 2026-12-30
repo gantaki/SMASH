@@ -3,6 +3,7 @@
 // Purely cosmetic, so Math.random is fine here.
 
 import * as THREE from "three";
+import { SilhouetteLight } from "./SilhouetteLight.ts";
 import type { Particles } from "../Particles.ts";
 import { G, TAU, rand, sector, shareTexture, type RGB } from "../gfx.ts";
 
@@ -362,6 +363,7 @@ function front(c: THREE.ColorRepresentation | RGB, width: number, half = 0): THR
 }
 
 export class Kit {
+  readonly silhouettes = new SilhouetteLight();
   readonly group = new THREE.Group();
   private readonly fades: Fade[] = [];
   private readonly puffs: Puff[] = [];

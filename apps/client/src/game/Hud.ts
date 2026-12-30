@@ -383,7 +383,7 @@ export class Hud {
       if (!this.sheet.hidden) this.frameStats(state, f);
       if (f.tag) {
         const tag = u.dead ? null : unitTag(state, u, u.id === me.id);
-        if (tag && u.id === me.id) f.tag.style.setProperty("--left", tag.left.toFixed(2));
+        if (tag) f.tag.style.setProperty("--left", tag.left.toFixed(2));
         const key = tag ? `${tag.text}|${tag.color}` : "";
         if (key !== f.tagShown) {
           f.tag.hidden = !tag;

@@ -70,6 +70,52 @@ describe("animator", () => {
     expect(scale("run")).toBeCloseTo(0.5);
   });
 
+  it("transfers the supporting foot across different walk, run and backward cycle lengths", () => {
+    const root = new THREE.Object3D();
+    let parent = root;
+    for (const name of ["Hips", "Spine02", "Spine01", "Spine"]) {
+      const node = new THREE.Object3D();
+      node.name = name;
+      parent.add(node);
+      parent = node;
+    }
+    const run = clip("run");
+    run.duration = 0.5;
+    const back = clip("runBack");
+    back.duration = 0.68;
+    const animator = new Animator(root, [clip("idle"), clip("walk"), run, back],
+      { walk: 2, run: 6, runBack: 5, runPhase: -0.07 });
+    const base = () => (animator as unknown as { base: { lower: THREE.AnimationAction } }).base.lower;
+    animator.locomote(2);
+    animator.update(0.4);
+    animator.locomote(6);
+    expect(base().time).toBeCloseTo(0.33 * 0.5);
+    animator.locomote(5, "idle", Math.PI);
+    expect(base().time).toBeCloseTo(0.67 * 0.68);
+    animator.locomote(2);
+    expect(base().time).toBeCloseTo(0.4);
+  });
+
+  it("returns the upper body to the step in progress after a moving attack ends or is cancelled", () => {
+    for (const cancel of [true, false]) {
+      const { animator } = setup({ walk: 2, run: 8 });
+      const base = () => (animator as unknown as { base: { lower: THREE.AnimationAction; upper: THREE.AnimationAction } }).base;
+      animator.locomote(6);
+      animator.update(0.3);
+      animator.play("kickback", true, { duration: 0.45 });
+      animator.update(0.2);
+      animator.locomote(2);
+      animator.update(0.15);
+      if (cancel) animator.cancel();
+      animator.update(0.12);
+      expect(animator.busy).toBe(false);
+      expect(base().lower.time).toBeCloseTo(0.645);
+      expect(base().upper.time).toBeCloseTo(base().lower.time);
+      animator.update(0.2);
+      expect(base().upper.time).toBeCloseTo(base().lower.time);
+    }
+  });
+
   it("never plays a flyer's wingbeat slower than its floor", () => {
     const { animator, scale } = setup({ walk: 3, run: 7, minScale: 1 });
     animator.locomote(0.7);
@@ -196,6 +242,28 @@ describe("animator", () => {
       expect(playing("runBack")).toBe(true);
       run(6.6, 1.3);
       expect(playing("run")).toBe(true);
+    });
+
+    it("turns through the front on an abrupt change of strafe without twisting the chest around", () => {
+      const { animator, yaw, run } = chain();
+      run(6, 1.7);
+      animator.locomote(6, "idle", -1.7);
+      animator.update(0.05);
+      expect(Math.abs(yaw("Hips"))).toBeLessThan(0.1);
+      expect(yaw("Spine")).toBeCloseTo(0, 4);
+    });
+
+    it("keeps the same foot placement with and without a lean as a turn settles", () => {
+      const plain = chain(), leaning = chain();
+      for (const rig of [plain, leaning]) {
+        rig.run(6, 1.5);
+        rig.animator.locomote(6, "idle", 0);
+      }
+      for (let i = 0; i < 60; i++) {
+        plain.animator.update(1 / 60);
+        leaning.animator.update(1 / 60, 0.15, -0.07);
+        expect(leaning.yaw("Hips")).toBeCloseTo(plain.yaw("Hips"), 8);
+      }
     });
 
     it("turns to the backward run on the same step, read back to front", () => {

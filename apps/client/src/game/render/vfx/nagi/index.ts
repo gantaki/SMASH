@@ -18,7 +18,7 @@ type Fall = { x: number; z: number; radius: number; age: number };
 type Flash = { x: number; z: number; age: number; size: number; kind: "wind" | "hit" | "light"; y: number };
 
 export const nagiFx: ChampionFxFactory = (kit) => {
-  const silk = new Silk(kit.group);
+  const silk = new Silk(kit.group, kit.silhouettes);
   const flashes: Flash[] = [];
   const falls: Fall[] = [];
   // Projectile and cast hooks run before frame. Keep all three in the same pool.
@@ -124,15 +124,15 @@ export const nagiFx: ChampionFxFactory = (kit) => {
         if (f.age >= FALL.stand) { falls.splice(i, 1); continue; }
         const left = Math.min(1, (FALL.stand - f.age) * 5);
         const k = Math.min(1, f.age / FALL.pull);
-        silk.burst(f, .4, f.age, 3.1 * f.radius / 3.5);
-        silk.burst(f, 1.3, f.age - .07, 1.9);
+        // Keep the centre open while the individual needles pull the victim inward.
+        silk.burst(f, .17, f.age, 1.75 * f.radius / 3.5);
         silk.mark("spool", f, .1, f.radius * (2.35 - 1.5 * k), k, (1 - k * k) * left);
         for (let n = 0; n < FALL.needles; n++) {
           const spot = fallSpot(n, f.radius);
           const at = { x: f.x + spot.x, z: f.z + spot.z };
           silk.needle(at, Silk.base, 1, 0, 0, Math.PI / 2, left);
-          silk.burst(at, .12, f.age - .012 * (n % 5), .95);
-          if (n % 2 && k < 1) silk.thread(at, { x: f.x + spot.x * .12, z: f.z + spot.z * .12 }, .8 - .45 * k, k, (1 - k) * 1.4, 1, Silk.eye, 1.1);
+          silk.burst(at, .12, f.age - .015 * (n % 5), .72);
+          if (n % 2 && k < 1) silk.thread(at, { x: f.x + spot.x * .12, z: f.z + spot.z * .12 }, .8 - .45 * k, k, (1 - k) * .83, 1, Silk.eye, .58);
         }
         f.age += dt;
       }

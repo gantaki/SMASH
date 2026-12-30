@@ -88,8 +88,8 @@ import { STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
 import { flourish } from "./vfx/Flourish.ts";
 import { CombatLight, combatLook } from "./vfx/CombatLight.ts";
-import { cameraWeight, directContact, strongestKick } from "./impactMotion.ts";
-import { bumpBurst, impactSurface, slamBurst, wake } from "./vfx/impacts.ts";
+import { cameraWeight, strongestContacts, strongestKick } from "./impactMotion.ts";
+import { bumpBurst, impactSurface, projectileDebris, slamBurst, wake } from "./vfx/impacts.ts";
 import { groundCrack } from "./vfx/groundCrack.ts";
 
 const DEG = Math.PI / 180;
@@ -290,6 +290,7 @@ export class GameView {
   private readonly counterSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
+  private readonly contacts = new Map<number, Extract<SimEvent, { t: "damage" }>>();
   /** Seconds to the next beat of the viewer's heart (`beatHeart`). */
   private heart = 0;
   /**
@@ -1017,7 +1018,7 @@ export class GameView {
       // (A rider on its host is drawn: its bubble round the host is its whole look.)
       if (u.kind === "champion" && (u.inside >= 0 || spotlightOpacity(u) === 0) && !u.dead) {
         this.hidden.add(u.id);
-        if (view instanceof ChampionView) view.clearCastEffects();
+        if (view instanceof ChampionView) view.clearCombatEffects();
         this.lastVisible.delete(u.id);
         view.root.visible = false;
         continue;
@@ -1026,7 +1027,7 @@ export class GameView {
       const hide = fogTeam !== null && !u.dead && !seenBy(state, me, u);
       if (hide) {
         this.hidden.add(u.id);
-        if (view instanceof ChampionView) view.clearCastEffects();
+        if (view instanceof ChampionView) view.clearCombatEffects();
         const last = this.lastVisible.get(u.id);
         if (last) this.fog.lastSeen(last.x, last.z, u.radius);
         this.lastVisible.delete(u.id);
@@ -1170,6 +1171,15 @@ export class GameView {
     this.reachPreview.root.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown") && onField(me);
     if (this.reachPreview.showing) this.reachPreview.update(mePose.x, mePose.z, this.camTarget.x - this.camera.position.x, this.camTarget.z - this.camera.position.z);
 
+    // An invisible champion must never leave a moving hole in a bright effect.
+    const mask = this.fx.kit.silhouettes;
+    mask.begin();
+    this.camera.updateMatrixWorld();
+    for (const u of state.units) {
+      if (this.hidden.has(u.id) || !onField(u)) continue;
+      const view = this.champs.get(u.id) ?? this.doubles.get(u.id);
+      if (view?.root.visible) mask.add(this.camera, this.canvas.width, this.canvas.height, view.root.position, u.radius);
+    }
     this.spine.update(this.camera, dt);
     // The off-screen arrow points at the nearest enemy still standing (or at what passes for one: a double).
     const enemy = state.units
@@ -1324,7 +1334,7 @@ export class GameView {
       this.statusScreen.dispose();
       this.statusScreen = null;
     }
-    if (s.bloom && !this.bloom) this.bloom = new Bloom(this.renderer);
+    if (s.bloom && !this.bloom) this.bloom = new Bloom(this.renderer, this.fx.kit.silhouettes);
     else if (!s.bloom && this.bloom) {
       this.bloom.dispose();
       this.bloom = null;
@@ -1409,8 +1419,8 @@ export class GameView {
 
   /** Called when a new round starts: drop everything left over from the previous one. */
   reset(state: MatchState): void {
-    for (const view of this.champs.values()) view.clearCastEffects();
-    for (const view of this.doubles.values()) view.clearCastEffects();
+    for (const view of this.champs.values()) view.clearCombatEffects();
+    for (const view of this.doubles.values()) view.clearCombatEffects();
     this.fx.clear();
     this.particles.clear();
     this.lastImpactFlash = -Infinity;
@@ -1655,6 +1665,7 @@ export class GameView {
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     const kick = strongestKick(events, me.id);
+    const contacts = strongestContacts(events, this.contacts);
     /** Quills stuck in a body driven in by a slam or a bump: a venom flare, bigger with every quill, and the count. */
     const quillsDriven = (fx: Pick<typeof fx0, "wave">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number, focus: SoundFocus | undefined): void => {
       if (stacks <= 0) return;
@@ -1906,8 +1917,9 @@ export class GameView {
               (master?.kind === "champion" ? getChampion(master.champion).companion?.vfx?.shotHit : undefined);
             // A shot whose blast is a code effect (the Fireball and its shards): a ball of fire that cools, cracks.
             const blast = !returned && codeOn(a?.vfx?.code, "hit");
-            if (blast) fx.fireShots.blast(e.x, e.z, flight?.size ?? (a?.kind === "projectile" ? a.visual.size : 0.4), col);
-            const played = !!returned || blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
+            // The guard already shows the stop. Keep the area effect, with a smaller airborne core.
+            if (blast) fx.fireShots.blast(e.x, e.z, flight?.size ?? (a?.kind === "projectile" ? a.visual.size : 0.4), col, e.shielded);
+            const played = !!returned || !!e.shielded || blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
             if (a?.kind === "projectile" && a.visual.shape === "bullet") {
               // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
               // shot or a slug hits harder.
@@ -1938,7 +1950,12 @@ export class GameView {
             p.emit(e.x, 0.9, e.z, { n: 10, spd: 1.2, vy: -2.5, col: col[0], col2: rgb("#5b3fb3"), life: 0.35, size: 0.3, drag: 2 });
             this.sound("pleat_in", e.x, e.z, 0.85, undefined, focus(e.owner));
           } else if (e.reason === "blocked" || e.reason === "expired") {
-            p.emit(e.x, 1.15, e.z, { n: 12, spd: 2.8, col: col[0], col2: col[1], life: 0.3, size: 0.32, drag: 3 });
+            if (e.reason === "blocked") {
+              projectileDebris(p, lookOf(state), e.x, e.z, e.obstacle ?? "rim", flight, false, this.reducedMotion);
+            } else {
+              p.emit(e.x, 1.1, e.z, { n: 4, dx: flight?.dx, dz: flight?.dz, spd: 1.45, vy: 0.2,
+                col: col[1], life: 0.15, size: 0.19, drag: 4 });
+            }
             // Wood and raised walls already report their own hit or break. A wall never confirms a catch.
             if (e.reason === "blocked" && a?.id !== "latch.dragline" && !(e.obstacle && OBSTACLES[e.obstacle].breaks))
               this.sound("stone_hit", e.x, e.z, 0.55, e.owner, focus(e.owner));
@@ -2088,22 +2105,26 @@ export class GameView {
           // A burn ticking on a veiled champion must not show where it is.
           const hurtUnit = unit(e.target);
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
-          if (hurtUnit && blow && !e.dot) {
-            const source = unit(e.source);
-            if (source?.kind === "champion" && !this.unseen(state, source)) {
-              this.combatLight.hit(e, hurtUnit.radius, blow, combatLook(source.champion));
+          const damaged = this.champs.get(e.target);
+          if (damaged && hurtUnit && contacts.get(e.target) === e) {
+            const contact = damaged.hits.resolve(e, state.tick / rules.tickRate);
+            if (contact) {
+              const priority = mine || byMe || (e.x - me.x) ** 2 + (e.z - me.z) ** 2 <= 25;
+              p0.contact(e.x, e.z, priority);
+              damaged.flash(contact);
+              damaged.react(contact, blow?.dx, blow?.dz);
+              const source = unit(e.source);
+              if (source?.kind === "champion" && !this.unseen(state, source)) {
+                this.combatLight.hit(e, hurtUnit.radius, blow, combatLook(source.champion), contact, priority);
+              }
             }
-          }
+          } else if (e.dot && e.amount > 0 && !contacts.has(e.target)) damaged?.flash("tick");
           if (hurtUnit?.kind === "champion" && e.abilityId === "efua.cowrie" && spiritOn(state, hurtUnit)?.owner === e.source) {
             const cur = this.cowrieFeed.get(hurtUnit.id);
             const count = cur && state.roundTime <= cur.until ? Math.min(4, cur.count + 1) : 1;
             this.cowrieFeed.set(hurtUnit.id, { count, until: state.roundTime + 2.2 });
             this.sound("mask_feed", e.x, e.z, 0.85, e.source, focus(e.source), 1 + (count - 1) * 0.12);
           }
-          const damaged = this.champs.get(e.target);
-          damaged?.flash();
-          const contact = directContact(e);
-          if (contact) damaged?.react(contact, blow?.dx, blow?.dz);
           const numbered = showsDamageNumber(e, viewer);
           if (e.absorbed > 0) {
             if (numbered) overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
@@ -2160,6 +2181,10 @@ export class GameView {
         }
         case "statusEnd": {
           const u = unit(e.unit);
+          if (u?.kind === "champion" && !u.dead && !this.unseen(state, u)) {
+            if (e.reason === "cleansed") this.combatLight.support("cleanse", u.id, u.x, u.z);
+            if (e.status === "shield" && e.reason === "broken") this.combatLight.shieldBreak(u.x, u.z);
+          }
           if (u && e.status === "doom" && e.reason === "cleansed" && !this.unseen(state, u))
             this.sound("hex_fade", u.x, u.z, 0.75, u.id, focus(u.id));
           if (u?.kind === "champion" && u.champion === "wick" && e.status === "block" && e.reason === "expired" && !this.unseen(state, u))
@@ -2177,6 +2202,8 @@ export class GameView {
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
           // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
+          if (u.kind === "champion" && (e.status === "haste" || e.status === "empowered" || e.status === "surge"))
+            this.combatLight.support("buff", u.id, u.x, u.z);
           if (e.status === "doom") this.sound("hex_lit", u.x, u.z, 0.85, u.id, focus(e.source));
           if (e.status === "stun") this.sound(slammed.has(u.id) ? "stun_wall" : "stun", u.x, u.z, 0.8, undefined, focus(e.unit));
           // A brace drawn in code (Stoneskin) raises its own slabs, from the next frame on.
@@ -2208,7 +2235,7 @@ export class GameView {
           const healer = unit(e.source);
           if (healer?.kind === "champion" && healer.champion === "solara" && e.amount > 0)
             this.sound("sun_heal", e.x, e.z, 1, healer.id, focus(healer.id));
-          if (u.kind === "champion") this.combatLight.heal(u.id, e.x, e.z, e.amount);
+          if (u.kind === "champion") this.combatLight.heal(u.id, e.x, e.z, e.amount, u.hp - e.amount <= 0.25 * u.maxHp);
           overlay.floatHeal(e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, "#9dff9a");
           break;
         }
@@ -2245,6 +2272,8 @@ export class GameView {
         case "counter": {
           const u = unit(e.unit);
           if (!u) break;
+          this.endCounterSound(u.id);
+          if (this.unseen(state, u)) break;
           this.champs.get(u.id)?.counterAnswered();
           overlay.floatText(u.x, 2.8, u.z, t("Countered!"), "#ffe066", true);
           // The stance's own answer, turned to whoever struck it; or a burst of gold.
@@ -2253,12 +2282,12 @@ export class GameView {
           const cdx = by ? by.x - u.x : 1;
           const cdz = by ? by.z - u.z : 0;
           const cd = Math.hypot(cdx, cdz) || 1;
+          if (by && !this.unseen(state, by)) this.combatLight.counter(u.x, u.z, Math.atan2(cdx, cdz));
           if (!this.spine.play(stance?.vfx?.hit, this.camera, u.x, u.z, cdx / cd, cdz / cd)) {
-            p.emit(u.x, 1.1, u.z, { n: 44, spd: 7, up: 0.5, col: GOLDEN[0], col2: GOLDEN[1], life: 0.5, size: 0.45, drag: 3 });
+            p.emit(u.x, 1.1, u.z, { n: 17, spd: 7, up: 0.5, col: GOLDEN[0], col2: GOLDEN[1], life: 0.5, size: 0.45, drag: 3 });
             fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
             fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);
           }
-          this.endCounterSound(u.id);
           this.sound("counter_trigger", u.x, u.z, 1, undefined, focus(u.id));
           break;
         }
@@ -2446,9 +2475,10 @@ export class GameView {
           const col = this.palette(c, state);
           p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
           this.sound("companion_death", c.x, c.z, 1, undefined, focus(c.id));
-          const own = c.team === this.viewerTeam;
+          const own = c.kind === "companion" && c.owner === me.id;
           const wait = c.kind === "companion" ? c.respawn : 0;
-          this.cb.message(!own ? t("Enemy companion down") : wait > 0 ? t("Your companion is back in {{n}} s", { n: Math.ceil(wait) }) : t("Your companion is down"), 1.4);
+          this.cb.message(!own ? (c.team === me.team ? t("Ally companion down") : t("Enemy companion down"))
+            : wait > 0 ? t("Your companion is back in {{n}} s", { n: Math.ceil(wait) }) : t("Your companion is down"), 1.4);
           break;
         }
         case "companionSummon": {
@@ -2639,6 +2669,7 @@ export class GameView {
           const bdx = by ? by.x - u.x : Math.sin(u.face);
           const bdz = by ? by.z - u.z : Math.cos(u.face);
           const bd = Math.hypot(bdx, bdz) || 1;
+          this.combatLight.block(u.id, u.x, u.z, Math.atan2(bdx, bdz), u.radius);
           const sx = u.x + (bdx / bd) * 0.9;
           const sz = u.z + (bdz / bd) * 0.9;
           p.emit(sx, 1.2, sz, { n: e.blow ? 26 : 12, spd: 5, dx: bdx / bd, dz: bdz / bd, cone: 0.6, col: GOLDEN[0], col2: GOLDEN[1], life: 0.3, size: 0.3, drag: 3 });
@@ -2798,7 +2829,9 @@ export class GameView {
           // The shot's own hit, smaller, along its flight; or sparks and a small wave.
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
           const flight = this.flights.get(e.id);
-          if (!(flight && this.spine.play(flight.hit, this.camera, e.x, e.z, flight.dx, flight.dz, { scale: PIERCE_HIT * coreScale(flight.hit, flight.size) }))) {
+          if (e.obstacle) {
+            projectileDebris(p, lookOf(state), e.x, e.z, e.obstacle, flight, true, this.reducedMotion);
+          } else if (!(flight && this.spine.play(flight.hit, this.camera, e.x, e.z, flight.dx, flight.dz, { scale: PIERCE_HIT * coreScale(flight.hit, flight.size) }))) {
             p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
             fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
           }
@@ -2996,7 +3029,7 @@ export class GameView {
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbSpawn":
-          this.cb.message(t("An orb has appeared in the middle"), 1.6);
+          this.cb.message(t("Orb at centre"), 1.6);
           this.sound("orb_spawn", 0, 0);
           break;
         case "orbShove":
@@ -3016,7 +3049,8 @@ export class GameView {
           const u = unit(e.by);
           if (!u) break;
           overlay.floatHeal(u.x, 2.9, u.z, e.heal, "#7dffa0");
-          this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
+          this.cb.message(u.id === me.id ? t("Orb · +{{heal}} health · +{{energy}} energy", { heal: e.heal, energy: e.energy })
+            : u.team === me.team ? t("Ally took the orb") : t("The opponent took the orb"), 1.8);
           break;
         }
         case "suddenDeath":

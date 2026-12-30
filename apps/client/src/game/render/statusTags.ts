@@ -1,10 +1,9 @@
 // What stands over a unit's health bar in place of its name: one status tag, a short word in the status's own colour
-// with a bar under it that runs down as the status does. Decided here, as data; Overlay only draws it.
+// with a bar under it that runs down as the status does. Overlay and Hud use the same word.
 //
 // There is one slot, so there is one rule for who gets it (statuses.ts, StatusRank): the highest rank, and among
 // equals the one that ends soonest. A short status cuts in ahead of a long one and gives the slot back when it is
-// over; a stun cuts in ahead of everything. What does not fit in the slot is not listed anywhere else: the model
-// shows it (flames, slow motes, moon motes).
+// over; a stun cuts in ahead of everything. The viewer's portrait repeats hard control independently.
 //
 // A status brings its tag from content (`label`, `color`, `rank`), so a new status shows up without a line here.
 // Tags are the status labels as they are, in capitals.
@@ -14,7 +13,7 @@ import { spiritOn, statusOf, type ChampionUnit, type MatchState, type Unit } fro
 
 export interface Tag {
   /** Stays the same while the tag stays: a status id, or an action. */
-  key: string;
+  key: StatusId;
   /** One short word (statuses.ts, LABEL_MAX_LETTERS), with a count for a status that stacks: "lune ×2". */
   text: string;
   /** #rrggbb */

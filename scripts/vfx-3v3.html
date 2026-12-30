@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101317">
+<title>SMASH / Бой 3×3 · Сравнение VFX</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101317;color:#f6f4ed;--mint:#82e7c7;--gold:#ffc473;--dim:#afbac6;--panel:#1b2027;--line:#343c48;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1380px;padding:24px clamp(12px,3vw,42px) 32px;margin:auto}
+header,section,.row,nav,.switch,.controls,footer{display:flex;align-items:center;gap:12px}
+header,section,footer{justify-content:space-between}header{margin-bottom:19px}
+.brand,.tag,.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.55px;text-transform:uppercase}
+.brand{color:var(--gold);display:flex;align-items:center;gap:10px}.brand:before{content:"";width:16px;height:13px;transform:skew(-22deg);background:linear-gradient(90deg,var(--gold) 36%,transparent 36%,transparent 58%,var(--gold) 58%)}
+h1{font-size:clamp(27px,3vw,42px);letter-spacing:-1.6px;line-height:1.13;margin:6px 0 0}h1 span{font-weight:430;color:#8994a3}
+button,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 13px;height:38px;font-weight:630;font-size:13px;white-space:nowrap}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:hover{background:#2b323b}button[aria-pressed=true]{color:var(--mint);border-color:#4d8174;background:#213c37}
+.switch{background:#1b2027;padding:3px;border:1px solid var(--line);border-radius:10px;gap:0}
+.switch button{border:none;height:30px;background:transparent;color:#c4cedb;border-radius:6px}
+.switch button[aria-pressed=true]{background:#3a4450;color:white}
+nav{gap:7px}.stage{display:grid;position:relative;grid-template-columns:1fr 1fr;gap:8px;--split:50%;isolation:isolate}
+figure{aspect-ratio:1.8;margin:0;position:relative;overflow:hidden;border-radius:10px;background:#25221f}
+figure img{width:100%;height:100%;display:block;object-fit:cover;transform:scale(var(--zoom,1));user-select:none;-webkit-user-drag:none}
+.mono img{filter:grayscale(1)}.close{--zoom:1.43}
+.tag{position:absolute;top:12px;left:12px;border-radius:5px;padding:5px 10px;background:#10141ae8;color:#e3e8ee}
+.new .tag{color:#16211f;background:var(--mint)}
+#divider,#wipe{display:none}.stage:not(.both){display:block;max-width:960px;margin:auto}
+.single .old{display:none}.split .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0);z-index:1}
+.split .new .tag{left:auto;right:12px}.split #divider{display:block;pointer-events:none;position:absolute;z-index:3;left:var(--split);top:0;bottom:0;width:2px;background:white}
+#divider:after{content:"↔";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);background:white;color:#151a21;font-size:19px;font-weight:bold;border-radius:50%;padding:3px 7px;box-shadow:0 1px 14px #0005}
+.split #wipe{display:block;opacity:0;margin:0;position:absolute;inset:0;width:100%;height:100%;cursor:ew-resize;z-index:4;touch-action:pan-y}
+.stage:has(#wipe:focus-visible){outline:2px solid var(--gold)}
+.transport{margin:10px 0 20px;padding:8px 15px 14px;background:var(--panel);border:1px solid #292f38;border-radius:11px}
+#time{appearance:none;width:100%;height:28px;margin:0;display:block;background:transparent;--pct:0%}
+#time::-webkit-slider-runnable-track{height:4px;border-radius:6px;background:linear-gradient(to right,var(--gold) var(--pct),#465261 var(--pct))}
+#time::-moz-range-track{height:4px;background:linear-gradient(to right,var(--gold) var(--pct),#465261 var(--pct))}
+#time::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--gold);margin-top:-5px}
+#time::-moz-range-thumb{background:var(--gold);border:0}
+.controls{gap:6px}.controls button{padding:0;width:38px}.controls svg{width:17px;height:17px;fill:currentColor;vertical-align:middle}
+#play{background:var(--gold);color:#101317;width:52px;border:none}
+#clock{font:600 14px/1.3 ui-monospace,monospace;color:var(--gold);margin-left:9px}
+#count,footer,details{color:var(--dim);font-size:13px}.times{display:flex;gap:12px;align-items:center}
+section{margin-top:5px}section .switch{background:#14181d}
+.eyebrow{color:var(--dim);margin:0 0 9px}
+#marks{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+#marks button{text-align:left;height:auto;min-width:0;padding:7px 10px 10px;white-space:normal;line-height:1.36}
+#marks b{display:block;color:var(--dim);font:500 11px/1.75 ui-monospace,monospace}
+#marks [aria-pressed=true] b{color:var(--mint)}
+#note{padding:14px 0 4px;margin:0;min-height:54px;max-width:97ch;line-height:1.55}
+#note b{color:var(--mint);margin-right:.5em}
+footer{padding:15px 0 8px;border-top:1px solid var(--line);flex-wrap:wrap;gap:4px}
+footer b{color:#e5eaf0}summary{cursor:pointer;width:fit-content}details p{max-width:90ch;margin:8px 0}
+@media(max-width:1000px){#marks{grid-template-columns:repeat(4,1fr)}#marks button{padding:6px 9px}header{gap:10px}h1 span{display:none}}
+@media(max-width:720px){
+main{padding-top:14px}header{flex-wrap:wrap;gap:10px;margin-bottom:9px}header>div{display:flex;gap:12px;align-items:center}h1{font-size:21px;letter-spacing:-.6px;margin:0}.brand{font-size:10px;gap:6px}
+nav{flex:1;justify-content:flex-end}nav .switch{margin-right:auto}button,.switch button{padding:0 9px;font-size:12px}
+.stage{grid-template-columns:1fr;gap:5px}.tag{font-size:9px;top:7px;left:7px;padding:4px 7px}
+.transport{padding:2px 8px 8px;margin:6px 0 15px}.controls{gap:3px}.controls button{width:30px;height:34px}#play{width:37px}
+section{gap:4px}.times{display:block}#count,#clock{display:block;font-size:11px;margin:0;text-align:center}
+#marks{gap:4px}#marks button{padding:6px;font-size:11px}#marks b{font-size:10px}
+#note{font-size:14px;min-height:0;padding:12px 0 17px}footer{font-size:12px}
+}
+@media(max-width:380px){nav{gap:4px}button,.switch button{padding:0 6px}section .switch button{padding:0 5px;font-size:11px}#marks button{font-size:10px;padding:5px 3px}#home{display:none}}
+@media(orientation:landscape) and (max-height:560px){.stage{grid-template-columns:1fr 1fr;max-width:135vh;margin:auto}.stage:not(.both){max-width:69vh}main{padding-top:5px}header{margin-bottom:4px}header>div{display:flex;align-items:center;gap:12px}h1{font-size:19px;margin:0}.transport{padding:0 9px 6px;margin:5px 0 10px}}
+</style>
+<main>
+<header>
+<div><div class="brand">Smash &nbsp;/&nbsp; VFX</div><h1>Бой 3×3 <span>· До и после</span></h1></div>
+<nav aria-label="Вид">
+<div class="switch" id="modes">
+<button data-mode="both" aria-pressed="true">Рядом</button><button data-mode="split">Шторка</button><button data-mode="single">После</button>
+</div>
+<button id="zoom" aria-pressed="false">Ближе</button><button id="mono" aria-pressed="false" aria-label="Чёрно-белый режим">Ч/Б</button>
+</nav>
+</header>
+<div id="stage" class="stage both">
+<figure class="old"><img alt="Исходный бой" src="{{BEFORE}}"><figcaption class="tag">До</figcaption></figure>
+<figure class="new"><img alt="Бой после изменений" src="{{AFTER}}"><figcaption class="tag">После</figcaption></figure>
+<div id="divider"></div><input type="range" id="wipe" min="0" max="100" value="50" aria-label="Граница сравнения">
+</div>
+<noscript>На кадре одновременно действуют три ульты. Для перемотки откройте HTML в браузере с JavaScript.</noscript>
+<div class="transport">
+<input id="time" type="range" aria-label="Кадр боя" min="0" max="134" value="83">
+<section>
+<div class="controls">
+<button id="home" aria-label="В начало" title="В начало"><svg viewBox="0 0 20 20"><path d="M2 3h2v14H2zM18 3L6 10l12 7z"/></svg></button>
+<button id="back" aria-label="Предыдущий кадр" title="Назад на кадр"><svg viewBox="0 0 20 20"><path d="M13 2L5 10l8 8 2-2-6-6 6-6z"/></svg></button>
+<button id="play" aria-label="Смотреть"><svg viewBox="0 0 20 20"><path id="playIcon" d="M4 2v16l14-8z"/></svg></button>
+<button id="next" aria-label="Следующий кадр" title="Вперёд на кадр"><svg viewBox="0 0 20 20"><path d="M7 2l8 8-8 8-2-2 6-6-6-6z"/></svg></button>
+</div>
+<div class="times"><span id="clock"></span><span id="count"></span></div>
+<div class="switch" id="rates" aria-label="Скорость"><button data-rate=".25">¼×</button><button data-rate=".5" aria-pressed="true">½×</button><button data-rate="1">1×</button></div>
+</section>
+</div>
+<h2 class="eyebrow">Моменты боя</h2>
+<div id="marks"></div>
+<p id="note"></p>
+<footer><span>4,5 с · 30 кадров/с · Без интерфейса · Bloom {{BLOOM}}</span><span>Пик частиц &nbsp; <b>{{PEAKS}}</b></span></footer>
+<details><summary>Как устроено сравнение</summary>
+<p>Grakk, Trill и Zari против Талы, Pyra и Borza. Бой поставлен в игровой симуляции на свободной арене. Обе записи прошли проверку позиций, здоровья и боевых событий за 270 тиков. Рисунок отдельных искр может различаться.</p>
+<p>Перемещайте шторку пальцем или мышью. Чёрно-белый режим помогает оценить форму вспышек. Пробел запускает и останавливает бой, стрелки переключают кадры. Нумерация начинается с нуля.</p></details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const moments = [
+  [0, 9, "Удар щитом", "Смотрите на край щита Grakk и наклон корпуса Талы в момент попадания E."],
+  [16, 27, "Блок", "Огненный шар останавливается у щита. Внизу почти одновременно срабатывает капкан Borza."],
+  [33, 36, "Очищение", "Trill снимает обездвиживание и кровотечение. От ног Grakk расходится одна пара дуг, вокруг него появляется щит."],
+  [48, 73, "Подготовка", "Сравните границы зон Pyra и Zari. За вспышками должен читаться замах Grakk перед броском топора."],
+  [77, 78, "Пробитие", "Метеор разбивает щит. Щит поглощает 20 урона, ещё 25 снимаются со здоровья Grakk."],
+  [80, 83, "Три ульты", "Слева Trill, в центре Grakk под метеором. Справа в зоне Zari видны Тала и Borza. Попробуйте потянуть шторку."],
+  [99, 104, "ЛКМ", "После спада ульт сравните короткие попадания Pyra и Borza по Grakk."],
+  [114, 120, "ПКМ", "Выстрел Талы проходит сквозь Zari. Её ответная игла попадает в Талу на кадре 128."],
+];
+const pairs = {{PAIRS}};
+const stage = $("stage"), time = $("time"), images = stage.querySelectorAll("img");
+const seconds = i => (i/30).toFixed(2).replace(".", ",") + " с";
+let frame = 83, active = -1, playing = false, rate = .5, start = 0, raf, requested = 83;
+const cache = new Map();
+function loadPair(i) {
+  if (!cache.has(i)) {
+    const pair = pairs[i].map(src => {
+      const img = new Image();
+      img.src = src;
+      return img;
+    });
+    const decoded = Promise.all(pair.map(img => img.decode())).then(() => pair);
+    cache.set(i, decoded);
+  }
+  return cache.get(i);
+}
+function pressed(group,selected) {
+  for (const b of $(group).children) b.setAttribute("aria-pressed", b === selected);
+}
+function display(i) {
+  frame = i;
+  time.value = i;
+  time.style.setProperty("--pct", 100*i/(pairs.length-1)+"%");
+  $("clock").textContent = seconds(i);
+  $("count").textContent = "Кадр " + String(i).padStart(3,"0");
+  const m = moments.findLastIndex(([from]) => i >= from);
+  if (active !== m) {
+    active = m;
+    pressed("marks", $("marks").children[m]);
+    const title = document.createElement("b");
+    title.textContent = moments[m][2];
+    $("note").replaceChildren(title, moments[m][3]);
+  }
+}
+async function show(i) {
+  requested = i;
+  // Decode both sides before replacing either one. Bound the decoded buffer on phones.
+  for (const j of cache.keys()) if (Math.abs(j-i) > 4) cache.delete(j);
+  const ready = loadPair(i);
+  for (let k = 1; k <= 3; k++) loadPair((i+k)%pairs.length);
+  const pair = await ready;
+  if (requested !== i) return;
+  images.forEach((image,n) => image.src = pair[n].src);
+  display(i);
+}
+function seek(i) {
+  play(false);
+  show(Math.max(0, Math.min(i, pairs.length-1)));
+}
+function advance(t) {
+  if (!playing) return;
+  const pos = Math.floor(Math.max(0,t-start)*.03*rate) % pairs.length;
+  if (pos !== requested) show(pos);
+  raf = requestAnimationFrame(advance);
+}
+function play(on) {
+  cancelAnimationFrame(raf);
+  playing = on;
+  $("playIcon").setAttribute("d", on ? "M4 2h4v16H4zM12 2h4v16h-4z" : "M4 2v16l14-8z");
+  $("play").setAttribute("aria-label", on ? "Пауза" : "Смотреть");
+  if (on) {
+    start = performance.now() - (frame === pairs.length-1 ? 0 : frame)/(.03*rate);
+    raf = requestAnimationFrame(advance);
+  }
+}
+for (const [,target,heading] of moments) {
+  const b = document.createElement("button");
+  const stamp = document.createElement("b");
+  stamp.textContent = seconds(target);
+  b.append(stamp,heading);
+  b.onclick = () => seek(target);
+  $("marks").append(b);
+}
+for (const b of $("modes").children) b.onclick = () => {
+  stage.classList.remove("both","single","split");
+  stage.classList.add(b.dataset.mode);
+  pressed("modes",b);
+};
+for (const b of $("rates").children) b.onclick = () => {
+  rate = Number(b.dataset.rate);
+  pressed("rates",b);
+  if (playing) play(true);
+};
+for (const [id,mode] of [["zoom","close"],["mono","mono"]]) {
+  $(id).onclick = () => $(id).setAttribute("aria-pressed",stage.classList.toggle(mode));
+}
+$("wipe").oninput = e => stage.style.setProperty("--split",e.target.value+"%");
+time.oninput = () => seek(+time.value);
+$("play").onclick = () => play(!playing);
+$("home").onclick = () => seek(0);
+$("back").onclick = () => seek(requested-1);
+$("next").onclick = () => seek(requested+1);
+document.addEventListener("visibilitychange", () => { if (document.hidden) play(false); });
+document.addEventListener("keydown", e => {
+  if (e.target === $("wipe") && e.key.startsWith("Arrow")) return;
+  if (e.key === "ArrowRight") seek(requested+1);
+  else if (e.key === "ArrowLeft") seek(requested-1);
+  else if (e.code === "Space" && e.target.tagName !== "BUTTON") play(!playing);
+  else return;
+  e.preventDefault();
+});
+display(frame);
+show(frame);
+</script>
+</html>

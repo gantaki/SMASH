@@ -54,7 +54,7 @@ export type SimEvent =
   /** A shot was caught in orbit round a companion's well (the `well` command's orbit). */
   | { t: "projectileOrbit"; id: number; unit: number }
   /** A quill fan can land across several ticks. Only confirmed contacts carry the salvo and target. */
-  | { t: "projectileEnd"; id: number; well?: number; quillHit?: { salvo: number; target: number }; obstacle?: ObstacleKind; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; owner?: number; abilityId: string | null; team: 0 | 1 }
+  | { t: "projectileEnd"; id: number; shielded?: boolean; well?: number; quillHit?: { salvo: number; target: number }; obstacle?: ObstacleKind; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; owner?: number; abilityId: string | null; team: 0 | 1 }
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
   | { t: "projectilePierce"; id: number; obstacle?: ObstacleKind; x: number; z: number; owner?: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -86,6 +86,8 @@ export type SimEvent =
       fromZ?: number;
       /** The ability whose hit it was, where the hit knows it (a shot: HurtOptions.ability). For presentation (a voice line). */
       abilityId?: string;
+      /** Direct ground or channel impact with separate audio cues. Visual attribution only. */
+      impactId?: string;
     }
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
   /** A status was put on (or a stronger / longer one replaced it). `source`: champion credited with it, or -1. */

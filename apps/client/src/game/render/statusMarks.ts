@@ -16,13 +16,13 @@ import { hasStatus, type Unit } from "@smash/sim";
 import { GuardOrbit } from "./guardOrbit.ts";
 import { LOOKS, MAX_GLYPHS, PLACES, freezes, glyphCount, markStrength, shownOn, type FloorKind, type Glyph, type Place, type Shown } from "./statusLooks.ts";
 
-const FLOOR_KIND: Record<FloorKind, number> = { frost: 1, vines: 2, swirl: 3, cracks: 4, streaks: 5, ring: 6 };
+const FLOOR_KIND: Record<FloorKind, number> = { frost: 1, vines: 2, swirl: 3, cracks: 4, streaks: 5, ring: 6, flight: 7, mute: 8, cross: 9 };
 const GLYPHS: readonly Glyph[] = ["star", "z"];
 /** The sheet of signs: cells across and down. */
 const SHEET_COLS = GLYPHS.length;
 const SHEET_ROWS = 1;
 
-/** How fast a place's look comes in and goes (per second); a new status in a place waits for the old one to go. */
+/** Base speed of status transitions. A higher priority effect takes its place immediately. */
 const FADE_RATE = 7;
 /** How much a frozen model still moves (stun, sleep): a share of its clips' speed. */
 const FROZEN_RATE = 0.08;
@@ -91,6 +91,21 @@ void main(){ vec2 q=(vUv-0.5)*2.6; float r=length(q); float a=atan(q.y,q.x); vec
   } else if(k==6){ // a steady ring
     float ring=exp(-pow((r-0.82)/0.05,2.0)); float fill=(1.0-smoothstep(0.3,0.85,r))*0.18;
     o=vec4(mix(uC,vec3(1.0),0.35*ring),ring*0.95+fill);
+  } else if (k>=7) {
+    // Fear points out; silence closes both sides; disarm crosses the two blades.
+    // Keep a gap in the middle for the player's own team disc.
+    vec2 b=abs(q); float edge;
+    if (k==7) {
+      float ray=abs(fract(a*3./3.141593+.5)-.5);
+      edge=abs(r-1.78+.82*ray);
+    } else if (k==8) {
+      edge=abs(max(b.x-1.5,b.y-1.)+.08);
+      if (b.x<.88) edge=1.;
+    } else {
+      edge=max(abs(b.x-b.y)*.707,abs(r-1.52)-.43);
+    }
+    float cut=1.-smoothstep(.04,.13,edge);
+    o=vec4(mix(uC*.12,mix(uC,vec3(1.),.38),cut),.94*(1.-smoothstep(.06,.22,edge)));
   }
   gl_FragColor=vec4(o.rgb,o.a*uA);
   #include <colorspace_fragment>
@@ -297,14 +312,14 @@ export class StatusMarks {
     if (!f.off && f.shellExtra && !want.shell) want.shell = f.shellExtra;
     const step = f.dt * FADE_RATE;
     const fade = (x: Fading, id: StatusId | undefined) => {
-      // An empty place takes a status at once; one that shows a status lets it go first.
-      if (x.id === null) {
-        x.id = id ?? null;
-        x.k = 0;
-      } else if (x.id === (id ?? null)) x.k = Math.min(1, x.k + step);
-      else {
-        x.k = Math.max(0, x.k - step);
-        if (x.k <= 0) x.id = id ?? null;
+      if (id) {
+        if (id !== x.id) x.k = 0.38;
+        x.id = id;
+        x.k = Math.min(1, x.k + 1.7 * step);
+      } else if (x.id) {
+        // A depleted shield must stop advertising protection on the very frame of the break.
+        x.k = f.off || x.id === "shield" ? 0 : Math.max(0, x.k - 2.5 * step);
+        if (!x.k) x.id = null;
       }
     };
     for (const p of PLACES) fade(this.places[p], want[p]);
