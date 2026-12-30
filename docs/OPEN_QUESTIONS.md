@@ -142,13 +142,24 @@ that break. **What these runs do not measure**: the bots play Arpeggio about onc
 strength are for people to judge.
 
 **30 December: Solara without a health cost.** The disc takes half of her side's damage (it paid her costs before), a held
-Solar Bloom is free, the dash goes through the orb and has no reset off the disc, Second Dawn is a flight to a friend. Her
-duels alone, 10 a pairing on the stone arena and 10 on the Forge, beside the same seeds before the change (380 a level).
-Matches: normal 20% → 43%, hard 17% → 29%; rounds: 28% → 46% and 22% → 34%. She now beats every melee kit but Rosmar (Krom and
-Atrax 100% on both levels, Gochu 95–100%, Hystrix 95%, Grakk 85% and 70%), and still takes next to nothing off Pyra, Lune,
-Tala, Chanchu and Trill (0–5%). The skew against melee is the thing to watch: the free Bloom and the 35 health of the
-disc are worth most to whoever stands and trades. **What these runs do not measure**: a friend, whom the link, half of the
-disc and the whole of Second Dawn are for. Her matches in pairs have not been played since.
+Solar Bloom is free, the dash goes through the orb and has no reset off the disc, Second Dawn is a flight to a friend. The
+held Bloom was played at 22 healing, then cut to 16. The same seeds for all three. Duels: 10 a pairing on the stone arena
+and 10 on the Forge (380 a level). Pairs: with Grakk, Pyra, Borza or Hystrix against Phalena, Trill or Chanchu with the same
+friend (240 a level). Matches won:
+
+| | Before | Bloom 22 | Bloom 16 (now) |
+|---|---:|---:|---:|
+| Duels, normal | 20% | 43% | 32% |
+| Duels, hard | 17% | 29% | 22% |
+| Pairs, normal | 49% | 58% | 53% |
+| Pairs, hard | 35% | 44% | 43% |
+
+- **Alone** she still beats Krom, Atrax, Gochu and Hystrix (80–100%), is even with Grakk (85% → 50% with the cut) and takes
+  next to nothing off Pyra, Lune, Tala, Chanchu, Trill and Borza (0%).
+- **In a pair** the friend decides: 82% and 70% with Grakk, 95% with Hystrix, but 23% and 2% with Pyra and 10% and 3% with
+  Borza. The bot walks in alone and leaves a ranged friend behind.
+- **What these runs do not measure**: the bot sets the disc before itself, so of what it took (about 15 a round on normal)
+  under a third was the friend's, and it flew to a friend once in ten rounds. Half a dozen points either way are chance.
 
 The batches of 15 December, before the bots' new mind, are in [Duel results](DUEL_RESULTS.md).
 
