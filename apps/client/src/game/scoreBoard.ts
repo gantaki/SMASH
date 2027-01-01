@@ -21,7 +21,7 @@ const face = (u: ChampionUnit): string => {
 };
 
 /** One team's half of a row: its sum at the outer end, its bar against the longer of the two. */
-function half(side: BarSide, team: readonly ChampionUnit[]): string {
+function half(side: BarSide, me: ChampionUnit, team: readonly ChampionUnit[]): string {
   const parts = team
     .map((u, i) => {
       const p = side.parts[i]!;
@@ -29,16 +29,16 @@ function half(side: BarSide, team: readonly ChampionUnit[]): string {
       if (p.weight <= 0) return "";
       // A champion alone on its team is the whole bar, and the sum beside it is its number.
       const label = team.length > 1 ? (p.share >= FACE_SHARE ? face(u) : "") + esc(p.text) : "";
-      return `<span style="--c:${getChampion(u.champion).color};flex-grow:${p.weight}">${label}</span>`;
+      return `<span${u.id === me.id ? ' class="own"' : ""} style="--c:${getChampion(u.champion).color};flex-grow:${p.weight}">${label}</span>`;
     })
     .join("");
   return `<b class="sb-sum${side.leads ? " lead" : ""}">${esc(side.text)}</b><div class="sb-track"><div class="sb-bar" style="width:${(100 * side.share).toFixed(1)}%">${parts}</div></div>`;
 }
 
-/** The rows as HTML: written again only when it differs from what is shown. */
-export function boardRowsHtml(state: MatchState, mine: readonly ChampionUnit[], theirs: readonly ChampionUnit[]): string {
+/** The rows as HTML, the viewer's own parts at full colour (`own`): written again only when it differs from what is shown. */
+export function boardRowsHtml(state: MatchState, me: ChampionUnit, mine: readonly ChampionUnit[], theirs: readonly ChampionUnit[]): string {
   return boardRows(state, mine, theirs)
-    .map((row) => `<div class="sb-row${row.total ? " total" : ""}"><div class="sb-half me">${half(row.sides[0], mine)}</div><small>${esc(row.name)}</small><div class="sb-half foe">${half(row.sides[1], theirs)}</div></div>`)
+    .map((row) => `<div class="sb-row${row.total ? " total" : ""}"><div class="sb-half me">${half(row.sides[0], me, mine)}</div><small>${esc(row.name)}</small><div class="sb-half foe">${half(row.sides[1], me, theirs)}</div></div>`)
     .join("");
 }
 
@@ -48,7 +48,7 @@ export function boardHeadHtml(me: ChampionUnit, mine: readonly ChampionUnit[], t
     team
       .map((u) => {
         const c = getChampion(u.champion);
-        return `<span class="sb-who" style="--c:${c.color}">${face(u)}<b>${esc(c.name)}</b>${u.id === me.id ? `<i>${esc(t("you"))}</i>` : ""}</span>`;
+        return `<span class="sb-who${u.id === me.id ? " me" : ""}" style="--c:${c.color}">${face(u)}<b>${esc(c.name)}</b>${u.id === me.id ? `<i>${esc(t("you"))}</i>` : ""}</span>`;
       })
       .join("");
   return `<div class="sb-head"><div class="sb-half me">${who(mine)}</div><div class="sb-half foe">${who(theirs)}</div></div>`;

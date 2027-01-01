@@ -78,7 +78,7 @@ function Face({ champion }: { champion: string }) {
 }
 
 /** One team's half of a row: its sum at the outer end, and its bar. A rate's bar is a place of the same size for each champion, filled as far as its own rate. */
-function Half({ side, rate, team, marked }: { side: BarSide; rate: boolean; team: readonly SummaryRow[]; marked: readonly number[] }) {
+function Half({ side, rate, team, marked, viewerSlot }: { side: BarSide; rate: boolean; team: readonly SummaryRow[]; marked: readonly number[]; viewerSlot: number }) {
   return (
     <>
       <b className={side.leads ? "sb-sum lead" : "sb-sum"}>{side.text}</b>
@@ -106,6 +106,8 @@ function Half({ side, rate, team, marked }: { side: BarSide; rate: boolean; team
             return (
               <span
                 key={r.unit}
+                // At full colour: the viewer's own, or whoever is pressed in the head.
+                className={(marked.length ? marked.includes(r.slot) : r.slot === viewerSlot) ? "own" : undefined}
                 data-slot={r.slot}
                 data-dim={marked.length > 0 && !marked.includes(r.slot)}
                 title={`${name}: ${p.text}${p.tries ? ` (${p.tries})` : ""}`}
@@ -177,9 +179,9 @@ export function ScoreBars({ rows, viewerSlot, viewerTeam, playerNames, levels }:
           const row = barRow(figure, mine, theirs);
           return (
             <div key={row.name} className={row.total ? "sb-row total" : "sb-row"} role="group" aria-label={row.name}>
-              <div className="sb-half me"><Half side={row.sides[0]} rate={row.rate} team={mine} marked={marked} /></div>
+              <div className="sb-half me"><Half side={row.sides[0]} rate={row.rate} team={mine} marked={marked} viewerSlot={viewerSlot} /></div>
               <small title={row.hint}>{row.name}</small>
-              <div className="sb-half foe"><Half side={row.sides[1]} rate={row.rate} team={theirs} marked={marked} /></div>
+              <div className="sb-half foe"><Half side={row.sides[1]} rate={row.rate} team={theirs} marked={marked} viewerSlot={viewerSlot} /></div>
             </div>
           );
         })}</div>

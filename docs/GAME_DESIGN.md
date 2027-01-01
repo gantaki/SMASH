@@ -98,7 +98,8 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 The score is drawn the same way in a fight (Tab) and after it: a row a figure, the two teams' bars growing apart from
 its name, the viewer's on the left, each bar cut by champion (colour and face), the team's sum at its outer end and gold
-for the team ahead (neither when level). So a figure is compared at a glance: which team, and who in it.
+for the team ahead (neither when level). The viewer's own parts are at full colour and everyone else's a little worn
+down, so one's own share is found first. So a figure is compared at a glance: which team, and who in it.
 
 The end screen opens on **Overview**: damage, protection, control and the score. Its head names every champion with the
 player, kills and deaths, the earned title and the MVP; kills have no row of their own. A champion keeps its place from
@@ -132,7 +133,7 @@ Five more views explain what happened without adding points or changing the MVP.
   spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
   A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
-**Accuracy**, **Actions** and **Ultimate** are drawn on the same board. Press a champion in its head to light its parts and dim the others, across views and rounds. These figures
+**Accuracy**, **Actions** and **Ultimate** are drawn on the same board. Press a champion in its head to bring its parts to full colour and dim the others, across views and rounds. These figures
 do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
 
 - **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.

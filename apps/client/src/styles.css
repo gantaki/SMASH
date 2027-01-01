@@ -749,6 +749,21 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 /* Tab held: the match score in the middle of the screen (scoreBoard.ts). Each row is two halves that mirror each other
    out from the figure's name: the bar, cut by champion, then the team's sum. */
+/* The viewer's own parts are at full colour (`own`); everyone else's are the same colour worn down, not see-through, so
+   the ink numbers on them read as well. The head's names and frames follow. */
+.sb-bar span,
+.sb-who {
+  --p: color-mix(in srgb, var(--c) 48%, #94806a);
+}
+.sb-bar span.own,
+.sb-who.me,
+.sb-who[aria-pressed="true"] {
+  --p: var(--c);
+}
+.sb-bar span:not(.own) img,
+.sb-who:not(.me):not([aria-pressed="true"]) img {
+  filter: saturate(0.6) brightness(0.85);
+}
 .score-board {
   --track: clamp(96px, 24vw, 330px);
   position: fixed;
@@ -836,7 +851,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   min-width: min-content;
   padding: 0 4px;
   border-radius: 4px;
-  background: var(--c);
+  background: var(--p);
   font: 700 13px/1 Rubik, sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -872,13 +887,13 @@ body:has(.training.wide) .hud.spar .team.foe {
   height: 30px;
   border: 2px solid var(--outline);
   border-radius: 7px;
-  box-shadow: 0 0 0 1.5px var(--c);
+  box-shadow: 0 0 0 1.5px var(--p);
 }
 .sb-who b {
   overflow: hidden;
   text-overflow: ellipsis;
   font: 600 14px/1.2 Rubik, sans-serif;
-  color: var(--c);
+  color: var(--p);
 }
 .sb-who i {
   font: 400 12px/1.2 Rubik, sans-serif;
@@ -2236,15 +2251,27 @@ body:has(.training) .hud.spar.score-open .team.foe {
   transition: opacity 0.12s;
 }
 .score-bars .sb-bar span[data-dim="true"] {
-  opacity: 0.25;
+  opacity: 0.3;
 }
 /* A rate: every champion has the same place, filled from the middle out as far as its rate. */
 .score-bars .sb-bar.rates span {
-  background: linear-gradient(to right, color-mix(in srgb, var(--c) 42%, #1d120b) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
+  --done: color-mix(in srgb, var(--p) 54%, #1d120b);
+  background: linear-gradient(to right, var(--done) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
   color: var(--ink);
 }
+/* At full colour the number lies half on the fill, half off it: it is inked round. */
+.score-bars .sb-bar.rates span.own {
+  --done: var(--c);
+  color: #fff;
+  -webkit-text-stroke: 3px var(--outline);
+  paint-order: stroke fill;
+}
+.score-bars .sb-bar.rates span.own small {
+  font-weight: 600;
+  color: #fff;
+}
 .score-bars .me .sb-bar.rates span {
-  background-image: linear-gradient(to left, color-mix(in srgb, var(--c) 42%, #1d120b) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
+  background-image: linear-gradient(to left, var(--done) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
 }
 .sb-bar.rates small {
   font: 400 11.5px/1 Rubik, sans-serif;

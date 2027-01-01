@@ -22,12 +22,12 @@ describe("the match score on Tab (scoreBoard.ts)", () => {
   });
 
   it("sums a team as its parts read, and lights the sum of the team ahead, neither when level", () => {
-    const { state, mine, theirs, stats } = fight();
+    const { state, me, mine, theirs, stats } = fight();
     stats(mine[0]!).damage = 30.4;
     stats(mine[1]!).damage = 20.4;
     stats(theirs[0]!).damage = 40;
     expect(boardRows(state, mine, theirs)[0]!.sides.map((s) => s.text)).toEqual(["50", "40"]);
-    const [damage, protection] = boardRowsHtml(state, mine, theirs).split('<div class="sb-row').slice(1);
+    const [damage, protection] = boardRowsHtml(state, me, mine, theirs).split('<div class="sb-row').slice(1);
     expect(damage).toContain('<b class="sb-sum lead">50</b>');
     expect(damage).toContain('<b class="sb-sum">40</b>');
     expect(damage).toContain("width:80.0%");
@@ -35,20 +35,29 @@ describe("the match score on Tab (scoreBoard.ts)", () => {
   });
 
   it("gives a champion that did nothing no part of the bar, and a small part no face", () => {
-    const { state, mine, theirs, stats } = fight();
+    const { state, me, mine, theirs, stats } = fight();
     stats(mine[0]!).damage = 95;
     stats(mine[1]!).damage = 5;
-    const damage = boardRowsHtml(state, mine, theirs).split('<div class="sb-row')[1]!;
+    const damage = boardRowsHtml(state, me, mine, theirs).split('<div class="sb-row')[1]!;
     expect(damage.match(/<span /g)).toHaveLength(2);
     expect(damage.match(/<img /g)).toHaveLength(1);
   });
 
   it("leaves a duel's bars bare: the sum beside one is its champion's number", () => {
-    const { state, mine, theirs, stats } = fight();
+    const { state, me, mine, theirs, stats } = fight();
     stats(mine[0]!).damage = 95;
-    const damage = boardRowsHtml(state, mine.slice(0, 1), theirs.slice(0, 1)).split('<div class="sb-row')[1]!;
+    const damage = boardRowsHtml(state, me, mine.slice(0, 1), theirs.slice(0, 1)).split('<div class="sb-row')[1]!;
     expect(damage).toMatch(/<span [^>]*><\/span>/);
     expect(damage.match(/95/g)).toHaveLength(2);
+  });
+
+  it("keeps the viewer's own parts at full colour, and nobody else's", () => {
+    const { state, me, mine, theirs, stats } = fight();
+    for (const u of [...mine, ...theirs]) stats(u).damage = 50;
+    const damage = boardRowsHtml(state, me, mine, theirs).split('<div class="sb-row')[1]!;
+    expect(damage.match(/<span /g)).toHaveLength(4);
+    expect(damage.match(/class="own"/g)).toHaveLength(1);
+    expect(damage).toMatch(/class="own" style="--c:#ff7a2b/);
   });
 
   it("marks the viewer in the head", () => {

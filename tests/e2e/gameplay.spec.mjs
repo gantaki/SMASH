@@ -1251,10 +1251,14 @@ test("inline comparisons keep highlights across rounds and distinguish misses fr
   await expect(row("Урон").locator(".sb-sum.lead")).toHaveText("120");
   const [mine, theirs] = await Promise.all([".me", ".foe"].map((side) => row("Урон").locator(`${side} .sb-bar`).boundingBox()));
   expect(theirs.width / mine.width).toBeCloseTo(0.5, 1);
+  // The viewer's own part is at full colour until someone is pressed.
+  const own = page.locator(".sb-row .sb-bar span.own");
+  expect(await own.evaluateAll((parts) => [...new Set(parts.map((part) => part.dataset.slot))])).toEqual(["0"]);
   await players.first().press("Enter");
   await players.last().click();
   await expect(page.locator('.sb-row .sb-bar span[data-slot="0"]').first()).toHaveAttribute("data-dim", "false");
   await expect(page.locator('.sb-row .sb-bar span[data-slot="1"]').first()).toHaveAttribute("data-dim", "true");
+  expect(await own.evaluateAll((parts) => parts.some((part) => part.dataset.dim === "true"))).toBe(false);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const tab = name => page.getByRole("button", { name, exact: true });
   await tab("Точность").click();

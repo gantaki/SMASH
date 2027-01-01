@@ -358,7 +358,7 @@ export class Hud {
     const champ = getChampion(me.champion);
     this.showDetails(details);
     if (this.scoreOpen && this.board) {
-      const html = boardRowsHtml(state, ...this.sides);
+      const html = boardRowsHtml(state, me, ...this.sides);
       if (html !== this.boardShown) this.q(".sb-rows").innerHTML = this.boardShown = html;
     }
     // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups (one in the air or gone goes

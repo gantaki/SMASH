@@ -246,7 +246,8 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   board shows that round or the whole match). Six tabs select Overview, Combat, Resources, Accuracy, Actions or Ultimate;
   the selected one has a thin gold edge. The board is the one of Tab in a fight: one inked panel, a darker head with a
   card a champion (face, name, kills and deaths, player, title; the viewer's a shade lighter), then a row a figure, the
-  teams' bars mirrored out from its name in the champions' own colours with ink numbers, the sums in Russo One, gold for
+  teams' bars mirrored out from its name in the champions' own colours with ink numbers (the viewer's at full colour, the others'
+  worn down toward umber), the sums in Russo One, gold for
   the team ahead. Accuracy's bars are muted places filled from the middle. It is as tall in every view. A pressed
   champion stays lit and the others dim. Under it **Change champion** (opens the champion picker in the board's place)
   and a wide fire **Rematch** showing the next pick (a question mark for Random), then online readiness.
