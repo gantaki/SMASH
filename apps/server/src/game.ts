@@ -13,6 +13,7 @@ import {
   CLOSE_TAKEN_OVER,
   MATCH_FOUND_MS,
   PROTOCOL_VERSION,
+  MASTERS_SHOWN,
   RESUME_GRACE_MS,
   TEAM_SIZES,
   chatReaches,
@@ -26,7 +27,7 @@ import {
   sanitizePlayerName,
   unpackInputs,
 } from "@smash/protocol";
-import { isChampionId, masteryLevel, type ArenaId } from "@smash/content";
+import { isChampionId, masteryLevel, totalXp, type ArenaId } from "@smash/content";
 import type { ChampionPick, ClientMessage, DropReport, LobbyStats, MasteryXp, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
 import { isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
@@ -89,6 +90,9 @@ const MAX_MESSAGE_CHARS = 64 * 1024;
 export const LIST_PUSH_MS = 500;
 /** Rooms a browsing player is sent, at most: the newest. */
 const LIST_MAX_ROOMS = 100;
+
+/** The board of everyone's mastery is asked of the database at most this often, in milliseconds, however many look. */
+export const MASTERS_KEPT_MS = 60_000;
 
 /** An access token longer than this is not one. */
 const MAX_TOKEN_CHARS = 8192;
@@ -229,6 +233,15 @@ function cleanReport(raw: unknown): DropReport {
   return out;
 }
 
+/** The most experience first, without those who have none, cut to what the board shows. */
+const ranked = <T extends { xp: MasteryXp }>(all: readonly T[]): T[] =>
+  all
+    .map((m) => ({ m, total: totalXp(m.xp) }))
+    .filter(({ total }) => total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, MASTERS_SHOWN)
+    .map(({ m }) => m);
+
 export class GameServer {
   private readonly rooms: RoomRegistry;
   private readonly players = new Map<PlayerId, Player>();
@@ -257,6 +270,8 @@ export class GameServer {
   private readonly found = new Map<Room, FoundMatch>();
   /** A push of the list and the numbers is due. */
   private listDue: (() => void) | null = null;
+  /** The board of everyone's mastery as last asked for, and when (ADR 0071). */
+  private masters: { at: number; board: ReturnType<Accounts["everyone"]> } | null = null;
   /** Connections lost and taken back since the server started (the metrics). */
   private readonly returns = { dropped: 0, resumed: 0, expired: 0 };
 
@@ -453,6 +468,8 @@ export class GameServer {
         }
         this.browsers.delete(player.id);
         return;
+      case "masters":
+        return void this.showMasters(player);
       case "queue":
         return this.enqueue(player, msg);
       case "unqueue": {
@@ -549,6 +566,24 @@ export class GameServer {
     player.send({ t: "mastery", xp });
     const room = this.rooms.roomOf(player.id);
     if (room) this.broadcast(room);
+  }
+
+  /** Sends the board of everyone's mastery: the accounts behind it stay here. */
+  private async showMasters(player: Player): Promise<void> {
+    const { accounts } = this.opts;
+    if (!accounts) return player.send({ t: "masters", players: null });
+    let kept = this.masters;
+    if (!kept || this.now() - kept.at >= MASTERS_KEPT_MS) {
+      const asked = { at: this.now(), board: accounts.everyone().then((all) => all && ranked(all)) };
+      kept = this.masters = asked;
+      // No answer is not kept: whoever asks next tries again.
+      void asked.board.then((board) => {
+        if (!board && this.masters === asked) this.masters = null;
+      });
+    }
+    const board = await kept.board;
+    const me = board && player.account ? board.findIndex((m) => m.account === player.account) : -1;
+    player.send({ t: "masters", players: board && board.map(({ name, xp }) => ({ name, xp })), ...(me >= 0 ? { me } : {}) });
   }
 
   private openPeer(player: Player): void {

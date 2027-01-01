@@ -12,6 +12,7 @@ import type { ChatLine } from "./chatLog.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { KitSheet } from "./KitSheet.tsx";
 import { Lobby } from "./Lobby.tsx";
+import { MastersButton, MastersPanel } from "./Masters.tsx";
 import { MasteryRing } from "./Mastery.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
@@ -135,7 +136,8 @@ export function Menu(p: Props) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Back from signing in, the profile opens to say how it went.
   const [profileOpen, setProfileOpen] = useState(() => account?.outcome != null);
-  const modal = settingsOpen || profileOpen;
+  const [mastersOpen, setMastersOpen] = useState(false);
+  const modal = settingsOpen || profileOpen || mastersOpen;
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
   // The kit in full, over the portrait (Tab).
@@ -174,7 +176,8 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
-          {/* The corner: the profile, the sound and the settings, icons alone (their names are in their tooltips). */}
+          {/* The corner: everyone's mastery, the profile, the sound and the settings, icons alone (their names are in their tooltips). */}
+          {account && p.online.lobby && <MastersButton onClick={() => setMastersOpen(true)} />}
           {account && <ProfileButton onClick={() => setProfileOpen(true)} />}
           <SoundToggle audio={p.audio} bare />
           <SettingsButton bare onClick={() => setSettingsOpen(true)} />
@@ -328,6 +331,7 @@ export function Menu(p: Props) {
       {kitOpen && canKit && <KitSheet champion={c} onClose={() => setKitOpen(false)} />}
 
       {profileOpen && account && <ProfilePanel account={account} mastery={mastery} name={p.online.lobby?.name ?? p.online.me.name} busy={!!p.online.lobby?.room || !!p.online.lobby?.queue} onClose={() => setProfileOpen(false)} />}
+      {mastersOpen && p.online.lobby && <MastersPanel lobby={p.online.lobby} onClose={() => setMastersOpen(false)} />}
       {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

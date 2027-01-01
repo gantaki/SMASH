@@ -5,7 +5,7 @@
 // interface's language (i18n/locale.ts, ADR 0037). The Controls tab lists the keys (Controls.tsx). A change takes
 // effect at once, in a running match too.
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { SECTIONS, SETTINGS, isLevel, settings, type SettingKey, type SettingRow } from "../settings/settings.ts";
 import { LANGS, lang, useLang } from "../i18n/locale.ts";
 import { t, tKey } from "../i18n/t.ts";
@@ -13,6 +13,7 @@ import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { ControlsList } from "./Controls.tsx";
 import { NameField } from "./NameField.tsx";
 import { SpeakerIcon } from "./SoundToggle.tsx";
+import { useDialog } from "./useDialog.ts";
 
 type Tab = (typeof SECTIONS)[number] | "Controls";
 const TABS: readonly Tab[] = [...SECTIONS, "Controls"];
@@ -129,26 +130,7 @@ export function SettingsPanel({ online, onClose }: { online?: OnlineRoomHandle; 
   const [tab, setTab] = useState<Tab>(TABS[0]!);
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const close = useRef<HTMLButtonElement>(null);
-  // The parent passes a new callback on every render; the effect below must run once per opening, not once per render.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    close.current?.focus();
-    // Captured and stopped: under the pause menu, the game's own Escape would resume the match as well.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      closeRef.current();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      opener?.focus();
-    };
-  }, []);
+  const close = useDialog(onClose);
 
   // The tabs as one stop of the Tab key: the arrows (and Home, End) go from tab to tab and open it.
   const onTabKey = (e: ReactKeyboardEvent) => {

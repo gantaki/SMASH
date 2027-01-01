@@ -740,6 +740,15 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Sign in with {{provider}}": "Войти через {{provider}}",
   "Sign out": "Выйти",
 
+  // ui/Masters.tsx
+  "Players' mastery": "Мастерство игроков",
+  "Could not load the players' mastery.": "Не удалось загрузить мастерство игроков.",
+  "All champions": "Все чемпионы",
+  "Your place: {{n}}": "Ваше место: {{n}}",
+  "Nobody has played online yet.": "Онлайн ещё никто не играл.",
+  XP: "опыта",
+  "{{name}}: mastery {{level}}": "{{name}}: мастерство {{level}}",
+
   // ui/Mastery.tsx
   "Mastery {{level}}: the title {{title}} is yours": "Мастерство {{level}}: звание «{{title}}» получено",
   "Mastery {{level}}: {{have}} of {{need}} to the next level. Level 20 gives the title {{title}}": "Мастерство {{level}}: {{have}} из {{need}} до следующего уровня. За 20 уровень даётся звание «{{title}}»",

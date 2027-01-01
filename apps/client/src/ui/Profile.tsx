@@ -2,7 +2,7 @@
 // other account, the last matches, and signing in to keep it (ADR 0069). Read afresh from the database at each opening;
 // the button is there only in a build with accounts.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { getChampion } from "@smash/content";
 import type { MasteryXp, Opponents, TeamSize } from "@smash/protocol";
 import type { Account, Provider, SignInOutcome } from "../account/account.ts";
@@ -12,6 +12,7 @@ import { useLang } from "../i18n/locale.ts";
 import { t } from "../i18n/t.ts";
 import { MasteryRing } from "./Mastery.tsx";
 import { Seg, PickFace, sizeLabel } from "./menuParts.tsx";
+import { useDialog } from "./useDialog.ts";
 
 export function ProfileButton({ onClick }: { onClick(): void }) {
   return (
@@ -27,9 +28,7 @@ export function ProfileButton({ onClick }: { onClick(): void }) {
 /** `busy`: the player is in a room or searching, and leaving the page to sign in would take them out of it. */
 export function ProfilePanel({ account, mastery, name, busy, onClose }: { account: Account; mastery: MasteryXp | null; name: string; busy: boolean; onClose(): void }) {
   const id = useId();
-  const close = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const close = useDialog(onClose);
   const [profile, setProfile] = useState<Profile | "loading" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
   const [vs, setVs] = useState<Opponents>("players");
@@ -50,21 +49,6 @@ export function ProfilePanel({ account, mastery, name, busy, onClose }: { accoun
       gone = true;
     };
   }, [account, attempt]);
-
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    close.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      closeRef.current();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      opener?.focus();
-    };
-  }, []);
 
   return (
     <div className="screen" onClick={(e) => e.target === e.currentTarget && onClose()}>
