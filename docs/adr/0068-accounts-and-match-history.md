@@ -31,6 +31,8 @@ in under 15 seconds and no farming (`docs/GAME_DESIGN.md` §1), so neither a sig
    loading screen nothing is kept; a player who leaves a fight paused for somebody absent is not the leaver, the absent one
    is; and when everyone's connection is lost nobody is.
 7. **An account plays one seat.** Two pages of one browser share its account; in a match where both sit, neither counts.
+8. **A match is the account's that its player had shown when the fight began.** One shown later counts from the next match,
+   or a player about to lose could put the loss on another account.
 
 ## Consequences
 

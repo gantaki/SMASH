@@ -174,16 +174,19 @@ export class Account {
    */
   async signIn(provider: Provider): Promise<void> {
     const client = await this.auth();
-    const { data } = await client.getSession();
+    const { data, error } = await client.getSession();
+    // This browser has an account that cannot be reached now: signing in past it would leave its matches behind.
+    if (error) throw error;
     await this.leave(client, { provider }, data.session !== null);
   }
 
   /**
    * At the start of the page: if it came back from a provider, finishes the sign-in. True when it is on its way out
    * again: the sign-in belongs to an account the player already has, so the page goes to sign in to that one, with
-   * this browser's history handed over to it.
+   * this browser's history handed over to it. `gaveUp`: the page has opened without waiting any longer, and must not be
+   * taken away from the player, nor renamed under them.
    */
-  async finishSignIn(): Promise<boolean> {
+  async finishSignIn(gaveUp: () => boolean = () => false): Promise<boolean> {
     const pending = this.takePending();
     if (!pending) return false;
     const url = new URL(this.page.href());
@@ -195,13 +198,16 @@ export class Account {
     this.page.clean();
     try {
       const client = await this.auth();
-      if (error === "identity_already_exists") {
-        const { data } = await client.getSession();
+      // The sign-in is another account's, or its email is (the same person's other provider): signing in goes to that one.
+      if (error === "identity_already_exists" || error === "email_exists") {
+        const { data, error: unreachable } = await client.getSession();
+        if (unreachable) throw unreachable;
         if (data.session?.user.is_anonymous !== true) {
           this.outcome = "taken";
           return false;
         }
         const offer = await this.rpc("offer_history", data.session.access_token);
+        if (gaveUp()) throw new Error("too late");
         await this.leave(client, { provider: pending.provider, ...(typeof offer === "string" ? { offer } : {}) }, false);
         return true;
       }
@@ -210,6 +216,7 @@ export class Account {
       if (!data.session) throw refused;
       this.outcome = "done";
       if (pending.offer) await this.takeHistory(pending.offer, data.session.access_token);
+      if (gaveUp()) return false;
       const kept = data.session.user.user_metadata?.[NAME_FIELD];
       if (typeof kept === "string" && kept) this.name.save(kept);
       else await this.rememberName(this.name.load());

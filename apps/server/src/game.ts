@@ -137,6 +137,7 @@ class Player implements MatchPlayerLink {
   account: string | null = null;
   /** Its experience of each champion (ADR 0070); null while not known. */
   mastery: MasteryXp | null = null;
+  learning = false;
   /** The last token it showed, and how many it has. */
   accessToken = "";
   tokensShown = 0;
@@ -200,6 +201,14 @@ class Player implements MatchPlayerLink {
   sendHold(matchId: number, held: boolean): void {
     this.send({ t: "hold", matchId, held });
   }
+}
+
+/** A player in a match, kept past its leaving. */
+interface Fighter {
+  slot: number;
+  player: Player;
+  /** Whose the match is: the account known as the fight began. One shown later counts from the next match, or a player about to lose could put the match on another. */
+  account: string | null;
 }
 
 /** A default resume token from `randomInt` (tests); the server passes crypto's. */
@@ -505,7 +514,15 @@ export class GameServer {
   private identify(player: Player, token: unknown): void {
     const { accounts } = this.opts;
     if (!accounts || typeof token !== "string" || token.length === 0 || token.length > MAX_TOKEN_CHARS) return;
-    if (token === player.accessToken || player.tokensShown >= MAX_TOKENS_SHOWN) return;
+    if (player.tokensShown >= MAX_TOKENS_SHOWN) return;
+    if (token === player.accessToken) {
+      // Shown again at every room: the time to ask again for a mastery that did not come.
+      if (player.account && !player.mastery && !player.learning) {
+        player.tokensShown++;
+        void this.learnMastery(player, player.account);
+      }
+      return;
+    }
     player.tokensShown++;
     player.accessToken = token;
     void accounts.verify(token).then((account) => {
@@ -523,8 +540,11 @@ export class GameServer {
 
   /** Asks what the player's account has played, and shows it: to the player, and to the room it is in. */
   private async learnMastery(player: Player, account: string): Promise<void> {
+    player.learning = true;
     const xp = await this.opts.accounts!.mastery(account);
-    if (!xp || player.account !== account) return;
+    if (player.account !== account) return;
+    player.learning = false;
+    if (!xp) return;
     player.mastery = xp;
     player.send({ t: "mastery", xp });
     const room = this.rooms.roomOf(player.id);
@@ -637,14 +657,14 @@ export class GameServer {
     plan.config.levels = levels;
     const seats = new Map<string, { slot: number; link: MatchPlayerLink }>();
     // Kept past their leaving: a player gone by the end still has the result.
-    const fighters: { slot: number; player: Player }[] = [];
+    const fighters: Fighter[] = [];
     const format = { ...room.format };
     const quick = room.visibility === "matched";
     for (const [id, slot] of plan.slots) {
       const player = this.players.get(id);
       if (!player) continue;
       seats.set(id, { slot, link: player });
-      fighters.push({ slot, player });
+      fighters.push({ slot, player, account: null });
       player.send({ t: "matchStart", slot, ...plan.config });
     }
     this.ended.delete(room);
@@ -661,6 +681,8 @@ export class GameServer {
       room.endMatch(match.decided);
       this.broadcast(room);
       this.opts.onMatchesChanged?.(this.matches.size);
+    }, () => {
+      for (const f of fighters) f.account = f.player.account;
     });
     this.matches.set(room, match);
     this.matchesStarted++;
@@ -669,17 +691,17 @@ export class GameServer {
   }
 
   /** Writes the match down for the accounts that played it; one nobody has an account in is not kept. */
-  private keep(match: ServerMatch, setting: Omit<MatchSetting, "accounts">, fighters: readonly { slot: number; player: Player }[]): void {
+  private keep(match: ServerMatch, setting: Omit<MatchSetting, "accounts">, fighters: readonly Fighter[]): void {
     const { accounts } = this.opts;
     if (!accounts) return;
-    const result = matchResult(match, { ...setting, accounts: new Map(fighters.flatMap(({ slot, player }) => (player.account ? [[slot, player.account] as const] : []))) });
+    const result = matchResult(match, { ...setting, accounts: new Map(fighters.flatMap(({ slot, account }) => (account ? [[slot, account] as const] : []))) });
     if (!result?.players.some((p) => p.account !== null)) return;
     void accounts.record(result);
     // Counted here as the database will count it: the player sees what the match gave at once, and nobody asks again.
     for (const { slot, player } of fighters) {
       const played = result.players[slot]!;
       const xp = masteryGain(result, played);
-      if (!player.mastery || played.account === null || xp === 0) continue;
+      if (!player.mastery || played.account === null || played.account !== player.account || xp === 0) continue;
       player.mastery = { ...player.mastery, [played.champion]: (player.mastery[played.champion] ?? 0) + xp };
       player.send({ t: "mastery", xp: player.mastery, gained: { matchId: match.config.matchId, champion: played.champion, xp } });
     }

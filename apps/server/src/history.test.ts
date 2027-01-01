@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type MasteryXp, 
 import { TICK_DT, createRng, type MatchState } from "@smash/sim";
 import { supabaseAccounts, supabaseFromEnv } from "./accounts.ts";
 import { GameServer, type PlayerConnection } from "./game.ts";
+import { RELOAD_WAIT_S } from "./match.ts";
 import type { MatchResult } from "./results.ts";
 
 const settle = () => new Promise<void>((done) => setTimeout(done, 0));
@@ -11,8 +12,9 @@ const settle = () => new Promise<void>((done) => setTimeout(done, 0));
 class Client {
   readonly got: ServerMessage[] = [];
   link: PlayerConnection;
-  constructor(server: GameServer, name: string, account?: string) {
+  constructor(server: GameServer, name: string, account?: string, silent = false) {
     this.link = server.connect({ send: (text) => void this.got.push(JSON.parse(text) as ServerMessage), bufferedAmount: () => 0, close: () => {} });
+    if (silent) return;
     this.say({ t: "hello", version: PROTOCOL_VERSION, name });
     if (account) this.say({ t: "auth", token: `token-${account}` });
   }
@@ -36,6 +38,7 @@ async function fight(format: RoomFormat, players: { name: string; account?: stri
   const kept: MatchResult[] = [];
   const timers: (() => void)[] = [];
   const verify = vi.fn(async (token: string) => (token.startsWith("token-") ? token.slice("token-".length) : null));
+  const mastery = vi.fn(async (account: string) => (account in had ? had[account]! : {}));
   const server = new GameServer({
     randomInt: (n) => rng.int(n),
     random: () => rng.next(),
@@ -44,7 +47,7 @@ async function fight(format: RoomFormat, players: { name: string; account?: stri
       if (ms === RESUME_GRACE_MS) timers.push(fn);
       return () => void timers.splice(timers.indexOf(fn) >>> 0, 1);
     },
-    accounts: { verify, mastery: async (account) => (account in had ? had[account]! : {}), record: async (r) => void kept.push(structuredClone(r)) },
+    accounts: { verify, mastery, record: async (r) => void kept.push(structuredClone(r)) },
   });
   const clients = players.map((p) => new Client(server, p.name, p.account));
   await settle();
@@ -67,7 +70,7 @@ async function fight(format: RoomFormat, players: { name: string; account?: stri
     server.advance(1.5);
     server.advance(1);
   };
-  return { server, clients, kept, verify, end, expire };
+  return { server, clients, kept, verify, mastery, end, expire };
 }
 
 const DUEL: RoomFormat = { size: 1, vs: "players" };
@@ -152,6 +155,27 @@ describe("the match history", () => {
     expect(outcome(kept[0]!)).toEqual({ A: [true, false], B: [false, true] });
   });
 
+  it("a page that loads again for longer than the fight waits does not take the blame for whoever leaves then", async () => {
+    const { server, clients, kept } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B", account: "b" }]);
+    clients[1]!.link.close({ code: 1006 });
+    const back = new Client(server, "B", undefined, true);
+    back.say({ t: "resume", version: PROTOCOL_VERSION, token: clients[1]!.token, matchId: 0 });
+    for (let i = 0; i < RELOAD_WAIT_S + 2; i++) server.advance(1);
+    clients[0]!.say({ t: "leave" });
+    expect(outcome(kept[0]!)).toEqual({ A: [false, true], B: [true, false] });
+  });
+
+  it("a match stays the account's that began it, whoever is shown in the middle", async () => {
+    const { clients, kept, end } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B" }]);
+    clients[0]!.say({ t: "auth", token: "token-other" });
+    clients[1]!.say({ t: "auth", token: "token-late" });
+    await settle();
+    end(1, [0, 3]);
+    expect(kept[0]!.players.map((p) => p.account)).toEqual(["a", null]);
+    // The mastery told is the account's now shown: this match is not in it.
+    expect(clients.map((c) => c.last("mastery")!.gained)).toEqual([undefined, undefined]);
+  });
+
   it("nobody is to blame when everyone's connection is lost", async () => {
     const { clients, kept, expire } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B", account: "b" }]);
     for (const c of clients) c.link.close({ code: 1006 });
@@ -221,6 +245,19 @@ describe("mastery (ADR 0070)", () => {
     left.clients[0]!.say({ t: "leave" });
     expect(left.clients[0]!.last("mastery")!.gained).toBeUndefined();
     expect(left.clients[1]!.last("mastery")!.gained!.xp).toBe(20);
+  });
+
+  it("is asked for again when the token is shown again, if it did not come the first time", async () => {
+    const had: Record<string, MasteryXp | null> = { a: null };
+    const { clients, mastery } = await fight(DUEL, two, true, had);
+    expect(clients[0]!.last("mastery")).toBeUndefined();
+    had.a = { pyra: 50 };
+    clients[0]!.say({ t: "auth", token: "token-a" });
+    clients[0]!.say({ t: "auth", token: "token-a" });
+    await settle();
+    clients[0]!.say({ t: "auth", token: "token-a" });
+    expect(clients[0]!.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 50 } });
+    expect(mastery.mock.calls.filter(([who]) => who === "a")).toHaveLength(2);
   });
 
   it("is not shown where it is not known: no account, or no answer", async () => {

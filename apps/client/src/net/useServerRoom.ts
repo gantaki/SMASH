@@ -301,6 +301,8 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
           matchSeatsRef.current = roomRef.current?.players.filter((p) => p.team !== null).map((p) => p.id) ?? [];
           searchRef.current = null;
           setFoundUntil(null);
+          // What the last match gave: the next room counts its matches from 1 again, and would show it as its own.
+          setMastery((m) => m && { xp: m.xp });
           rematchAskRef.current = null;
           setRematchState(EMPTY_REMATCH);
           setHeld(false);

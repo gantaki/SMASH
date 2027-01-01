@@ -13,7 +13,7 @@ nothing. Players need a way to keep it that asks for no password of ours.
    the providers the Supabase project has on, so turning one on or off needs no build.
 2. **The sign-in is added to this browser's account** (`linkIdentity`): its id, and with it its matches, stay. A browser with
    no account yet signs in.
-3. **An account the player already has wins.** On a second browser the sign-in belongs to another account; the page then
+3. **An account the player already has wins.** On a second browser the sign-in, or its email, belongs to another account; the page then
    goes straight on to sign in to that one and brings this browser's guest matches along. The guest account offers its
    history for a secret code (`offer_history`), the account signed in to takes it (`take_history`), and the emptied guest
    is deleted. Each step is made by the account it concerns, so nobody takes a history that was not handed over; only a

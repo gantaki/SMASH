@@ -106,6 +106,35 @@ describe("signing in", () => {
     expect(state.store).toEqual({});
   });
 
+  it("does not sign in past an account it cannot reach now: its matches would be left behind", async () => {
+    const auth = client({ getSession: vi.fn(async () => ({ ...none, error: new Error("offline") })) });
+    await expect(tab(auth).account.signIn("google")).rejects.toThrow("offline");
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+    const back = tab(auth, "https://game.test/?error_code=identity_already_exists", pending({ provider: "google" }));
+    expect(await back.account.finishSignIn()).toBe(false);
+    expect(back.account.outcome).toBe("failed");
+  });
+
+  it("goes on to the account with the same email too", async () => {
+    const auth = client({ getSession: vi.fn(async () => session("guest")) });
+    const { account } = tab(auth, "https://game.test/?error_code=email_exists", pending({ provider: "discord" }));
+    expect(await account.finishSignIn()).toBe(true);
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({ provider: "discord", options: back });
+  });
+
+  it("does not take away or rename a page that has opened without waiting for it", async () => {
+    const auth = client({ getSession: vi.fn(async () => session("guest")) });
+    const away = tab(auth, "https://game.test/?error_code=identity_already_exists", pending({ provider: "google" }));
+    expect(await away.account.finishSignIn(() => true)).toBe(false);
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+    const named = client({ exchangeCodeForSession: vi.fn(async () => session("in", { ...google, user_metadata: { smash_name: "Ann" } })) });
+    const late = tab(named, "https://game.test/?code=abc", pending({ provider: "google", offer: "CODE" }), "Player123");
+    expect(await late.account.finishSignIn(() => true)).toBe(false);
+    expect(late.state.name).toBe("Player123");
+    // Signed in all the same: the guest's matches are brought along.
+    expect(late.calls).toEqual([["take_history", "Bearer in", { code: "CODE" }]]);
+  });
+
   it("finishes the sign-in it went for, and puts the player's name on the account", async () => {
     const auth = client({ getSession: vi.fn(async () => session("in", google)) });
     const { account, state } = tab(auth, "https://game.test/?code=abc", pending({ provider: "google" }));

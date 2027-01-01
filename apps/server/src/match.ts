@@ -74,6 +74,7 @@ export class ServerMatch {
     readonly config: OnlineMatchConfig,
     players: ReadonlyMap<string, { slot: number; link: MatchPlayerLink }>,
     private readonly onOver: () => void = () => {},
+    private readonly onBegin: () => void = () => {},
   ) {
     this.host = new MatchHost(config);
     for (const [id, { slot, link }] of players) {
@@ -229,11 +230,11 @@ export class ServerMatch {
 
   /**
    * Whose fault it is that `leaver` ends the fight. A player who leaves one paused for somebody absent did not end it:
-   * the absent did.
+   * the absent did. Somebody whose page has been loading longer than the fight waits for it is not waited for any more.
    */
   private whoLeft(leaver: string): number[] {
     const seats = [...this.seats.values()];
-    const absent = seats.filter((s) => s.state !== "on");
+    const absent = seats.filter((s) => s.state === "away" || (s.state === "reloading" && s.reloadingFor < RELOAD_WAIT_S));
     if (absent.length === 0) return [this.seats.get(leaver)!.slot];
     return absent.length === seats.length && seats.length > 1 ? [] : absent.map((s) => s.slot);
   }
@@ -274,6 +275,7 @@ export class ServerMatch {
   private begin(): void {
     if (this.phase !== "loading") return;
     this.phase = "running";
+    this.onBegin();
     // A page still loading gets its go when it has loaded (`loaded`).
     for (const seat of this.seats.values()) if (seat.state === "on") seat.link.sendGo(this.config.matchId);
     // A player who dropped on the loading screen: the fight starts paused for it.
