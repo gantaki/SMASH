@@ -21,6 +21,7 @@ part of the client and the server lives. The rules that hold it together are the
 | Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
 | Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
 | Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt, on four shared vCPUs, that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md), [ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
+| Accounts, match history | **Supabase** (Auth, Postgres) | Matches written by the game server only ([ADR 0068](adr/0068-accounts-and-match-history.md)); Google and Discord sign-in ([ADR 0069](adr/0069-signing-in.md)). |
 | Desktop (later) | Tauri or Electron | Only if Steam becomes a goal. |
 
 ## Simulation core
@@ -118,7 +119,7 @@ Paths are under `apps/client/src/`.
 - **`game/`**: `Game.ts` runs one match (vs bots, online, training range, the menu's demo): the fixed-tick loop, input
   (`KEY_SLOTS`), loading. `MatchInput.ts` turns keys and mouse into a `PlayerInput`; `MatchClock.ts` and
   `simTicker.ts` keep the clocks (an online sim keeps ticking in a hidden tab). `Hud.ts` is the HUD: a card over the
-  slot the pointer rests on, the whole kit while Tab is held; the slots are the only part that takes the pointer,
+  slot the pointer rests on (its details while Alt is held), the match score while Tab is (`scoreBoard.ts`); the slots are the only part that takes the pointer,
   and a click on one is never a press. `NetMeter.ts`: network readout; `kitTuning.ts`: the range's live kit table.
 - **`game/render/`**: `GameView.ts` owns a match's scene and maps events to effects and sounds; `stage.ts` is the one
   renderer, `arenaWarmup.ts` compiles every arena on the title screen ([`PERFORMANCE.md`](PERFORMANCE.md)).
@@ -188,6 +189,13 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
   unordered, commands never resent and snapshots dropped after 150 ms (ADR 0063, ADR 0064), or on the WebSocket until
   they open or where they never do. The HUD tags the path (UDP, TCP, P2P). `bench/lossbench.ts` runs a match through a
   lossy UDP proxy and measures what the player sees.
+- **Accounts and the match history** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a player shows its account's
+  token (`auth`), checked with Supabase while it plays (`accounts.ts`); a match that is over becomes a `MatchResult`
+  (`results.ts`: who won, who left, each champion's count) and is written by `record_match`. No fight waits for either.
+  Each player's mastery ([ADR 0070](adr/0070-champion-mastery.md)) is asked for once its account is known
+  (`champions_played`), grown by each match and sent to the room.
+  The client's side is `apps/client/src/account/`, `ui/Profile.tsx` and `ui/Mastery.tsx`; the schema is `supabase/migrations`. Off without
+  `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 - **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
 - **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard
   `tools/grafana/smash-server.json`.
@@ -263,6 +271,7 @@ docs/
   ART_STYLE.md MODELS.md VFX_GUIDE.md PERFORMANCE.md WRITING.md
   BATTLERITE_REFERENCE.md BATTLERITE_FEEL.md
   adr/                 architecture decision records
+supabase/        the database: accounts' match history (migrations)
 prototype/       single-file prototype (reference for feel and numbers)
 scripts/         bot batch, smoke run, static copy, prototype server
 tools/           Blender, model packing, small portraits, perf, sfx, voice, i18n, Grafana, VFX preview

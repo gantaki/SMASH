@@ -81,7 +81,7 @@ export const NARRATIVE_WORDS: readonly RegExp[] = [
 /** An ability's description fits four lines of the menu's ability panel with its name and cost in front (measured: 166 characters take at most four): plain text, at most this long. */
 export const DESCRIPTION_MAX_LENGTH = 170;
 
-/** A line of an ability's details (the kit sheet on Tab) is one rule: plain text, at most this long, and at most this many lines a button. */
+/** A line of an ability's details (the card with Alt held, the menu's kit sheet) is one rule: plain text, at most this long, and at most this many lines a button. */
 export const DETAIL_MAX_LENGTH = 150;
 export const DETAILS_MAX_LINES = 5;
 

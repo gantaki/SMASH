@@ -63,6 +63,9 @@ export type RangeCommand = TrainingCommand | { t: "toggleBasicTelegraphs" };
 /** The match score as the end screen shows it (docs/GAME_DESIGN.md §2 "Match score"). */
 export interface MatchSummary {
   playerNames?: readonly (string | null)[];
+  /** Online: which match it was, and each player's mastery of its champion as it began (ADR 0070). */
+  matchId?: number;
+  levels?: readonly (number | null)[];
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */
   rounds: (0 | 1 | -1)[];
@@ -143,6 +146,8 @@ export class Game {
   private readonly controls: MatchInput;
   /** Shift as the last keyboard or pointer event reported it (for the HUD: the slots that would play their EX version). */
   private exHeld = false;
+  /** Alt is down: the card over a hovered slot says its details (Hud). */
+  private altHeld = false;
   private readonly mouse = { x: innerWidth / 2, y: innerHeight / 2 };
   private aim = { x: 0, z: 0 };
   private raf = 0;
@@ -222,6 +227,8 @@ export class Game {
       mode === "demo" ? null : opts.audio,
       { message: (text, seconds, big) => this.hud?.message(text, seconds, big) },
       mode === "demo" ? null : opts.voice,
+      false,
+      opts.online?.levels,
     );
     this.view.orbit = mode === "demo";
     if (this.hud) this.hud.onPreview = (id) => this.view.previewReach(id);
@@ -352,6 +359,7 @@ export class Game {
       if (isTextField(e.target) || !this.begun) return;
       const k = e.code;
       this.exHeld = e.shiftKey;
+      this.altHeld = e.altKey;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
         if (k === "KeyN" && !e.repeat) this.opts.audio.toggleMusic();
@@ -363,12 +371,16 @@ export class Game {
         if (k === "KeyN") return this.opts.audio.toggleMusic();
       }
       if (this.controls.menuOpen) return;
-      if (k === "KeyF" && (e.ctrlKey || e.metaKey || e.altKey)) return;
+      if (k === "KeyF" && (e.ctrlKey || e.metaKey)) return;
+      // Alt held over a slot reads its details, and the fight goes on meanwhile: Alt alone would open the browser's menu
+      // bar, and Alt with a key played is often the browser's own (Alt+D, Alt+F, Alt+Left).
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^(Alt|Key|Digit|Arrow)/.test(k)) e.preventDefault();
+      if (k === "AltLeft" || k === "AltRight") return;
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
-      // Tab held: the whole kit over the slots (Hud.showKit), not the browser's focus going round the page.
+      // Tab held: the match score (Hud.showScore), not the browser's focus going round the page.
       if (k === "Tab") {
         e.preventDefault();
-        this.hud?.showKit(true);
+        this.hud?.showScore(true);
         return;
       }
       if (e.repeat) {
@@ -381,15 +393,19 @@ export class Game {
     });
     this.listen(window, "keyup", (e) => {
       this.controls.keyUp(e.code);
-      if (e.code === "Tab") this.hud?.showKit(false);
+      if (e.code === "Tab") this.hud?.showScore(false);
+      // The browser's menu bar opens on Alt's release.
+      if (/^Alt/.test(e.code) && this.begun && !isTextField(e.target)) e.preventDefault();
       this.exHeld = e.shiftKey;
+      this.altHeld = e.altKey;
     });
     // Opening the chat lets go of everything held: the keys typed next will not reach the game to release them.
     this.listen(window, "focusin", (e) => {
       if (!isTextField(e.target)) return;
       this.controls.clear();
       this.exHeld = false;
-      this.hud?.showKit(false);
+      this.altHeld = false;
+      this.hud?.showScore(false);
     });
     // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
     // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
@@ -400,6 +416,7 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
+      this.altHeld = e.altKey;
       this.controls.pointer(e.buttons, this.begun && e.target === canvas, undefined, e.shiftKey);
     });
     // On the window, so a button pressed over the interface is known to be down and dragging it onto the arena is no press.
@@ -409,6 +426,7 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
+      this.altHeld = e.altKey;
       this.controls.pointer(e.buttons, this.begun && e.target === canvas, e.button, e.shiftKey);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
@@ -423,7 +441,6 @@ export class Game {
     // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
-      if (this.hud?.scrollKit(e.deltaY, e.deltaMode)) return;
       if (!this.isPaused) this.view.wheel(e.deltaY, e.deltaMode);
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
@@ -431,7 +448,8 @@ export class Game {
     this.listen(window, "blur", () => {
       this.controls.clear();
       this.exHeld = false;
-      this.hud?.showKit(false);
+      this.altHeld = false;
+      this.hud?.showScore(false);
       if (this.opts.mode !== "online" && this.state.phase !== "matchEnd") this.setPaused(true);
     });
   }
@@ -442,7 +460,7 @@ export class Game {
 
   setPaused(paused: boolean): void {
     if (this.opts.mode === "demo" || !this.begun || this.state.phase === "matchEnd" || this.isPaused === paused) return;
-    if (paused) this.hud?.showKit(false);
+    if (paused) this.hud?.showScore(false);
     this.controls.setMenuOpen(paused);
     this.opts.onPause?.(paused);
     this.dimMusic();
@@ -490,7 +508,7 @@ export class Game {
     if (auth.phase === "matchEnd" && this.opts.mode !== "demo" && !this.resultShown) {
       this.resultShown = true;
       this.opts.audio.stopMusic(this);
-      this.opts.onMatchEnd?.(auth.winner === this.viewerTeam, [...auth.score], { playerNames: this.opts.online?.playerNames, rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+      this.opts.onMatchEnd?.(auth.winner === this.viewerTeam, [...auth.score], { playerNames: this.opts.online?.playerNames, matchId: this.opts.online?.matchId, levels: this.opts.online?.levels, rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
     }
     if (this.opts.mode !== "training") return;
     const dummy = championOfSlot(this.state, 1);
@@ -546,7 +564,7 @@ export class Game {
     // The keys held move the camera in free look (GameView.setPan); the sim ignores a fallen champion's walk.
     this.view.setPan(this.opts.mode === "demo" ? { x: 0, z: 0 } : this.controls.moveDir(this.view.turned));
     this.view.render(this.state, paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
-    this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
+    this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld, !this.controls.menuOpen && this.altHeld);
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
       this.statsTimer = 0.25;

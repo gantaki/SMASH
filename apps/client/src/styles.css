@@ -747,62 +747,163 @@ body:has(.training.wide) .hud.spar .team.foe {
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* Tab held: the match score so far beside each frame, toward the middle of the screen (Hud.frameStats). */
-.frame .fst {
-  position: absolute;
-  top: 17px;
+/* Tab held: the match score in the middle of the screen (scoreBoard.ts). Each row is two halves that mirror each other
+   out from the figure's name: the bar, cut by champion, then the team's sum. */
+/* The viewer's own parts are at full colour (`own`); everyone else's are the same colour worn down, not see-through, so
+   the ink numbers on them read as well. The head's names and frames follow. */
+.sb-bar span,
+.sb-who {
+  --p: color-mix(in srgb, var(--c) 48%, #94806a);
+}
+.sb-bar span.own,
+.sb-who.me,
+.sb-who[aria-pressed="true"] {
+  --p: var(--c);
+}
+.sb-bar span:not(.own) img,
+.sb-who:not(.me):not([aria-pressed="true"]) img {
+  filter: saturate(0.6) brightness(0.85);
+}
+.score-board {
+  --track: clamp(96px, 24vw, 330px);
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: rgba(43, 26, 17, 0.95);
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--outline);
+  animation: board-in 0.1s ease-out;
+}
+.score-board[hidden] {
   display: none;
-  width: 128px;
-  padding: 6px 9px 7px;
-  border-radius: 10px;
-  background: rgba(16, 10, 7, 0.9);
-  box-shadow:
-    0 0 0 1.5px var(--line),
-    0 0 0 3px var(--outline),
-    0 6px 18px rgba(0, 0, 0, 0.5);
-  font: 400 11px/1.25 Rubik, sans-serif;
+}
+@keyframes board-in {
+  from {
+    opacity: 0;
+  }
+}
+.sb-head,
+.sb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}
+.sb-head {
+  gap: 92px;
+  min-height: 50px;
+  background: #1d120b;
+  border-bottom: 2.5px solid var(--outline);
+}
+.sb-row {
+  height: 46px;
+}
+.sb-row + .sb-row {
+  border-top: 1px solid var(--line);
+}
+.sb-row.total {
+  border-top: 2.5px solid var(--outline);
+}
+.sb-row > small {
+  flex: none;
+  width: 92px;
+  text-align: center;
+  font: 600 14px/1.2 Rubik, sans-serif;
   color: var(--soft);
+}
+.sb-half {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(var(--track) + 86px);
+}
+.sb-row .sb-half.foe,
+.sb-head .sb-half.me {
+  flex-direction: row-reverse;
+}
+.sb-track {
+  display: flex;
+  width: var(--track);
+}
+.sb-half.me .sb-track {
+  justify-content: flex-end;
+}
+.sb-bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  min-width: min-content;
+}
+.sb-half.me .sb-bar {
+  flex-direction: row-reverse;
+}
+/* A part is never narrower than its number, so the smallest share can still be read. */
+.sb-bar span {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: min-content;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--p);
+  font: 700 13px/1 Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #1a0f0a;
+}
+.sb-bar img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+.sb-sum {
+  width: 76px;
+  font: 400 20px/1 "Russo One", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--ink);
+}
+.sb-half.foe .sb-sum {
   text-align: left;
 }
-.hud.kit-open .frame .fst {
-  display: block;
+.sb-sum.lead {
+  color: var(--gold);
 }
-.hud .team.me .fst {
-  left: calc(100% + 10px);
-}
-.hud .team.foe .fst {
-  right: calc(100% + 10px);
-}
-.fs-score {
+.sb-who {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 6px;
-  margin-bottom: 3px;
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 222, 176, 0.12);
 }
-.fs-score b {
-  font: 400 20px/1 "Russo One", sans-serif;
-  color: var(--hc);
-  font-variant-numeric: tabular-nums;
+.sb-who img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--outline);
+  border-radius: 7px;
+  box-shadow: 0 0 0 1.5px var(--p);
 }
-.fs-score small,
-.fs-row small {
-  font: 600 10px/1.4 Rubik, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.sb-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 14px/1.2 Rubik, sans-serif;
+  color: var(--p);
+}
+.sb-who i {
+  font: 400 12px/1.2 Rubik, sans-serif;
   color: var(--mut);
 }
-.fs-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-}
-.fs-row b {
-  color: var(--ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* A narrow window: the faces alone say who is who. */
+@media (max-width: 900px) {
+  .score-board .sb-who b {
+    display: none;
+  }
 }
 /* Down in a fight: how to move the camera that is now the viewer's own (GameView free look). */
 .hud .free-look {
@@ -819,7 +920,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   white-space: nowrap;
 }
 .hud .free-look[hidden],
-.hud.kit-open .free-look {
+.hud.score-open .free-look {
   display: none;
 }
 /* Team fights: each team's health as a whole, beside its round wins. */
@@ -1610,7 +1711,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: var(--gold);
 }
 
-/* ---------- what a button does: the card over a slot, the kit sheet on Tab (Hud.ts, ui/abilityText.ts) ---------- */
+/* ---------- what a button does: the card over a slot (Hud.ts, ui/abilityText.ts), the menu's kit sheet (ui/KitSheet.tsx) ---------- */
 /* The slots take the pointer; the rest of the HUD lets it through to the arena. */
 .hud .slot {
   pointer-events: auto;
@@ -1716,20 +1817,39 @@ body:has(.training.wide) .hud.spar .team.foe {
 .tip-ex .tip-head .ab-name {
   color: var(--ink);
 }
-/* The whole kit, held on Tab, over the slots. */
+/* Alt held: the details of the button and of its EX, in a wider card. */
+.tip-full {
+  display: none;
+  margin-top: 5px;
+}
+.tip.full .tip-full {
+  display: block;
+}
+.tip.full {
+  width: min(600px, calc(100vw - 24px));
+  font-size: 13px;
+}
+.tip .tip-more {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1;
+  text-align: right;
+  color: var(--mut);
+}
+.tip-more kbd {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+.tip.full .tip-more {
+  display: none;
+}
+/* The whole kit, in the menu. */
 .kit-sheet {
-  left: 50%;
-  /* Clear of the slots and the cost plates over the ultimate's. */
-  bottom: 142px;
-  transform: translateX(-50%);
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100dvh - 214px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 10px 12px;
   border-radius: 14px;
   background: rgba(16, 10, 7, 0.93);
-  font: 400 12.5px/1.38 Rubik, sans-serif;
+  font-family: Rubik, sans-serif;
 }
 .kit-sheet h4 {
   display: flex;
@@ -1747,14 +1867,6 @@ body:has(.training.wide) .hud.spar .team.foe {
   align-items: start;
   padding: 5px 2px;
   border-top: 1px solid rgba(255, 222, 176, 0.08);
-}
-.ks-cols > div:first-child > .ks-row:first-child {
-  border-top: 0;
-}
-@media (min-width: 1161px) {
-  .ks-cols > div > .ks-row:first-child {
-    border-top: 0;
-  }
 }
 .kit-sheet h4 + .ks-row {
   border-top: 0;
@@ -1803,7 +1915,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .ks-row .ab-cost {
   font-size: 11px;
 }
-.kit-sheet .ks-more {
+.ks-more {
   margin: 3px 0 0;
   padding: 0 0 0 13px;
   list-style: none;
@@ -1826,105 +1938,12 @@ body:has(.training.wide) .hud.spar .team.foe {
   font-size: 11px;
   color: var(--mut);
 }
-/* A whole kit with its details is long: two columns wherever they fit between the teams' scores, and the wheel scrolls
-   what is still too tall (Hud.scrollKit). */
-.kit-sheet:not(.scrolls) .ks-wheel {
-  display: none;
-}
-@media (min-width: 1161px) {
-  .hud .kit-sheet {
-    width: min(1120px, calc(100vw - 510px));
-  }
-  .ks-cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 22px;
-  }
-}
-/* Shift held with Tab: a button with an EX version shows it in place of the plain one. */
-.ks-ex,
-.kit-sheet.ex-on .has-ex .ks-base {
-  display: none;
-}
-.kit-sheet.ex-on .has-ex .ks-ex {
-  display: block;
-}
-/* A short screen: the name runs into its text, as in the menu's panel, so a whole kit still fits over the slots. */
-/* While Tab is held, give the sheet and the scoreboard the full arena width. */
-body:has(.hud.kit-open) .training {
+/* While the score is up, give it and the frames the full arena width. */
+body:has(.hud.score-open) .training {
   visibility: hidden;
 }
-body:has(.training) .hud.spar.kit-open .team.foe {
+body:has(.training) .hud.spar.score-open .team.foe {
   right: 16px;
-}
-@media (max-width: 1160px) {
-  .hud.kit-open .frame {
-    width: 118px;
-  }
-  .hud.kit-open .frame .face {
-    display: none;
-  }
-  .hud.kit-open .frame .fst {
-    position: static;
-    width: 100%;
-    padding: 4px 6px;
-    margin-top: 3px;
-  }
-  .hud.kit-open .frame .st {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-  }
-  .kit-sheet {
-    width: min(640px, calc(100vw - 298px));
-  }
-}
-@media (max-width: 640px) {
-  .hud.kit-open .team {
-    visibility: hidden;
-  }
-  .kit-sheet {
-    width: calc(100vw - 32px);
-  }
-}
-@media (max-height: 820px), (max-width: 1160px) {
-  .hud .kit-sheet {
-    font-size: 11.5px;
-    line-height: 1.32;
-  }
-  .ks-row {
-    padding: 3px 2px;
-  }
-  .ks-row p {
-    display: inline;
-  }
-  .ks-row p::before {
-    content: " — ";
-  }
-}
-/* Keep the pointer on the arena unless a small window may need the scrollable sheet. */
-@media (max-height: 599px), (max-width: 799px) {
-  .kit-sheet {
-    pointer-events: auto;
-  }
-}
-@media (max-height: 665px) {
-  .kit-sheet {
-    line-height: 1.23;
-    padding: 6px 8px;
-    bottom: 138px;
-    max-height: calc(100dvh - 204px);
-  }
-  .ks-row {
-    padding: 2px;
-    gap: 8px;
-    grid-template-columns: 30px 1fr;
-  }
-  .ks-icon {
-    width: 30px;
-    height: 30px;
-  }
 }
 .hud .top,
 .hud .dock {
@@ -2059,7 +2078,7 @@ body:has(.training) .hud.spar.kit-open .team.foe {
 }
 .end-body {
   position: relative;
-  width: min(720px, 100%);
+  width: min(800px, 100%);
   text-align: center;
 }
 .end-title {
@@ -2165,8 +2184,8 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   text-align: left;
 }
 
-/* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
-   with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
+/* The match score: the views, then the board of Tab (`.sb-*`, above) across the whole column, its head a darker band
+   with a card a champion. */
 .score-views {
   flex-wrap: wrap;
   display: flex;
@@ -2191,163 +2210,205 @@ body:has(.training) .hud.spar.kit-open .team.foe {
   border-color: var(--gold);
   background: var(--outline);
 }
-.score-scroll {
-  overflow-x: auto;
+.score-bars {
+  overflow: hidden;
   background: rgba(43, 26, 17, 0.94);
   border: 2.5px solid var(--outline);
   border-radius: 12px;
   box-shadow: 0 4px 0 var(--outline);
 }
-.score-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+/* As tall with three rows as with five: what stands over and under the board does not move from view to view. */
+.score-bars .sb-rows {
+  --row: 46px;
+  display: grid;
+  grid-auto-rows: 1fr;
+  height: calc(5 * var(--row));
 }
-.score-table th {
-  padding: 9px 8px;
-  background: #1d120b;
-  border-bottom: 2.5px solid var(--outline);
-  font-size: 11px;
+.score-bars .sb-row {
+  height: auto;
+}
+.score-bars .sb-half {
+  flex: 1 1 0;
+  width: auto;
+}
+.score-bars .sb-track {
+  flex: 1 1 0;
+  width: auto;
+}
+.score-bars .sb-sum {
+  width: 66px;
+}
+.score-bars .sb-row > small {
+  width: 104px;
+  font-size: 13px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.score-bars .sb-row > small[title] {
+  cursor: help;
+}
+.score-bars .sb-bar span {
+  transition: opacity 0.12s;
+}
+.score-bars .sb-bar span[data-dim="true"] {
+  opacity: 0.3;
+}
+/* A rate: every champion has the same place, filled from the middle out as far as its rate. */
+.score-bars .sb-bar.rates span {
+  --done: color-mix(in srgb, var(--p) 54%, #1d120b);
+  background: linear-gradient(to right, var(--done) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
+  color: var(--ink);
+}
+/* At full colour the number lies half on the fill, half off it: it is inked round. */
+.score-bars .sb-bar.rates span.own {
+  --done: var(--c);
+  color: #fff;
+  -webkit-text-stroke: 3px var(--outline);
+  paint-order: stroke fill;
+}
+.score-bars .sb-bar.rates span.own small {
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mut);
+  color: #fff;
 }
-.score-table th:first-child {
-  text-align: left;
-  padding-left: 14px;
+.score-bars .me .sb-bar.rates span {
+  background-image: linear-gradient(to left, var(--done) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
 }
-.score-table th:last-child,
-.score-table td:last-child {
-  padding-right: 12px;
-}
-.score-table td {
-  padding: 8px;
-  white-space: nowrap;
-  border-top: 1px solid var(--line);
+.sb-bar.rates small {
+  font: 400 11.5px/1 Rubik, sans-serif;
   color: var(--soft);
 }
-.score-table tbody tr:first-child td {
-  border-top: 0;
+.score-bars .sb-head {
+  gap: 20px;
+  align-items: stretch;
+  padding: 6px 14px;
 }
-.score-table tbody + tbody tr:first-child td {
-  border-top: 2.5px solid var(--outline);
+.score-bars .sb-head .sb-half {
+  gap: 4px;
+  align-items: stretch;
 }
-.score-table td:first-child {
-  text-align: left;
-  padding-left: 0;
-}
-.score-table tbody.ally td:first-child {
-  box-shadow: inset 5px 0 0 var(--ally);
-}
-.score-table tbody.enemy td:first-child {
-  box-shadow: inset 5px 0 0 var(--foe);
-}
-.score-table tr.me td {
-  background-color: rgba(255, 222, 176, 0.07);
-}
-.score-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-button.score-who {
-  width: 100%;
-  font: inherit;
-  font-weight: 600;
+.score-bars .sb-who {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 150px;
+  padding: 6px 4px;
   border: 0;
-  padding-block: 0;
+  border-radius: 8px;
   background: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.score-table tbody tr:hover td {
-  cursor: pointer;
-  background-color: #55341c;
-}
-.score-table tr[data-marked="true"] td {
-  background-color: #51311e;
-  color: var(--ink);
-}
-.score-who[aria-pressed="true"] .score-face { outline: 2px solid var(--gold); }
-.score-who small { color: var(--mut); font-weight: 400; }
-.score-rate {
-  display: inline-flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 94px;
-}
-.score-rate small { color: var(--soft); font-weight: 400; }
-.score-who i {
-  font-style: normal;
-  font-weight: 400;
-  font-size: 12px;
+  font: 400 12px/1.25 Rubik, sans-serif;
   color: var(--mut);
+  cursor: pointer;
 }
-.score-face {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 7px;
+.score-bars .sb-who.me {
+  background: rgba(255, 222, 176, 0.07);
+}
+.score-bars .sb-who:hover,
+.score-bars .sb-who[aria-pressed="true"] {
+  background: #51311e;
+}
+.score-bars .sb-who > * {
+  max-width: 100%;
   overflow: hidden;
-  border: 2px solid var(--outline);
-  box-shadow: 0 0 0 1.5px var(--c);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.score-face img {
-  width: 100%;
-  height: 100%;
+.score-bars .sb-who > b {
   display: block;
 }
-.score-table .mvp {
+.score-bars .sb-who .sb-face {
+  position: relative;
+  overflow: visible;
+  margin-bottom: 4px;
+}
+.sb-face img {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.sb-who[aria-pressed="true"] .sb-face img {
+  box-shadow: 0 0 0 2.5px var(--gold);
+}
+.sb-name,
+.score-bars .sb-kd b {
+  color: var(--ink);
+}
+.score-bars .sb-kd b {
+  font: 600 12px/1.25 Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.score-bars .mvp {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 7px;
+  padding: 1px 5px;
+  border-radius: 6px;
   border: 2px solid var(--outline);
-  box-shadow: 0 2px 0 var(--outline);
   background: var(--gold);
+  font: 700 10px/1.2 Rubik, sans-serif;
   color: var(--bg);
 }
-.score-table .mvp svg {
-  width: 12px;
-  height: 8px;
+.score-bars .mvp svg {
+  width: 11px;
+  height: 7px;
   fill: currentColor;
 }
-.score-total {
-  font-weight: 700;
+/* A phone: the figure's name over the row, between the two sums, and the bars under them, half the width each. */
+@media (max-width: 620px) {
+  .score-bars .sb-rows {
+    --row: 54px;
+  }
+  .score-bars .sb-kd > span {
+    display: none;
+  }
+  .score-bars .sb-row {
+    position: relative;
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .score-bars .sb-row > small {
+    position: absolute;
+    top: calc(50% - 22px);
+    left: 50%;
+    width: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .score-bars .sb-row .sb-half {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .score-bars .sb-row .sb-sum {
+    width: auto;
+    font-size: 16px;
+    text-align: left;
+  }
+  .score-bars .sb-row .foe .sb-sum {
+    text-align: right;
+  }
+  .score-bars .sb-track {
+    flex: none;
+  }
+  .score-bars .sb-bar {
+    height: 22px;
+  }
+  .score-bars .sb-bar span {
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  .score-bars .sb-bar img,
+  .sb-bar.rates small {
+    display: none;
+  }
+  .score-bars .sb-head {
+    gap: 8px;
+    padding: 4px;
+  }
 }
-.score-table tbody td:not(:first-child) {
-  background-image: linear-gradient(to left, rgba(255, 225, 182, .10) var(--share), transparent var(--share));
-  background-size: calc(100% - 10px) 70%;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-.score-table tbody td[data-leader="true"] {
-  color: var(--gold);
-  font-weight: 700;
-  background-image: linear-gradient(to left, rgba(255, 185, 50, .21) var(--share), transparent var(--share));
-}
-.score-identity {
-  display: grid;
-  text-align: left;
-  line-height: 1.2;
-}
-.score-identity > * {
-  max-width: 144px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.score-identity span + span { color: var(--soft); font-size: 12px; }
 .end-actions .go {
   display: inline-flex;
   align-items: center;
@@ -2384,8 +2445,10 @@ button.score-who {
   .end-sub {
     margin: 8px 0;
   }
-  .score-table td {
-    padding-block: 5px;
+}
+@media (max-height: 820px) and (min-width: 621px) {
+  .score-bars .sb-rows {
+    --row: 38px;
   }
 }
 @media (max-height: 660px) {
@@ -2417,30 +2480,6 @@ button.score-who {
   }
 }
 @media (max-width: 520px) {
-  .score-table {
-    font-size: 12px;
-  }
-  .score-table th,
-  .score-table td {
-    padding-inline: 4px;
-  }
-  .score-table th:first-child {
-    padding-left: 10px;
-  }
-  .score-table th:last-child,
-  .score-table td:last-child {
-    padding-right: 8px;
-  }
-  .score-who {
-    padding-left: 10px;
-  }
-  .score-table th {
-    letter-spacing: 0;
-    font-size: 10px;
-  }
-  .score-face {
-    display: none;
-  }
   .end-score {
     font-size: 44px;
   }
@@ -2954,6 +2993,9 @@ a,
 }
 .hero-head .eyebrow {
   grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   letter-spacing: 0.04em;
 }
@@ -2981,13 +3023,10 @@ a,
 .kit-sheet.menu-sheet {
   position: absolute;
   z-index: 3;
-  left: auto;
   right: clamp(16px, 3.4vw, 48px);
   top: clamp(72px, 11vh, 112px);
   bottom: clamp(16px, 2.6vw, 40px);
   width: clamp(380px, 33vw, 620px);
-  max-height: none;
-  transform: none;
   pointer-events: auto;
   font-size: 13.5px;
   line-height: 1.42;
@@ -3021,18 +3060,11 @@ a,
   gap: 12px;
   padding: 9px 2px;
 }
-.menu-sheet .ks-row p {
-  display: block;
-}
-.menu-sheet .ks-row p::before {
-  content: none;
-}
 .menu-sheet .ks-icon {
   width: 42px;
   height: 42px;
 }
 .menu-sheet .ks-ex {
-  display: block;
   margin-top: 7px;
   padding-top: 7px;
   border-top: 1px dashed rgba(255, 222, 176, 0.18);
@@ -4473,6 +4505,234 @@ input.tp-value {
   }
 }
 
+/* ---------- mastery (ui/Mastery.tsx) ---------- */
+/* A title is gold wherever its player is named. */
+.title-earned {
+  color: var(--gold) !important;
+}
+/* The level in a ring that fills toward the next one; whole and gold at the last. */
+.mastery-ring {
+  --ring: var(--c, var(--fire));
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background:
+    radial-gradient(circle, var(--plate) 8.5px, transparent 9px),
+    conic-gradient(var(--ring) calc(var(--p) * 360deg), rgba(255, 222, 176, 0.2) 0);
+}
+.mastery-ring b {
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.mastery-ring.full {
+  --ring: var(--gold);
+}
+.mastery-ring.full b {
+  color: var(--gold);
+}
+.mastery-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 10px;
+  color: var(--soft);
+}
+.mastery-gain small {
+  color: var(--mut);
+}
+.mastery-gain.up b {
+  color: var(--gold);
+}
+/* Over a champion's name while a round counts down (Overlay.addChampion): laid above the bar, so nothing moves when it goes. */
+.title-over {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  font: 400 12px/1.2 "Russo One", sans-serif;
+  color: var(--gold);
+  -webkit-text-stroke: 2.5px var(--outline);
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.counting .title-over {
+  display: block;
+}
+
+/* ---------- profile (ui/Profile.tsx) ---------- */
+.panel.profile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  width: min(940px, 100%);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.profile h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile h3 {
+  margin: 18px 0 8px;
+}
+.profile section > h3:first-child {
+  margin-top: 6px;
+}
+.profile-note {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 12px;
+  min-height: 220px;
+  margin: 0;
+  text-align: center;
+  color: var(--mut);
+}
+.profile-note p,
+.profile-empty {
+  margin: 0;
+  color: var(--mut);
+}
+.profile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 28px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.profile-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-right: 8px;
+}
+.profile-sum .tally {
+  font-size: 19px;
+}
+.profile-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+}
+.profile-list li > b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.profile .face {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: var(--plate);
+}
+.profile .face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile .face.gone {
+  opacity: 0.4;
+}
+.profile .tally,
+.profile .rival,
+.match-score {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.profile .tally small {
+  display: inline-block;
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--mut);
+}
+.profile .rival {
+  display: flex;
+  gap: 14px;
+}
+.profile .rival small {
+  color: var(--mut);
+}
+.profile .matches li {
+  box-shadow: inset 4px 0 0 var(--mut);
+  padding-left: 14px;
+}
+.profile .matches li.won {
+  box-shadow: inset 4px 0 0 var(--ally);
+}
+.profile .matches li.lost {
+  box-shadow: inset 4px 0 0 var(--foe);
+}
+.profile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.profile-foot .row {
+  flex: none;
+  margin-top: 0;
+}
+.profile-foot .pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.match-what {
+  flex: 1;
+  display: grid;
+  line-height: 1.3;
+}
+.match-what small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mut);
+}
+.match-score {
+  min-width: 36px;
+  text-align: center;
+}
+.profile .faces {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+@media (max-width: 760px) {
+  .profile-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .profile-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 /* ---------- settings ---------- */
 .panel.settings {
   width: min(660px, 100%);
@@ -4838,6 +5098,13 @@ input.tp-value {
   font: 400 clamp(15px, 1.6vw, 19px) / 1.1 "Russo One", sans-serif;
   color: var(--ink);
   text-shadow: 0 2px 0 var(--outline);
+}
+.ml-player {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--side) 75%, #fff);
 }
 .ml-fighter small {
   font-size: 12px;
@@ -5959,6 +6226,14 @@ input.tp-value {
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--soft);
+}
+.seat-text > .title-earned {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12px/1.3 Rubik, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .seat.bot .seat-text > span {
   font: 500 12px Rubik, sans-serif;

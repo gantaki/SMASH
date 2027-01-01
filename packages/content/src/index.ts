@@ -27,6 +27,7 @@ export * from "./rich.ts";
 export * from "./links.ts";
 export * from "./immaterial.ts";
 export { score } from "./score.ts";
+export { hasTitle, mastery, masteryLevel, masteryXp, type MasteryLevel, type Played } from "./mastery.ts";
 export { withEx } from "./champions/ex.ts";
 export { ARENA_WALL, BODY_IMPACT, HEALTH_BLOCK, OBSTACLES, arena, healthBlocks, orbHp, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";

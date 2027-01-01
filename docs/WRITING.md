@@ -132,11 +132,12 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 | *Airborne* | *в воздухе* не достать | a jump (ADR 0067): nothing reaches it from the take-off to the landing. Not "неуязвим": that is the status `[invulnerable]` |
 | *Immaterial* on the way / as she fades out | на ходу *бесплотен* / пока исчезает, *бесплотна* | immaterial frames (ADR 0047): said once, where the frames are; an EX with the same frames does not repeat it |
 
-## 9. Details: the kit sheet on Tab
+## 9. Details: Alt in a fight, the kit sheet in the menu
 
 A kit has more rules than its descriptions have room for. A button's `details` (`AbilityCommon.details`, and the
 language's `details` by ability id) are what the description leaves out: up to `DETAILS_MAX_LINES` lines, a rule each,
-shown under the description on the kit sheet: held on Tab in a fight, opened with Tab over the portrait in the menu.
+shown under the description: in a fight on the card over a slot while Alt is held, in the menu on the kit sheet that Tab
+opens over the portrait.
 
 - **A rule the player can use**, most useful first: what happens to R's thing, to an ally, to the orb; what it does when
   it hits nobody, a wall, wood; what ends it, what does not; a limit; what it does *not* do where a player would guess

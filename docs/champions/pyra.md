@@ -62,7 +62,12 @@ What crossing her own Firewall does (only her shots and her own Wisp; an ally's 
 
 ## Look
 
-Model `assets/characters/pyra.glb`. Spine flashes where she casts and where a bolt lands, and where she blinks out and
+Model `assets/characters/pyra.glb`: four-view Tripo body with the Mixamo preset, 16,427 triangles without
+decimation, and a separate 1,964-triangle staff rigidly fitted to the left hand. The colour map is atlased for the
+toon renderer. Her own idle, walk, run and flinch are retargeted onto the new rig with planted feet and a staff
+carry. Seven spells are hand-keyed in `tools/blender/pyra_clips.py`: the Bolt snaps forward, Fireball gathers into
+a cupped palm and pushes out, Firewall sweeps sideways, Blink folds into a crouch, Flame Shield opens in a broad
+burst, Wisp flicks away and Meteor rises overhead before a downward cast. Spine flashes where she casts and where a bolt lands, and where she blinks out and
 in (`pyra_fx`). In code: the bolt and the Fireball in flight with ribbons of flame, the ball gathered in her hand and
 its blast cooling over cracks (`render/vfx/FireShots.ts`); three ribbons of fire braided along a Blink
 (`BlinkTrail.ts`); a ring of low flames and a shell of heat for Flame Shield (`FlameShield.ts`); a white-hot fissure

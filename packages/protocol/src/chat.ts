@@ -27,12 +27,14 @@ export const CHAT_REFILL_MS = 800;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 /** Invisible characters (zero-width, bidi overrides and isolates, word joiners, BOM): removed. */
 const INVISIBLE = /[­؜᠎​-‏‪-‮⁠-⁯﻿]/g;
+/** Half of a two-unit character, alone: text no database or JSON reader has to take. */
+const HALF = /\p{Surrogate}/gu;
 
 /** One line of visible text, cut to `max` characters: invisible characters go, control characters and line breaks
  * become spaces, runs of spaces collapse, the ends are trimmed. */
 export function sanitizeChatText(raw: unknown, max = CHAT_MAX_LENGTH): string {
   if (typeof raw !== "string") return "";
-  const flat = raw.replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+  const flat = raw.replace(HALF, "").replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
   return [...flat].slice(0, max).join("").trimEnd();
 }
 

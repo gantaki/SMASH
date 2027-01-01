@@ -2436,6 +2436,15 @@ CLIPS = {
 }
 argv = sys.argv[sys.argv.index("--") + 1 :]
 champion, src, out = argv[0], argv[1], argv[2]
+if champion == "grakk":
+    from pathlib import Path
+    from runpy import run_path
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("grakk_clips.py")))["GRAKK"]
+if champion == "pyra":
+    from pathlib import Path
+    from runpy import run_path
+
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("pyra_clips.py")))["PYRA"]
 if champion == "lune":
     from pathlib import Path
     from runpy import run_path
@@ -2547,6 +2556,12 @@ FINGERS = ("Index", "Middle", "Ring", "Pinky")
 
 
 def fingers(side, spread, curl, point=()):
+    # A spell keyed on a carry pose must not curl fingers a second time over the held fist.
+    if cfg.get("absolute_fingers"):
+        for finger in FINGERS:
+            for j in (1, 2, 3):
+                P[side + "Hand" + finger + str(j)].matrix_basis = Matrix()
+        bpy.context.view_layer.update()
     pn = palm(side) * cfg.get("finger_sign", 1)
     for k, f in enumerate(FINGERS):
         # Index out one way, pinky the other: across the palm, from the middle of the hand.
@@ -2713,6 +2728,13 @@ def set_prop(side, spec, ground):
         print(f"[keys]   head at F {got.dot(F):+.2f} U {got.dot(U):+.2f} side {got.dot(-S if side == 'Right' else S):+.2f}")
 
 
+def set_shield(side, spec):
+    """Turn the hand so the separate shield's vertical axis and front face match the pose."""
+    name = cfg["shield"]
+    r = world(name).to_3x3().normalized()
+    target = frame(vec(spec["dir"], side), vec(spec["face"], side))
+    turn(side + "Hand", target @ frame(r.col[1], r.col[2]).transposed())
+
 def twist_y(m):
     """The twist, in degrees, about its own y (a bone's line) of a turn given as a 3x3 matrix (swing-twist split)."""
     q = m.to_quaternion()
@@ -2848,6 +2870,10 @@ def apply(basis, pose):
             set_prop(side, own["prop"], ground)
             if settle:
                 settle_arm(side, bool(PROP and cfg["prop"].get("straight")))
+        if "shield" in own:
+            set_shield(side, own["shield"])
+            if settle:
+                settle_arm(side, False)
         if "grip" in own:
             set_grip(side, own["grip"], own.get("grip_elbow", {"U": -1}))
     if settle:
@@ -2941,8 +2967,19 @@ if cfg.get("carry"):
                 set_prop(side, own["prop"], g0 - U * g0.dot(U))
                 if cfg.get("settle"):
                     settle_arm(side, bool(cfg["prop"].get("straight")))
-                F, S = F0, S0
                 held = [side + "Arm", side + "ForeArm", hand] + [b.name for b in P[hand].children_recursive if b.name != pbone]
+                if cfg.get("shield"):
+                    other = "Left" if side == "Right" else "Right"
+                    sh = cfg["poses"][c["pose"]][other[0]]
+                    aim(other + "Arm", other + "ForeArm", vec(sh["arm"], other))
+                    aim(other + "ForeArm", other + "Hand", vec(sh["forearm"], other))
+                    fingers(other, sh.get("spread", 0), sh.get("curl", 0))
+                    set_shield(other, sh["shield"])
+                    if cfg.get("settle"):
+                        settle_arm(other, False)
+                    oh = other + "Hand"
+                    held += [other + "Arm", other + "ForeArm", oh] + [b.name for b in P[oh].children_recursive if b.name != cfg["shield"]]
+                F, S = F0, S0
             else:
                 d = (hf * c["dir"].get("F", 0) + U * c["dir"].get("U", 0) + o * c["dir"].get("O", 0)).normalized()
                 cur = (MW @ P[pbone].tail - MW @ P[pbone].head).normalized()

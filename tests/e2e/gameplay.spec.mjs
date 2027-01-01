@@ -37,11 +37,22 @@ test("an online tick samples a new pointer position and the pause menu receives 
     canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 2, buttons: 2, clientX: 90, clientY: 40 }));
     game.pump(performance.now());
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Digit5" }));
+    // Alt is the card's details key: the browser's menu bar stays shut, and the keys played with it held still play.
+    const key = (type, code, altKey) => {
+      const event = new KeyboardEvent(type, { code, altKey, cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const alt = [key("keydown", "AltLeft", true), game.altHeld, key("keydown", "KeyD", true), game.controls.moveDir().x !== 0, key("keyup", "AltLeft", false), game.altHeld];
+    key("keydown", "Tab", false);
+    const score = [!document.querySelector(".score-board").hidden];
+    key("keyup", "Tab", false);
+    score.push(!document.querySelector(".score-board").hidden);
     game.setPaused(true);
     document.querySelector("#resume").focus();
-    return { aim: packet.aim, press: packet.press, resets, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
+    return { alt, score, aim: packet.aim, press: packet.press, resets, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
   });
-  expect(result).toEqual({ aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, primed: true });
+  expect(result).toEqual({ alt: [true, true, true, true, true, false], score: [true, false], aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, primed: true });
   await page.keyboard.press("Tab");
   await expect(page.locator("#settings")).toBeFocused();
 });
@@ -261,7 +272,7 @@ test("a reloaded player's score screen shows its server pick and the next match 
   server.advance(1 / 60);
   server.advance(3);
   await expect(page.getByRole("heading", { name: "Victory" })).toBeVisible();
-  const cells = page.locator(".score-table .me td:not(:first-child)");
+  const cells = page.locator(".sb-row .sb-half.me .sb-sum");
   await page.getByRole("button", { name: "Combat", exact: true }).click();
   await expect(cells).toHaveText(["3", "2", "0", "0"]);
   await page.locator(".end-rounds button").last().click();
@@ -1117,7 +1128,7 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
     const { me, state, hud, ready } = setup("pyra");
     me.hp = 70;
     me.healCap = 108;
-    hud.showKit(true);
+    hud.showScore(true);
     const low = ready(24.9);
     const full = ready(25);
     const hp = root.querySelector(".you .fhp span").textContent;
@@ -1129,7 +1140,7 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
     const reserved = ready(25);
     const spare = ready(50);
     hud.dispose();
-    const closed = !root.classList.contains("kit-open");
+    const closed = !root.classList.contains("score-open");
     const controlled = setup("pyra");
     sim.setStatus(controlled.me, "stun", { time: 0.5, total: 1 });
     const stunned = controlled.ready(25);
@@ -1155,44 +1166,51 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
   });
 });
 
-test("the team score leaves room for the kit sheet on Tab, and the wheel reaches all of it", async ({ page }) => {
-  await page.addStyleTag({ url: "/src/styles.css?direct" });
-  for (const [width, height] of [[1920, 1080], [1366, 768], [1024, 768]]) {
+test("Tab is the score alone and Alt opens the card over a slot, both whole on the screen", async ({ page }) => {
+  for (const [lang, width, height] of ["en", "ru"].flatMap((lang) => [[1920, 1080], [1366, 768], [1280, 720], [1366, 640], [1024, 768]].map((size) => [lang, ...size]))) {
+    await page.evaluate((lang) => localStorage.setItem("smash.lang", lang), lang);
+    await page.goto("/gameplay-fixture");
+    await page.addStyleTag({ url: "/src/styles.css?direct" });
     await page.setViewportSize({ width, height });
-    const clipped = await page.evaluate(async () => {
+    const failures = await page.evaluate(async () => {
       const [{ Hud }, sim, content] = await Promise.all([
         import("/src/game/Hud.ts"), import("/@id/@smash/sim"), import("/@id/@smash/content"),
       ]);
       const root = document.querySelector("#hud");
       root.className = "hud";
-      const failures = [];
+      const bad = [];
+      const box = (selector) => root.querySelector(selector).getBoundingClientRect();
       for (const hero of content.playableChampions) {
         const state = sim.createMatch({ mode: "duel", testGround: true, seed: 22,
           players: [hero.id, "grakk", "tally", "ferro", "trill", "hush"].map((champion) => ({ champion, controller: "human" })) });
         state.phase = "fight";
+        // The widest numbers beside the smallest.
+        state.stats.players.forEach((p, i) => Object.assign(p, { damage: i < 2 ? 1 : 1234, protection: 900, control: i === 2 ? 0.1 : 31.4, kills: 4 }));
         const me = sim.championOfSlot(state, 0);
         const hud = new Hud(root, me, sim.championOfSlot(state, 1), false, true, sim.champions(state));
-        hud.showKit(true);
-        for (const shift of [false, true]) {
-          hud.update(state, me, 1 / 60, shift);
-          const sheet = root.querySelector(".kit-sheet");
-          const bounds = sheet.getBoundingClientRect();
-          // Too tall for the window, it says so in its head and the wheel turns it to its end.
-          const taller = sheet.scrollHeight - sheet.clientHeight;
-          hud.scrollKit(taller + 1, 0);
-          if (Math.abs(sheet.scrollTop - Math.max(0, taller)) > 1 || sheet.scrollWidth > sheet.clientWidth + 1 ||
-              (!shift && taller > 1 && !sheet.classList.contains("scrolls")) ||
-              root.querySelector(".team.me .fst").getBoundingClientRect().right > bounds.left ||
-              root.querySelector(".team.foe .fst").getBoundingClientRect().left < bounds.right) {
-            failures.push([hero.id, shift]);
-          }
+        hud.showScore(true);
+        hud.update(state, me, 1 / 60);
+        const board = box(".score-board");
+        if (board.left < box(".team.me").right || board.right > box(".team.foe").left || board.top < box(".top").bottom || board.bottom > box(".dock").top) bad.push([hero.id, "board"]);
+        for (const part of root.querySelectorAll(".sb-bar span, .sb-sum")) if (part.scrollWidth > part.clientWidth + 1) bad.push([hero.id, part.textContent]);
+        for (const bar of root.querySelectorAll(".sb-bar")) if (bar.getBoundingClientRect().width > bar.parentElement.getBoundingClientRect().width + 1) bad.push([hero.id, "bar"]);
+        hud.showScore(false);
+        for (const slot of root.querySelectorAll(".slot")) {
+          slot.dispatchEvent(new PointerEvent("pointerenter"));
+          const shown = (selector) => [...root.querySelectorAll(selector)].some((el) => el.offsetParent);
+          if (!shown(".tip .tip-more") || shown(".tip .tip-full")) bad.push([hero.id, slot.dataset.slot, "closed"]);
+          hud.update(state, me, 1 / 60, false, true);
+          const tip = box(".tip");
+          if (shown(".tip .tip-more") || !shown(".tip .tip-full")) bad.push([hero.id, slot.dataset.slot, "open"]);
+          if (tip.top < 0 || tip.left < 0 || tip.right > innerWidth) bad.push([hero.id, slot.dataset.slot, Math.round(tip.top)]);
+          hud.update(state, me, 1 / 60);
+          slot.dispatchEvent(new PointerEvent("pointerleave"));
         }
-        hud.showKit(false);
         hud.dispose();
       }
-      return failures;
+      return bad;
     });
-    expect(clipped).toEqual([]);
+    expect(failures, `${lang} ${width}x${height}`).toEqual([]);
   }
 });
 
@@ -1213,8 +1231,8 @@ test("inline comparisons keep highlights across rounds and distinguish misses fr
       defenses: 7, defensesTriggered: 5, ultimateDamage: 233, ultimates: 2, ultimateTargets: 3 });
     const rows = sim.summarizeMatch(state);
     const first = rows.map(row => ({ ...row, basicHits: 0, basicCasts: 2, heavyCasts: 0, heavyHits: 0, defenses: 0, defensesTriggered: 0 }));
-    rows[0].damage = 120;
-    rows[1].damage = 60;
+    rows.find(row => row.slot === 0).damage = 120;
+    rows.find(row => row.slot === 1).damage = 60;
     const summary = { rows, rounds: [0, 0], roundRows: [first, rows], viewerSlot: 0, viewerTeam: 0,
       playerNames: ["Ada", "Max", null, null, null, null] };
     const online = { status: "offline", rematchState: { mine: false, theirs: false } };
@@ -1222,35 +1240,55 @@ test("inline comparisons keep highlights across rounds and distinguish misses fr
       won: true, score: [2, 0], summary, label: "3v3", champion: "hush", online, onlineRole: null, onlineCoop: false,
     }));
   });
-  const players = page.locator("button.score-who");
-  await expect(page.locator(".score-table .me")).toContainText("Ada");
-  await expect(page.locator(".score-table .enemy")).toContainText("Max");
-  await expect(page.locator('.score-table td:nth-child(3)[data-leader="true"]')).toHaveCount(1);
-  await expect(page.locator('.score-table td:nth-child(3)').filter({ hasText: /^60$/ })).toHaveCSS("--share", "50%");
+  const players = page.locator("button.sb-who");
+  const row = (name) => page.locator(`.sb-row[aria-label="${name}"]`);
+  const ada = (name) => row(name).locator('.sb-bar span[data-slot="0"]');
+  await expect(page.locator(".sb-head .sb-half.me")).toContainText("Ada");
+  await expect(page.locator(".sb-head .sb-half.foe")).toContainText("Max");
+  // One bar a team, each cut by champion, the shorter team's half as long, the leading sum in gold; no row of kills.
+  await expect(page.locator(".sb-row > small")).toHaveText(["Урон", "Защита", "Контроль", "Очки"]);
+  await expect(row("Урон").locator(".sb-sum")).toHaveText(["120", "60"]);
+  await expect(row("Урон").locator(".sb-sum.lead")).toHaveText("120");
+  const [mine, theirs] = await Promise.all([".me", ".foe"].map((side) => row("Урон").locator(`${side} .sb-bar`).boundingBox()));
+  expect(theirs.width / mine.width).toBeCloseTo(0.5, 1);
+  // The viewer's own part is at full colour until someone is pressed.
+  const own = page.locator(".sb-row .sb-bar span.own");
+  expect(await own.evaluateAll((parts) => [...new Set(parts.map((part) => part.dataset.slot))])).toEqual(["0"]);
   await players.first().press("Enter");
   await players.last().click();
+  await expect(page.locator('.sb-row .sb-bar span[data-slot="0"]').first()).toHaveAttribute("data-dim", "false");
+  await expect(page.locator('.sb-row .sb-bar span[data-slot="1"]').first()).toHaveAttribute("data-dim", "true");
+  expect(await own.evaluateAll((parts) => parts.some((part) => part.dataset.dim === "true"))).toBe(false);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const tab = name => page.getByRole("button", { name, exact: true });
   await tab("Точность").click();
-  const rates = page.locator(".score-table .me .score-rate");
-  await expect(page.locator(".score-table tbody tr")).toHaveCount(6);
-  await expect(rates.locator("b")).toHaveText(["56%", "78%", "71%"]);
-  await expect(rates.locator("small")).toHaveText(["19/34", "7/9", "5/7"]);
+  await expect(players).toHaveCount(6);
+  for (const [name, text, tries] of [["ЛКМ", "56%", "19/34"], ["ПКМ", "78%", "7/9"], ["Блоки и контратаки", "71%", "5/7"]]) {
+    await expect(ada(name)).toHaveText(`${text} ${tries}`);
+    // Alike for everyone, so the team's rate is the same.
+    await expect(row(name).locator(".sb-sum")).toHaveText([text, text]);
+  }
   await page.locator(".end-rounds button").nth(1).click();
-  await expect(rates.locator("small")).toHaveText("0/2");
-  await expect(rates.locator("b")).toHaveText("0%");
-  await expect(page.locator(".score-table .me td:nth-last-child(-n+2)")).toHaveText(["—", "—"]);
-  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
+  await expect(ada("ЛКМ")).toHaveText("0% 0/2");
+  await expect(ada("ПКМ")).toHaveText(/^—\s*$/);
+  await expect(row("ПКМ").locator(".sb-sum")).toHaveText(["—", "—"]);
+  await expect(page.locator('.sb-who[aria-pressed="true"]')).toHaveCount(2);
   await tab("Сменить героя").click();
-  await expect(page.locator(".score-table")).toBeHidden();
+  await expect(page.locator(".score-bars")).toBeHidden();
   await tab("К счёту").click();
   await expect(tab("Точность")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
-  await expect(rates.locator("small")).toHaveText("0/2");
+  await expect(page.locator('.sb-who[aria-pressed="true"]')).toHaveCount(2);
+  await expect(ada("ЛКМ")).toHaveText("0% 0/2");
   await tab("Ульта").click();
-  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["2", "3", "233", "0"]);
+  await expect(row("Урон").locator(".sb-sum")).toHaveText(["699", "699"]);
+  await expect(ada("Урон")).toHaveText("233");
+  const exit = page.locator(".end-actions button.go");
+  const place = await exit.boundingBox();
   await tab("Действия").click();
-  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["0", "0", "0"]);
+  // Three rows take the room of five: the buttons stay where they are.
+  expect(await exit.boundingBox()).toEqual(place);
+  await expect(page.locator(".sb-row .me .sb-sum")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".sb-bar span")).toHaveCount(0);
   await expect(page.locator(".end-actions button.go")).toHaveText("Реванш");
   await expect(page.locator(".end-actions .end-exit")).toHaveCount(0);
   await expect(page.locator(".end-exit")).toBeVisible();

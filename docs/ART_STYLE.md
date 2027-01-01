@@ -243,13 +243,15 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   at the left edge, a small back-to-menu button above it; on the right the result (title face, gold for a victory, enemy red for a defeat),
   the series score lettered like the title, no plate (each side's digit in its colour, inked strokes), one chip a round
   after a gold **Match** chip (won cyan, lost red, a replayed draw umber; the picked one lifted and ringed in gold, the
-  table shows that round or the whole match). Six tabs select Overview, Combat, Resources, Accuracy, Actions or Ultimate. Pressing a row highlights it across tabs and rounds.
-  The selected tab has a thin gold edge. The table is one inked panel with a darker header band
-  across its top, each team a block under a heavier rule with its colour down the left edge, the viewer's row a shade
-  lighter. Under it **Change champion** (opens the champion picker in the table's place)
+  board shows that round or the whole match). Six tabs select Overview, Combat, Resources, Accuracy, Actions or Ultimate;
+  the selected one has a thin gold edge. The board is the one of Tab in a fight: one inked panel, a darker head with a
+  card a champion (face, name, kills and deaths, player, title; the viewer's a shade lighter), then a row a figure, the
+  teams' bars mirrored out from its name in the champions' own colours with ink numbers (the viewer's at full colour, the others'
+  worn down toward umber), the sums in Russo One, gold for
+  the team ahead. Accuracy's bars are muted places filled from the middle. It is as tall in every view. A pressed
+  champion stays lit and the others dim. Under it **Change champion** (opens the champion picker in the board's place)
   and a wide fire **Rematch** showing the next pick (a question mark for Random), then online readiness.
-  Bars behind the numbers show relative values, or absolute percentages for accuracy. Gold numbers mark column leaders. Below 860 px the portrait goes and the column centres; the table scrolls sideways rather than
-  cut a column.
+  Below 860 px the portrait goes and the column centres; on a phone a row's name and sums stand over its bars.
 - **Not used**: banners, ribbons and laurels behind titles, parchment or stone textures, slanted panels. They were in
   the other directions; a title is its lettering and the ink below it.
 - **Motion**: nothing cuts. A champion swap moves the old portrait out before the new one comes in and cross-fades the arena (never through black);

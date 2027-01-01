@@ -26,6 +26,7 @@
     "models:pack": "node tools/characters/pack.ts"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "1.62.0",
     "@smash/content": "workspace:*",
     "@smash/sim": "workspace:*",
