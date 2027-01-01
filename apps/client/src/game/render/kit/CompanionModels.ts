@@ -75,41 +75,43 @@ class Part {
 }
 
 /** Forged flukes cut from a single outline. Keep the eye at anchorLay's EYE_Y. */
-export function buildAnchor(body: THREE.Group, paint: Paint): THREE.Group {
-  const p = new Part(paint);
-  const crown = new THREE.Shape();
-  crown.moveTo(-0.63, 0.7);
-  crown.quadraticCurveTo(-0.58, 0.08, 0, 0.046);
-  crown.quadraticCurveTo(0.58, 0.08, 0.63, 0.7);
-  crown.lineTo(0.48, 0.7);
-  crown.quadraticCurveTo(0.34, 0.24, 0, 0.26);
-  crown.quadraticCurveTo(-0.34, 0.24, -0.48, 0.7);
-  crown.closePath();
-  function forge(shape: THREE.Shape, tint: number) {
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelThickness: 0.04, bevelSize: 0.034, bevelSegments: 1, curveSegments: 5 });
-    g.translate(0, 0, -0.07);
-    const pos = g.getAttribute("position"), uv = g.getAttribute("uv");
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) * 0.56, 0.08 + pos.getY(i) * 0.75);
-    p.put("iron", g, tint);
+export function buildAnchor(body: THREE.Group, paint: Paint, fallback = true): THREE.Group {
+  if (fallback) {
+    const p = new Part(paint);
+    const crown = new THREE.Shape();
+    crown.moveTo(-0.63, 0.7);
+    crown.quadraticCurveTo(-0.58, 0.08, 0, 0.046);
+    crown.quadraticCurveTo(0.58, 0.08, 0.63, 0.7);
+    crown.lineTo(0.48, 0.7);
+    crown.quadraticCurveTo(0.34, 0.24, 0, 0.26);
+    crown.quadraticCurveTo(-0.34, 0.24, -0.48, 0.7);
+    crown.closePath();
+    function forge(shape: THREE.Shape, tint: number) {
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelThickness: 0.04, bevelSize: 0.034, bevelSegments: 1, curveSegments: 5 });
+      g.translate(0, 0, -0.07);
+      const pos = g.getAttribute("position"), uv = g.getAttribute("uv");
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) * 0.56, 0.08 + pos.getY(i) * 0.75);
+      p.put("iron", g, tint);
+    }
+    forge(crown, 0xdbe7fa);
+    p.rod("iron", [0, 0.14, 0], [0, 1.39, 0], 0.14, 0.095);
+    p.rod("oak", [0, 1.19, -0.5], [0, 1.19, 0.5], 0.088);
+    for (const s of SIDES) {
+      const blade = new THREE.Shape();
+      blade.moveTo(s * 0.58, 0.99);
+      blade.lineTo(s * 0.79, 0.62);
+      blade.lineTo(s * 0.55, 0.652);
+      blade.lineTo(s * 0.36, 0.62);
+      blade.closePath();
+      forge(blade, 0xfffffb);
+      p.rod("gold", [0, 1.19, s * 0.38], [0, 1.19, s * 0.51], 0.102);
+      p.oval("gold", [0, 0.2, s * 0.115], [0.094, 0.094, 0.04]);
+    }
+    for (const y of [0.34, 1.09, 1.3]) p.rod("gold", [0, y - 0.04, 0], [0, y + 0.04, 0], 0.153);
+    p.rod("rope", [0, 0.69, 0], [0, 1.02, 0], 0.124);
+    p.put("gold", new THREE.TorusGeometry(0.145, 0.047, 6, 14).translate(0, 1.54, 0));
+    p.attach(body, "anchor");
   }
-  forge(crown, 0xdbe7fa);
-  p.rod("iron", [0, 0.14, 0], [0, 1.39, 0], 0.14, 0.095);
-  p.rod("oak", [0, 1.19, -0.5], [0, 1.19, 0.5], 0.088);
-  for (const s of SIDES) {
-    const blade = new THREE.Shape();
-    blade.moveTo(s * 0.58, 0.99);
-    blade.lineTo(s * 0.79, 0.62);
-    blade.lineTo(s * 0.55, 0.652);
-    blade.lineTo(s * 0.36, 0.62);
-    blade.closePath();
-    forge(blade, 0xfffffb);
-    p.rod("gold", [0, 1.19, s * 0.38], [0, 1.19, s * 0.51], 0.102);
-    p.oval("gold", [0, 0.2, s * 0.115], [0.094, 0.094, 0.04]);
-  }
-  for (const y of [0.34, 1.09, 1.3]) p.rod("gold", [0, y - 0.04, 0], [0, y + 0.04, 0], 0.153);
-  p.rod("rope", [0, 0.69, 0], [0, 1.02, 0], 0.124);
-  p.put("gold", new THREE.TorusGeometry(0.145, 0.047, 6, 14).translate(0, 1.54, 0));
-  p.attach(body, "anchor");
   const chain = new Part(paint);
   for (let i = 0; i < 6; i++) {
     const tilt = i % 2 ? 0.48 : half;
@@ -202,6 +204,13 @@ export function buildJar(ball: THREE.Group, paint: Paint): void {
     p.rod("rope", [0, 0.38, 0.47], [s * 0.08, 0.18, 0.51], 0.022);
   }
   p.attach(ball, "onggi");
+}
+
+/** The old pepper mark still identifies the jar from overhead; leave its turning pivot unchanged. */
+export function buildJarMark(ball: THREE.Group, paint: Paint): void {
+  const p = new Part(paint);
+  p.put("pepper", new THREE.CircleGeometry(0.30, 32).rotateX(-half).translate(0, 0.454, 0), 0xffffff, false);
+  p.attach(ball, "pepper-mark");
 }
 
 const PAWS: Point[] = [[-1, 0, 1], [1, 0, 1], [-1, 0, -1], [1, 0, -1]];

@@ -28,7 +28,7 @@ import { CandleFlames } from "./candleFlames.ts";
 import { DOOM_CANDLE, candleFlame, candleTall } from "./doomCandle.ts";
 import { GlyphRing } from "./glyphRing.ts";
 import { waxThread } from "./vfx/wick/Thread.ts";
-import { buildAnchor, buildCrane, buildHoglet, buildJar, buildStandard, buildTicker, companionPaint } from "./kit/CompanionModels.ts";
+import { buildAnchor, buildCrane, buildHoglet, buildJar, buildJarMark, buildStandard, buildTicker, companionPaint } from "./kit/CompanionModels.ts";
 import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
@@ -2786,7 +2786,8 @@ export class CompanionView {
       this.halo.position.y = 1.3;
       body.add(this.halo);
     } else if (kind === "anchor") {
-      this.loose.push(buildAnchor(body, companionPaint(this.mats)));
+      const fitted = this.rigidModel(kind, body);
+      this.loose.push(buildAnchor(body, companionPaint(this.mats), !fitted));
       body.scale.setScalar(ANCHOR_SCALE);
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
@@ -2796,7 +2797,9 @@ export class CompanionView {
       add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
       add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
     } else if (kind === "kimchiJar") {
-      buildJar(this.addBall(kind), companionPaint(this.mats));
+      const ball = this.addBall(kind);
+      if (this.rigidModel(kind, ball)) buildJarMark(ball, companionPaint(this.mats));
+      else buildJar(ball, companionPaint(this.mats));
     } else if (kind === "stake") {
       // The stake in flight, the same one that will stand (StakeModel.ts): turned end over end about its middle, so
       // that it comes down foot first. Thrown and gone; what stays is the obstacle.
@@ -2827,16 +2830,18 @@ export class CompanionView {
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
     } else if (kind === "shuttle") {
-      const { M, add } = builder(body, this.mats);
-      const gold = M(0xffbd22), ivory = M(0xffefce), rose = M(0xec1853);
-      add(new THREE.CylinderGeometry(0.15, 0.045, 1.6, 10), gold, 0, 0.8, 0);
-      const eye = add(new THREE.TorusGeometry(0.24, 0.086, 8, 16), gold, 0, 1.96, 0);
-      eye.scale.y = 1.75;
-      eye.rotation.x = -0.42;
-      add(new THREE.TorusGeometry(0.45, 0.055, 6, 20), ivory, 0, 0.08, 0).rotation.x = Math.PI / 2;
-      add(new THREE.TorusGeometry(0.28, 0.045, 6, 16), rose, 0.25, 1.92, 0).rotation.x = 1.1;
+      if (!this.rigidModel(kind, body)) {
+        const { M, add } = builder(body, this.mats);
+        const gold = M(0xffbd22), ivory = M(0xffefce), rose = M(0xec1853);
+        add(new THREE.CylinderGeometry(0.15, 0.045, 1.6, 10), gold, 0, 0.8, 0);
+        const eye = add(new THREE.TorusGeometry(0.24, 0.086, 8, 16), gold, 0, 1.96, 0);
+        eye.scale.y = 1.75;
+        eye.rotation.x = -0.42;
+        add(new THREE.TorusGeometry(0.45, 0.055, 6, 20), ivory, 0, 0.08, 0).rotation.x = Math.PI / 2;
+        add(new THREE.TorusGeometry(0.28, 0.045, 6, 16), rose, 0.25, 1.92, 0).rotation.x = 1.1;
+      }
     } else if (kind === "standard") {
-      buildStandard(body, companionPaint(this.mats));
+      if (!this.rigidModel(kind, body)) buildStandard(body, companionPaint(this.mats));
       if (standard.command.kind === "post" && standard.command.aura) {
         this.lightRing = new THREE.Mesh(G.threadRing, basic(0xffc93c, 0.4));
         this.lightRing.scale.setScalar(standard.command.aura.radius);
@@ -3011,6 +3016,15 @@ export class CompanionView {
     spinner.add(this.halo);
     this.body.add(spinner);
     this.spinner = spinner;
+    return true;
+  }
+
+  /** A fitted R mesh shares the old pivot, animation and hit flash; fallback is still available offline. */
+  private rigidModel(kind: string, parent: THREE.Group): boolean {
+    const got = characterModel(kind);
+    if (!got || got.clips.length) return false;
+    parent.add(got.model);
+    collectToon(got.model, this.mats);
     return true;
   }
 

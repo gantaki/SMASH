@@ -34,17 +34,18 @@ it("makes each hero available independently and gives the latest roster priority
   expect(requests()).toHaveLength(2);
 
   pending.get("/characters/grakk.glb")!();
-  await vi.waitFor(() => expect(requests().slice(2)).toEqual(["/characters/hound.glb", "/characters/grakk_axe.glb"]));
+  await vi.waitFor(() => expect(requests().slice(2)).toEqual(["/characters/hound.glb", "/characters/grakk_axe.glb", "/characters/standard.glb"]));
   pending.get("/characters/hound.glb")!();
   pending.get("/characters/grakk_axe.glb")!();
+  pending.get("/characters/standard.glb")!();
   await first.ready;
-  await vi.waitFor(() => expect(requests().slice(4)).toEqual(["/characters/gochu.glb"]));
+  await vi.waitFor(() => expect(requests().slice(5)).toEqual(["/characters/gochu.glb"]));
 
   const next = preloadMatchCharacters(["quill", "gochu"], []);
-  expect(requests().slice(5)).toEqual(["/characters/quill.glb"]);
+  expect(requests().slice(6)).toEqual(["/characters/quill.glb"]);
   pending.get("/characters/gochu.glb")!();
   await first.background;
-  expect(requests()).toHaveLength(6);
+  expect(requests()).toHaveLength(7);
 
   load.mockResolvedValue(asset);
   pending.get("/characters/quill.glb")!();
@@ -63,7 +64,7 @@ it("holds the other champions' models while a match is on, never the match's own
     const match = preloadMatchCharacters(["pyra", "grakk"], ["hound"]);
     await match.ready;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(load.mock.calls.map(([url]) => url)).toEqual(["/characters/pyra.glb", "/characters/grakk.glb", "/characters/hound.glb", "/characters/grakk_axe.glb"]);
+    expect(load.mock.calls.map(([url]) => url)).toEqual(["/characters/pyra.glb", "/characters/grakk.glb", "/characters/hound.glb", "/characters/grakk_axe.glb", "/characters/standard.glb"]);
     fighting = false;
     await vi.advanceTimersByTimeAsync(2000);
     await match.background;
@@ -109,4 +110,20 @@ it("names the props a line-up can throw or stand on the field, and loads them wi
   load.mockResolvedValue({ scene: new Group(), animations: [] });
   await loadCharacters(["trill"], []);
   expect(load.mock.calls.map(([url]) => url).sort()).toEqual(["/characters/trill.glb", "/characters/trill_fork.glb"]);
+});
+
+
+it("preloads every solid R even before a unit is summoned, with independent model copies", async () => {
+  const { loadCharacters, rObjectsOf, characterModel, characterModelStatus } = await import("./characters.ts");
+  const heroes = ["grakk", "gochu", "latch", "nagi", "haul"];
+  const ids = rObjectsOf(heroes);
+  expect(ids).toEqual(["standard", "kimchiJar", "stake", "shuttle", "anchor"]);
+  expect(rObjectsOf(["grakk", "grakk", "pyra"])).toEqual(["standard"]);
+  load.mockResolvedValue({ scene: new Group(), animations: [] });
+  await loadCharacters(heroes, []);
+  for (const id of ids) {
+    expect(load.mock.calls.filter(([url]) => url === `/characters/${id}.glb`)).toHaveLength(1);
+    expect(characterModelStatus(id)).toBe("ready");
+    expect(characterModel(id)!.model).not.toBe(characterModel(id)!.model);
+  }
 });

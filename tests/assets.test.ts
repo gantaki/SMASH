@@ -40,6 +40,7 @@ describe("models", () => {
     ...playableChampions.map(c => join("assets/characters", c.id + ".glb")),
     "assets/props/orb.glb",
     "assets/props/powder_barrel.glb",
+    ...["standard", "kimchiJar", "stake", "shuttle", "anchor"].map(id => join("assets/characters", id + ".glb")),
   ];
   it.each(painted)("%s uses an embedded colour texture on the model", (file) => {
     const json = glbJson(join(ROOT, file));
@@ -115,6 +116,18 @@ describe("models", () => {
       "idle", "walk", "run", "hit", "dust", "lull", "flit", "beat", "pollen", "moth", "vigil",
     ]));
   });
+
+  it.each([["standard", 2572], ["kimchiJar", 2602], ["stake", 2268], ["shuttle", 2748], ["anchor", 2449]] as const)(
+    "%s is a compact rigid textured R mesh", (id, expected) => {
+      const file = join(ROOT, "assets/characters", id + ".glb");
+      const json = glbJson(file);
+      expect(json.skins ?? []).toHaveLength(0);
+      expect(json.animations ?? []).toHaveLength(0);
+      expect(json.materials).toHaveLength(1);
+      expect(json.meshes.flatMap(m => m.primitives).reduce((n,p) => n + json.accessors![p.indices!]!.count / 3, 0)).toBe(expected);
+      expect(readFileSync(file).length).toBeLessThan(180_000);
+    }
+  );
 
   it.each(files)("%s is packed with meshopt (pnpm models:pack)", (file) => {
     const json = glbJson(join(ROOT, file));
