@@ -80,7 +80,7 @@ describe("models", () => {
       expect(json.skins![0]!.joints).toContain(index);
     }
     expect(json.meshes.flatMap(m => m.primitives).reduce((n, p) =>
-      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(16_355 + 1_954 + 1_894);
+      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(16_355 + 1_954 + 1_894 + 144);
     expect(json.animations!.map(a => a.name).sort()).toEqual([
       "attack", "cast", "guard", "hit", "idle", "leap", "plant", "run", "shove", "spin", "walk",
     ]);

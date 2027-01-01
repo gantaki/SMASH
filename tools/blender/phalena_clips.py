@@ -1,4 +1,4 @@
-"""Hand-keyed legless Phalena hovering/flight and every active ability.
+"""Hand-keyed legless Phalena hovering/flight and every active ability (flight v2: sustained wing-powered flight).
 blender -b --factory-startup --python phalena_clips.py -- rig.glb animated.glb
 Animation keeps horizontal position fixed; gameplay owns translation. Hips bob is in lower animation layer, upper body
 retains the existing spell names. Wings keyed for standalone reviewers and reduced motion; client overrides them with
@@ -96,11 +96,24 @@ ACTION={
 }
 
 def flight(t,mode):
-    # Integer wing cycles for seam-correct loops; pitch, abdomen and antennae trail motion. Hands stay out of wing path.
-    a=2*math.pi*t;s=math.sin(a);c=math.cos(a);s2=math.sin(2*a);c2=math.cos(2*a)
-    if mode=='idle':return posekey(bob=.055*s2,bank=1.4*s,head_yaw=3*s,abd=4*math.sin(2*a-.65),tail=6*math.sin(2*a-1),ant=8*math.sin(2*a-.70),lamp_sway=3*s2,left=(.67+.035*s,.1,-.61),right=(.67-.035*s,.16,-.62),wing=17*s2)
-    if mode=='walk':return posekey(pitch=9+2*s2,bank=2.5*s,bob=.064*s2,thorax=-3,head=-5,abd=11+5*math.sin(2*a-.6),tail=9+6*math.sin(2*a-1),ant=13*math.sin(2*a-.65),lamp=3*s2,left=(.61,-.14+.08*s2,-.64),right=(.68,-.08-.06*s2,-.60),wing=24*s2)
-    return posekey(pitch=17+3*s2,bank=3.5*s,bob=.077*s2,thorax=-4,head=-9,abd=18+7*math.sin(2*a-.7),tail=13+7*math.sin(2*a-1.1),ant=18*math.sin(2*a-.7),lamp=-5+5*s2,left=(.61,-.43+.05*s2,-.49),right=(.65,-.38-.08*s2,-.52),wing=30*s2)
+    # The moth is suspended, not an upright biped jogging: even the fastest locomotion floats at nearly constant height.
+    # Thrust is produced by the wings; arms stay in a compact carried-lantern posture, never pump in opposition.
+    # Continuous aerodynamic pitch + a trailing abdomen forms a diagonal body silhouette from the game camera.
+    a=2*math.pi*t
+    if mode=='idle':
+        beat=3*a;return posekey(bob=.014*math.sin(a),pitch=3.,bank=.35*math.sin(a),head_yaw=.8*math.sin(a),
+            abd=3.+1.6*math.sin(a-.45),tail=3.+1.3*math.sin(a-.8),ant=-3.+3.*math.sin(beat-.6),
+            lamp_sway=.8*math.sin(a),left=(.65,.14,-.55),right=(.65,.17,-.57),
+            wing=10.+22.*math.sin(beat),wing_roll=-10.+12.*math.sin(beat+1.15))
+    if mode=='walk':
+        beat=3*a;return posekey(bob=.085+.012*math.sin(a),pitch=22.+.75*math.sin(a),thorax=-3.,head=-9.,
+            abd=7.+1.8*math.sin(a-.5),tail=4.+1.4*math.sin(a-.8),ant=-8.+3.5*math.sin(beat-.6),
+            lamp_sway=.7*math.sin(a),left=(.59,.23,-.43),right=(.62,.24,-.45),
+            wing=11.+29.*math.sin(beat),wing_roll=-17.+20.*math.sin(beat+1.15))
+    beat=4*a;return posekey(bob=.17+.009*math.sin(a),pitch=39.+.55*math.sin(a),thorax=-4.,head=-16.,
+        abd=8.+1.4*math.sin(a-.5),tail=5.+1.6*math.sin(a-.8),ant=-13.+4.*math.sin(beat-.62),
+        lamp_sway=.55*math.sin(a),left=(.52,.42,-.26),right=(.57,.38,-.30),
+        wing=12.+35.*math.sin(beat),wing_roll=-20.+26.*math.sin(beat+1.15))
 
 # Heading remains the champion's aim; sideways flight lean by TravelPose happens in the client. No planted-foot tracks.
 def apply_pose(p):
@@ -109,7 +122,12 @@ def apply_pose(p):
     turn('Abdomen',L,p['abd']);turn('AbdomenTip',L,p['tail'])
     for side,s in [('Left',1),('Right',-1)]:
         suffix='L' if s>0 else 'R';turn('Antenna'+suffix,L,p['ant']*.55);turn('AntennaTip'+suffix,L,p['ant']*.8)
-        turn('Antenna'+suffix,F,p['bank']*.6*s);turn('Wing'+suffix,U,-p['wing']*s)
+        turn('Antenna'+suffix,F,p['bank']*.6*s)
+        # Local axes of both measured wing hinges: +Y up, +Z forward. Elliptical yaw + vertical stroke.
+        # Existing ability clips do not include wing_roll; keep their standalone poses byte-equivalent.
+        if 'wing_roll' in p:
+            wp=rig.pose.bones['Wing'+suffix];wp.rotation_quaternion=Quaternion((0,1,0),math.radians(-p['wing']*s)) @ Quaternion((0,0,1),math.radians(p['wing_roll']*s));update()
+        else:turn('Wing'+suffix,U,-p['wing']*s)
     err=[]
     for side in ('Left','Right'):
         err.append(ik(side,p['left' if side=='Left' else 'right']))
@@ -119,7 +137,7 @@ def apply_pose(p):
     upright('LanternPivot',p['lamp'],p['lamp_sway'])
     return max(err)
 
-CLIPS={'idle':(1.20,True),'walk':(.80,True),'run':(.57,True),'hit':(.43,False),'dust':(.70,False),'lull':(.85,False),'pollen':(.85,False),'flit':(.53,False),'beat':(.53,False),'moth':(.70,False),'vigil':(.85,False)}
+CLIPS={'idle':(1.20,True),'walk':(.80,True),'run':(.80,True),'hit':(.43,False),'dust':(.70,False),'lull':(.85,False),'pollen':(.85,False),'flit':(.53,False),'beat':(.53,False),'moth':(.70,False),'vigil':(.85,False)}
 rig.animation_data_create()
 for name,(duration,loop) in CLIPS.items():
     act=bpy.data.actions.new(name);act.use_fake_user=True;rig.animation_data.action=act;n=max(2,round(duration*FPS));last={};jump=0.;jump_bone=('',0);error=0

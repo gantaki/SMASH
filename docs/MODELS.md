@@ -63,12 +63,12 @@ she comes up.
 rendering uses only the colour maps, and retains the full geometry (except eight degenerate triangles in Phalena).
 Grakk's mixamo rig carries a 1,954-triangle axe and 1,894-triangle shield on separate bones; the body and both
 props share one atlas. His walk/run/idle/hit are retargeted from his previous build, with both hands gripping their
-separate props, and seven ability clips are keyed in `grakk_clips.py`. Run `grakk_skin.py` on the animated unpacked GLB to remove torso weights from the distal arms. Extract the projectile by Axe, not the hand.
+separate props, and seven ability clips are keyed in `grakk_clips.py`. Run `grakk_skin.py` on the animated unpacked GLB to remove torso weights from the distal arms, then `python tools/characters/grakk_grip.py input.glb output.glb` (NumPy/SciPy) to fit anatomical finger flexion and thumb opposition to the two grips. The shield is offset behind the hand and has a rigid 144-triangle internal grip; the original axe and shield geometry is kept. The grip repair changes finger rotation channels only, keeps all ability timings, and is checked by `blender -b -P tools/blender/grakk_grip_check.py -- output.glb` (99 sampled poses, no shield plate/hand intersections). Extract the projectile by Axe, not the hand.
 Gochu's rig is bespoke: 32 bones with independent lower arms, two pincers and jaws. His full 13-clip set is keyed
-on that rig, including alternating claws and three-hit double pinch.
+on that rig, including alternating claws and three-hit double pinch. Both top pincers now match in all three dimensions; `tools/characters/gochu_claws_equal.py` reproduces the geometry-only correction on the original PBR model, preserving UVs and triangles.
 Phalena (content id `hush`) is now a legless flying moth: 21 bones including abdomen, antennae, two wings and a
 pivot for the original lantern. Motion is flight instead of humanoid gait and all eleven clips are keyed on that
-skeleton. There are no leg joints, and the lantern hangs while the right claw gestures. Gochu and Phalena deliberately
+skeleton. There are no leg joints, and the lantern hangs while the right claw gestures. Fast travel uses forward pitch and stable suspension rather than a ground stride. Runtime wingbeat cadence responds continuously to speed and sweeps in two axes. Gochu and Phalena deliberately
 do not pass through Mixamo. Their reproducible build inputs live under the corresponding `art-source/characters/<id>/tripo`:
 
 ```sh

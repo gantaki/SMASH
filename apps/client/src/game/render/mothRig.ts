@@ -73,9 +73,13 @@ export function mothMotion(root: THREE.Object3D) {
   // On the flight rig the arm is now free to cast at any angle; counter its turn so the lantern hangs down.
   const modelTurn = new THREE.Quaternion(), parentTurn = new THREE.Quaternion();
   const restLamp = root.getWorldQuaternion(modelTurn).invert().multiply(lamp.getWorldQuaternion(new THREE.Quaternion())).clone();
-  let clock = 0, spread = 0, swing = 0, speed = 0;
-  return (dt: number, moving: boolean, clip: string | null, progress: number, pulse: number, gustTime: number) => {
-    clock += dt * (flying ? (moving ? 17 : 11.5) : (moving ? 12 : 4));
+  let clock = 0, spread = 0, swing = 0, speed = 0, drive = 0, gustDrive = 0;
+  return (dt: number, groundSpeed: number, clip: string | null, progress: number, pulse: number, gustTime: number) => {
+    const moving = groundSpeed > 0.6;
+    // Wing cadence is continuous across hover, drift and travel, independent of the locomotion clip's stride phase.
+    drive = THREE.MathUtils.damp(drive, THREE.MathUtils.clamp(groundSpeed / 6.6, 0, 1), 10, dt);
+    gustDrive = THREE.MathUtils.damp(gustDrive, gustTime > 0 ? 1 : 0, 18, dt);
+    clock += dt * (flying ? THREE.MathUtils.lerp(15.7, 31.4, drive) + 3.5 * gustDrive : (moving ? 12 : 4));
     const flap = Math.sin(clock);
     const beat = clip === "beat" || clip === "flit";
     const sweep = clip === "pollen" || clip === "moth" || clip === "dust";
@@ -85,14 +89,25 @@ export function mothMotion(root: THREE.Object3D) {
       ? 0.40 * bump(0.23, 0.13) - 0.48 * bump(0.46, 0.16)
       : clip === "flit" ? 0.46 * bump(0.34, 0.17) - 0.28 * bump(0.58, 0.13) : 0)
       : beat ? -0.55 * Math.sin(progress * 2 * Math.PI) : 0;
-    const stroke = gustTime > 0 ? 0.41 * Math.sin(gustTime * Math.PI * 8) : (moving ? 0.25 : 0.12) * flap;
-    const wanted = -0.19 + stroke + accent - pulse * 0.43;
-    const target = flying ? THREE.MathUtils.clamp(wanted, -0.65, 0.55) : wanted;
-    spread = THREE.MathUtils.damp(spread, target, flying ? (beat || gustTime > 0 ? 46 : 26) : (beat || gustTime > 0 ? 35 : 16), dt);
-    left.quaternion.copy(l).multiply(rotation.setFromAxisAngle(axis, spread));
-    right.quaternion.copy(r).multiply(rotation.setFromAxisAngle(axis, -spread));
+    if (flying) {
+      // Stroke in two axes: sweep and vertical wingbeat, a slightly elliptical path that reads from overhead.
+      // Damp the drive, not the periodic stroke: filtering the stroke itself hid most of a rapid wingbeat.
+      const amplitude = THREE.MathUtils.lerp(0.40, 0.60, drive) + 0.08 * gustDrive;
+      const yaw = THREE.MathUtils.clamp(-0.19 + amplitude * flap + accent - pulse * 0.43, -0.82, 0.65);
+      const rollAccent = clip === "beat" ? -0.35 * bump(0.46, 0.18)
+        : clip === "flit" ? 0.34 * bump(0.34, 0.17) : -pulse * 0.10;
+      const roll = THREE.MathUtils.clamp(-THREE.MathUtils.lerp(0.17, 0.35, drive)
+        + (THREE.MathUtils.lerp(0.21, 0.46, drive) + 0.05 * gustDrive) * Math.sin(clock + 1.15) + rollAccent, -0.88, 0.42);
+      left.quaternion.copy(l).multiply(rotation.setFromAxisAngle(axis, yaw)).multiply(rotation.setFromAxisAngle(tilt, roll));
+      right.quaternion.copy(r).multiply(rotation.setFromAxisAngle(axis, -yaw)).multiply(rotation.setFromAxisAngle(tilt, -roll));
+    } else {
+      const stroke = gustTime > 0 ? 0.41 * Math.sin(gustTime * Math.PI * 8) : (moving ? 0.25 : 0.12) * flap;
+      spread = THREE.MathUtils.damp(spread, -0.19 + stroke + accent - pulse * 0.43, beat || gustTime > 0 ? 35 : 16, dt);
+      left.quaternion.copy(l).multiply(rotation.setFromAxisAngle(axis, spread));
+      right.quaternion.copy(r).multiply(rotation.setFromAxisAngle(axis, -spread));
+    }
     // Lag the hand on the outward sweep, overshoot once, then settle on the handle.
-    const lean = sweep ? 0.58 * Math.sin(progress * Math.PI * 2) : flap * 0.08;
+    const lean = sweep ? 0.58 * Math.sin(progress * Math.PI * 2) : flap * (flying ? 0.018 : 0.08);
     const step = Math.min(dt, 0.04);
     speed += ((lean - swing) * 200 - speed * 15) * step;
     swing += speed * step;

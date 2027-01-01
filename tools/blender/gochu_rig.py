@@ -151,7 +151,7 @@ def chain_score(p,key):
         d,t,L=dist(p,n)
         suffix=n.split('Left')[-1].split('Right')[-1]
         r=radii[kind].get(suffix,.045)
-        if kind=='upper' and n.endswith('Hand') and ab=='R':r*=1.35
+        if kind=='upper' and n.endswith('Hand'):r*=1.35
         # Radius-normalized distance, but not wide enough for a claw to steal the face.
         sc=d/r
         if sc<best[0]:best=sc,n
@@ -223,7 +223,7 @@ for v,key in zip(me.vertices,vertex_key):
             inner=side*(p.x-ja.x) < .008
             q=smooth((forward-.008)/.035)*smooth((radial-jd)/max(.008,radial*.45))
             q*=smooth((hd-jd+.008)/.028)
-            if not inner and ab=='R':q*=.35
+            if not inner:q*=.35
             if q>0.001:
                 q=min(1,q*1.15)
                 weights={n:w*(1-q) for n,w in weights.items()}
