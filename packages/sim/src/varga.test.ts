@@ -145,13 +145,52 @@ describe("Vein", () => {
     expect(s.a.vein).toBeNull();
   });
 
-  it("holds her when no friend is in line", () => {
+  it("takes hold of an enemy: strikes them, and hits on them, and on nobody else, heal her", () => {
     const s = scene();
+    place(s.b, 0, 4.5);
+    place(s.other, -4, 9);
+    const ev = tie(s, 0);
+    expect(damageTo(ev, s.b)).toBe(vein.enemy.onHit.damage);
+    expect(healOf(ev, s.a)).toBe(0);
+    expect(s.a.vein).toMatchObject({ to: [s.a.id], from: s.b.id });
+    s.press(0, "primary", 0, 4.5);
+    expect(healOf(s.run(0.8), s.a)).toBe(vein.drip);
+    const before = s.a.hp;
+    hurt(ctxOf(s.state), s.other, 5, s.a);
+    expect(s.a.hp).toBe(before);
+    place(s.b, -7 + vein.leash + 1, 4.5);
+    s.run(0.05);
+    expect(s.a.vein).toBeNull();
+  });
+
+  it("takes the first in line, friend or foe, and the orb as an enemy; a raised shield turns it", () => {
+    const s = scene();
+    place(s.ally, -2, 4.5);
+    place(s.b, -4.5, 4.5);
+    expect(healOf(tie(s, 0), s.ally)).toBe(0);
+    expect(s.a.vein?.from).toBe(s.b.id);
+    const t = scene();
+    place(t.b, 8, -9);
+    Object.assign(t.state.orb, { alive: true, x: -2, z: 4.5, vx: 0, vz: 0, hp: 900, maxHp: 900, nextAt: 1e9 });
+    tie(t, -2);
+    expect(t.state.orb.hp).toBe(900 - vein.enemy.onHit.damage);
+    t.press(0, "primary", -2, 4.5);
+    expect(healOf(t.run(0.8), t.a)).toBe(vein.drip);
+    const u = scene();
+    place(u.b, -2, 4.5);
+    applyStatus(ctxOf(u.state), u.b, { id: "invulnerable", duration: 2 }, { source: u.b });
+    expect(damageTo(tie(u, 0), u.b)).toBe(0);
+    expect(u.a.vein).toBeNull();
+  });
+
+  it("holds her when nobody is in line", () => {
+    const s = scene();
+    place(s.b, 3.5, 4.5);
     const ev = tie(s, 0);
     expect(healOf(ev, s.a)).toBe(vein.heal);
     expect(s.a.vein?.to).toEqual([s.a.id]);
     s.press(0, "primary", 0, 4.5);
-    expect(healOf(s.run(0.8), s.a)).toBe(vein.drip);
+    expect(healOf(s.run(1), s.a)).toBe(vein.drip);
   });
 
   it("breaks when the two are too far apart, and when the friend falls", () => {

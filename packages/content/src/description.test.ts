@@ -6,7 +6,7 @@ import { abilityById, immaterialTime, parseRich, playableChampions, rules, STATU
 // A repeated number (range = damage, for example) must still match the right field and unit.
 const claims: Record<string, string> = {
   "varga.orb": "range:m onHit.damage:damage hero.blood.max hero.blood.lasts:s",
-  "varga.vein": "range:m heal:health drip:health time:s hero.blood.price:health hero.blood.max",
+  "varga.vein": "range:m time:s heal:health drip:health enemy.onHit.damage:damage drip:health",
   "varga.vein.ex": "drip:health",
   "varga.possession": "castTime:s range:m enemy.hold:s enemy.onHit.damage:damage ally.time:s ally.status.0.amount:% intoCompanion.time:s out.distance:m",
   "varga.pact": "target.range:m status.0.duration:s status.0.amount:%",

@@ -384,7 +384,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const wound = !dot && credit && credit.team !== target.team ? statusStrength(target, "wound") : 0;
   if (wound > 0) heal(ctx, credit!, taken * wound, credit!);
   // And whoever struck feeds the one its vein holds (VeinAbility).
-  if (!dot && credit?.vein && credit.team !== target.team) drip(ctx, credit);
+  if (!dot && credit?.vein && credit.team !== target.team) drip(ctx, credit, target.id);
   // A delayed blast can have its centre exactly on the victim. Preserve its identity without
   // retriggering the voice and hit sounds attached to abilityId, or promoting DoT ticks.
   const impactId = opts.impactId ?? opts.metric
@@ -1004,7 +1004,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     if (drawer) drawBlood(ctx, drawer, onHit.drawsBlood!);
     // And feeds the one its dealer's vein holds, as a hit on a champion does.
     const feeder = onHit.damage > 0 ? creditOf(ctx.state, source ?? undefined) : undefined;
-    if (feeder?.vein) drip(ctx, feeder);
+    if (feeder?.vein) drip(ctx, feeder, -1);
     if (onHit.healsCaster && !onHit.heroesOnlyDrain) {
       const dealer = creditOf(ctx.state, source ?? undefined);
       if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);

@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import { getChampion, healthBlocks, rules } from "@smash/content";
-import { abilityBlocked, abilityOf, bloodMax, castProgress, centerIncome, magazineOf, melodySpec, secondPressOf, statusStrength, tonesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { abilityBlocked, abilityOf, bloodMax, castProgress, centerIncome, magazineOf, melodySpec, possessedBy, secondPressOf, statusStrength, tonesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { keyLabel } from "../../i18n/content.ts";
 import { t } from "../../i18n/t.ts";
 import { crowded, separateBars, type BarAnchor } from "./barLayout.ts";
@@ -50,6 +50,8 @@ interface AgainSlot {
   shown: string;
 }
 
+/** Between a host's bar and what is shown over it of the champion inside (px). */
+const RIDING_GAP = 10;
 /** The last part of a second press's window, in seconds, in which its ring turns warm: about to close. */
 export const AGAIN_CLOSING = 0.4;
 
@@ -78,6 +80,8 @@ interface Bar extends BarAnchor {
   ammoShown?: number;
   /** A second press open (secondPressOf): the button's icon over the bar, a ring running out with its window. */
   again?: AgainSlot;
+  /** Its champion is inside a body by its own lunge (possessedBy). */
+  riding?: boolean;
   /** A refused press (pressDenied): the button's icon and why, beside the bar, for a moment. The viewer's own only. */
   deny?: { el: HTMLElement; icon: HTMLElement; text: HTMLElement; t: number };
 }
@@ -407,8 +411,18 @@ export class Overlay {
     for (const at of state.units) {
       const bar = this.bars.get(at.id);
       if (!bar) continue;
-      const p = pose(at);
-      if (!this.place(bar, show && !at.dead && !hidden.has(at.id), p.x, height(at.id), p.z, rect)) continue;
+      // Inside a body by its own lunge: of its bar only the second press (the way out) and its charges are shown, over the
+      // bar of whoever it is in.
+      const host = at.kind === "champion" && !at.dead ? possessedBy(state, at) : undefined;
+      const body = host ?? at;
+      const p = pose(body);
+      if (bar.riding !== !!host) {
+        bar.riding = !!host;
+        bar.el.classList.toggle("riding", bar.riding);
+        bar.measure = true;
+      }
+      if (!this.place(bar, show && !at.dead && !hidden.has(body.id), p.x, height(body.id), p.z, rect)) continue;
+      if (host) bar.y -= (this.bars.get(host.id)?.height ?? 0) + RIDING_GAP;
       // An enemy's double stands where it stands and reads as the champion it passes for.
       const twin = this.doubles.get(at.id);
       const u = twin === undefined ? at : (state.units.find((o) => o.id === twin) ?? at);

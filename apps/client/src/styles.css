@@ -330,6 +330,10 @@ body,
 .hb .again.shut .ic {
   filter: saturate(0.3) brightness(0.6);
 }
+/* Inside a body by its own lunge: over its host's bar, the way out and the charges held, nothing else. */
+.hb.riding > :not(.again, .ammo) {
+  display: none !important;
+}
 /* Energy over a champion of the viewer's team: four plates, one for each command or EX the bar pays for. */
 .hb .en {
   display: flex;

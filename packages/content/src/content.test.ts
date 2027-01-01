@@ -99,6 +99,8 @@ const onHits = (a: Ability): OnHit[] => {
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
+    case "vein":
+      return [a.enemy.onHit];
     case "possess":
       // What its host takes: held while she is inside, struck as she bursts out.
       return [{ ...a.enemy.onHit, status: [{ id: "stun", duration: a.enemy.hold }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];

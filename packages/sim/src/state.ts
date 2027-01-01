@@ -389,8 +389,8 @@ export interface ChampionUnit extends UnitBase {
    * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
    */
   hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
-  /** A vein it has out (VeinAbility, vein.ts): whom it holds (ids, its own among them), and the seconds left. */
-  vein: { abilityId: string; slot: AbilitySlot; to: number[]; time: number } | null;
+  /** A vein it has out (VeinAbility, vein.ts): whom it feeds (ids, its own among them), the enemy it is tied to if it is (an id, -1 the orb), and the seconds left. */
+  vein: { abilityId: string; slot: AbilitySlot; to: number[]; from?: number; time: number } | null;
   /** A lunge into a body (PossessAbility, possess.ts): flying at it, inside it (`inside` is the host), or sliding out; `time` left of `total`. */
   possess: { slot: AbilitySlot; phase: "lunge" | "in" | "out"; vx: number; vz: number; time: number; total: number } | null;
   /** The charges of blood it holds (Champion.blood, blood.ts) and the seconds before they are gone. */

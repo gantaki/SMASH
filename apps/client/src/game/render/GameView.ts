@@ -2108,12 +2108,15 @@ export class GameView {
         case "vein":
         case "veinDrip": {
           // The vein takes hold, or a hit runs down it: drops from her to whoever it holds, and the green of a heal is theirs.
-          const from = unit(e.unit), to = unit(e.to);
-          if (!from || !to || this.unseen(state, to)) break;
+          // (Tied to an enemy, a hit draws the other way: out of them, to her.)
+          const source = e.t === "veinDrip" && e.from !== null ? e.from : e.unit;
+          const from = source === -1 ? state.orb : unit(source), to = e.to === -1 ? state.orb : unit(e.to);
+          const seen = unit(e.to === -1 ? e.unit : e.to);
+          if (!from || !to || !seen || this.unseen(state, seen)) break;
           const d = Math.hypot(to.x - from.x, to.z - from.z);
           if (d > 0.5) p.emit(from.x, 1.2, from.z, { n: e.t === "vein" ? 16 : 10, spd: d / 0.25, dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.06, col: rgb("#ffb0b8"), col2: rgb("#d84a62"), life: 0.25, size: 0.34 });
           p.emit(to.x, 1.3, to.z, { n: 8, spd: 1.6, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.45, size: 0.28, jit: 0.3 });
-          if (e.t === "vein") this.sound(abilityById(e.abilityId)?.sfx?.hit, to.x, to.z, 0.8, to.id, focus(to.id));
+          if (e.t === "vein") this.sound(abilityById(e.abilityId)?.sfx?.hit, to.x, to.z, 0.8, seen.id, focus(seen.id));
           break;
         }
         case "batBite": {

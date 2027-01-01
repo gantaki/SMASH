@@ -2220,7 +2220,8 @@ export class Fx {
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || u.team !== this.viewerTeam) continue;
       const host = possessedBy(state, u);
-      const way = host && possessExit(state, u);
+      // (Not in her bat: there she is the one who flies, and the arrow would be in the way of it all along.)
+      const way = host?.kind === "champion" ? possessExit(state, u) : undefined;
       if (!host || !way) continue;
       seen.add(u.id);
       let v = this.exits.get(u.id);
@@ -2278,21 +2279,21 @@ export class Fx {
     }
     this.prune(this.spheres, seen);
 
-    // Veins: a red line from her to whoever it holds, thinner as its time runs out; on herself, a ring at her feet.
+    // Veins: a red line from her to whoever it holds, friend or foe, thinner as its time runs out; on herself, a ring at her feet.
     const held = new Set<string>();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.vein) continue;
       const a = abilityById(u.vein.abilityId);
       if (a?.kind !== "vein") continue;
-      for (const id of u.vein.to) {
-        const t = championById(state, id);
+      for (const id of u.vein.from !== undefined ? [u.vein.from] : u.vein.to) {
+        const t = id === -1 ? { id, ...state.orb } : championById(state, id);
         if (!t || this.hidden.has(u.id) || this.hidden.has(id)) continue;
         const key = `${u.id}:${id}`;
         held.add(key);
         let v = this.veins.get(key);
         if (!v) this.veins.set(key, (v = this.makeVein(u, a.color, id === u.id)));
         const p = pos(u);
-        const q = pos(t);
+        const q = id === -1 ? t : pos(t);
         const left = Math.max(0, Math.min(1, u.vein.time / a.time));
         if (v.line) {
           v.group.position.set(p.x, VEIN_Y, p.z);

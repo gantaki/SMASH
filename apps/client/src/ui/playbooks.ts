@@ -151,7 +151,7 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     group: "support",
     weakness: tKey("Step aside from her orbs: without hits her heal is weak and costs her health."),
     pair: ["secondary", "primary", tKey("Tie a friend with Vein, then land orbs: each one feeds them.")],
-    advanced: ["mobility", "secondary", tKey("Tie yourself with Vein, then lunge into the Bat and bite: every bite heals you.")],
+    advanced: ["mobility", "secondary", tKey("Tie the foe with Vein, then lunge into the Bat and bite them: every bite heals you.")],
   },
   nagi: {
     epithet: tKey("The Scarlet Seamstress"),
