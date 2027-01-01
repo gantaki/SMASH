@@ -1,7 +1,7 @@
 // Hystrix's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): quills, real objects drawn instanced, each
 // leaving a thin tracer of venom light; venom glints where they strike, bone splinters, magenta motes; on the floor thin
-// arcs and streaks with an umber dark pass under them. The view keeps the quills in flight, the curled body, the raised
-// quills, the stuck ones and every gameplay telegraph; this module lights them.
+// arcs and streaks with an umber dark pass under them. Flying quills (and those in this module’s effects) use the same
+// instanced prop; the view keeps the curled body, its raised quills, status quills and each gameplay telegraph.
 // One file per effect beside this one: Spray, LongQuill (and every slam his quills drive in), Tumble, Bristle,
 // QuillRain, Hoglet, Quillburst; Flight (the tracers of every quill in flight); parts (palette, shaders, the quill).
 
@@ -21,8 +21,8 @@ import { Spray } from "./Spray.ts";
 import { Tumble } from "./Tumble.ts";
 import { QuillSet, boneOf, drawShots, drawStuck, glint, quillPal, ringWave, type Q } from "./parts.ts";
 
-/** The most quills (and tracers) drawn in one frame: a Quillburst's sixteen and the echo's eight, a rain's sixty-odd. */
-const MAX_QUILLS = 160;
+/** Room for all flights, the rain cages and held quills even in a crowded mirror team fight. */
+const MAX_QUILLS = 512;
 /** A foe slammed this close (m, past its radius) to his curled Hoglet along the throw was thrown into it. */
 const HOGLET_REACH = 1.0;
 
@@ -256,6 +256,7 @@ export const quillFx: ChampionFxFactory = (kit) => {
     claims,
     event,
     frame,
+    head: (p) => p.visual.shape === "quill" && !!quillCode(p.abilityId),
     projectile(p, x, z, dx, dz, c) {
       if (!quillCode(p.abilityId)) return false;
       flight.fly(p, x, z, dx, dz, c.trail?.(p));

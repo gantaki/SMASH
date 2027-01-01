@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { share } from "./gfx.ts";
+import { basic, share } from "./gfx.ts";
+import { rigidPropMesh } from "./characters.ts";
 
 // One shared mesh in trigger-radius units. Bake the facets into the colours so the
 // steel stays readable under the same unlit material as the other floor markers.
@@ -44,3 +45,36 @@ function jawTrap() {
 }
 
 export const trapGeometry = jawTrap();
+
+/** The jaw trap's fitted GLB uses the same trigger-radius units as the primitive model. Its base colour is
+ * already painted, so keep the single unlit draw and the floor marker's translucent ally appearance. The
+ * shared geometry/texture are never disposed with the trap; each trap has its own opacity and material.
+ * If the asset is unavailable the original model is used without changing the trap's range or timing. */
+export function jawTrapModel(radius: number, fitted = rigidPropMesh("borzaTrap")): {
+  group: THREE.Group;
+  iron: THREE.MeshBasicMaterial;
+  fitted: boolean;
+} {
+  const source = fitted && !Array.isArray(fitted.material) ? fitted.material as THREE.MeshToonMaterial : null;
+  const iron = basic(0xffffff, 0.99);
+  const useFitted = !!(fitted && source?.map);
+  let jaws: THREE.Mesh;
+  if (useFitted) {
+    iron.map = source!.map;
+    iron.vertexColors = !!fitted!.geometry.attributes.color;
+    // The loader's mesh can be reused by other views, so leave its transform and material alone.
+    jaws = fitted!.clone(false);
+    jaws.material = iron;
+  } else {
+    iron.vertexColors = true;
+    jaws = new THREE.Mesh(trapGeometry, iron);
+  }
+  jaws.castShadow = false;
+  jaws.receiveShadow = false;
+  jaws.userData.ownUpload = true;
+  const group = new THREE.Group();
+  group.name = "jaw-trap";
+  group.scale.setScalar(radius);
+  group.add(jaws);
+  return { group, iron, fitted: useFitted };
+}

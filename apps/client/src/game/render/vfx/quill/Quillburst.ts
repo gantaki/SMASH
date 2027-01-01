@@ -1,7 +1,7 @@
 // Quillburst (X). The view curls him into a ball that sinks and spins faster and faster while a crown of quills stands
 // out of it; here the light that builds with it: a venom whirl under the ball, rings closing in faster and faster,
 // motes drawn in from all round, the glow rising. The volley: a flash, a ring rushing out, sparks and bone, and on the
-// floor a streak of light runs out along each quill's line behind it. The quills are the view's, their tracers Flight.ts's.
+// floor a streak of light runs out along each quill's line behind it. The flying quills and their tracers are drawn by Flight.ts.
 
 import type { ProjectileAbility } from "@smash/content";
 import type { FxCtx } from "../kits.ts";
