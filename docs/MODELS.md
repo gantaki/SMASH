@@ -517,3 +517,24 @@ cp $S/<id>_keyed.glb art-source/characters/<id>/build/<id>.glb && cp $S/<id>_key
 
 A change to a pose only needs the last two, and can start from the committed build: `key_clips.py` replaces the
 clips of the same name, so `art-source/characters/<id>/build/<id>.glb` is its input as well as its output.
+
+## R objects: the five rigid Tripo props
+
+Grakk's Standard, Gochu's Kimchi Jar, Atrax's Grapple Stake, Zari's Shuttle and Rosmar's Anchor now use a single rigid Tripo mesh with a painted 512 px JPEG each. The original models are generated privately using Smart Mesh / P2.0 triangular topology, then textured. The 4K exports were saved separately; the 1024 px stripped exports in `art-source/props/<id>/tripo/<id>_tripo.glb` are the repeatable game build inputs. No decimation, skin, or runtime PBR maps.
+
+| ID | Selected Tripo asset | Triangles | Fit in original view |
+|---|---|---:|---|
+| standard | 2fdbe6b2-0439-4462-91aa-166daf3cfdbc | 2572 | Ground to 3.03 m; aura unchanged |
+| kimchiJar | 577bf39d-eeb5-4c44-afd2-c8405d273927 | 2602 | 1.08 m width, 0.90 m height, centred about existing ball pivot; original pepper mark remains |
+| stake | 199ae6a1-ab40-483e-9528-f991ed5bb493 | 2268 | Actual flat perch at 1.95 m, same model in flight and obstacle |
+| shuttle | 4c01d4a7-e5d9-4265-8690-868cc0edfe12 | 2748 | Open eye centre at 1.96 m |
+| anchor | 87c7a646-4d0e-45f0-adad-89e2665c9028 | 2449 | Open eye centre local Y=1.54 m before existing ×1.25 scale, crown on ground; loose chain retained |
+
+Rebuild the five in place from the checked-in source copies:
+
+```sh
+python tools/characters/r_props.py - .
+pnpm models:pack standard kimchiJar stake shuttle anchor
+```
+
+The fit script also accepts the original Tripo export directory instead of `-`. The two open eyes were selected using a projected through-hole test, then verified against the packed, decoded mesh; the Stake's five perch samples are within 1 mm of 1.95 m. All five packed assets together are about 400 KB. The R meshes preload from the owning heroes even before the companion is summoned; `GameView.warmCompanions` warms them and the planted Stake ink variant. The kit's movement, timing, collision, effects and fallback primitive models are unchanged. Test: `RProps.test.ts` decodes the actual packed assets with the production loader and exercises the companion command and placement, with images/HTTP stubbed for Node.

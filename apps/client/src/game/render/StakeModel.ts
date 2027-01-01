@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import { toon } from "./toon.ts";
+import { characterModel } from "./characters.ts";
 
 /** The top's height over the floor: where he crouches when perched on it. */
 export const STAKE_TOP = 1.95;
@@ -28,6 +29,19 @@ export interface StakeView {
 /** The stake standing, its foot at the origin, the top `STAKE_TOP` up. Its parts are toon meshes, to be inked by the caller. */
 export function buildStake(): StakeView {
   const group = new THREE.Group();
+  // Same textured rigid model in both the thrown companion and the planted obstacle.
+  const fitted = characterModel("stake");
+  if (fitted) {
+    let mat: THREE.MeshToonMaterial | undefined;
+    fitted.model.traverse(o => {
+      const m = (o as THREE.Mesh).material;
+      if (m instanceof THREE.MeshToonMaterial) mat = m;
+    });
+    if (mat) {
+      group.add(fitted.model);
+      return { group, iron: mat };
+    }
+  }
   const iron = toon(IRON, null, "thing", false);
   const steel = toon(STEEL, null, "thing", false);
   const lacquer = toon(LACQUER, null, "thing", false);

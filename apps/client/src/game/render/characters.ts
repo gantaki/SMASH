@@ -624,6 +624,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
+  // R's rigid models use the same cache and toon conversion, with no skin or clips.
+  standard: { swingAxis: "y" },
+  kimchiJar: { swingAxis: "y" },
+  stake: { swingAxis: "y" },
+  shuttle: { swingAxis: "y" },
+  anchor: { swingAxis: "y" },
 };
 
 /** How a model's weapon arm swings (see MODELS). */
@@ -646,6 +652,11 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
  * (tools/blender/sun_hammer.py) that forms in her empty fist, its origin where she holds it (vfx/solara/hammer.ts).
  */
 const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk", haul_harpoon: "haul", trill_fork: "trill", solara_hammer: "solara" };
+const R_OBJECT: Record<string, string> = { grakk: "standard", gochu: "kimchiJar", latch: "stake", nagi: "shuttle", haul: "anchor" };
+/** R may not yet exist as a unit, so load its model from the roster itself. */
+export function rObjectsOf(heroes: readonly string[]): string[] {
+  return [...new Set(heroes.flatMap((id) => R_OBJECT[id] ? [R_OBJECT[id]!] : []))];
+}
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 const loader = gltfLoader(new THREE.LoadingManager());
@@ -714,7 +725,7 @@ export function propsOf(heroes: readonly string[]): string[] {
 /** The match waits for its own assets. Background downloads use a separate loading manager from arena assets. */
 export function preloadMatchCharacters(heroes: readonly string[], companions: readonly string[]) {
   const roster = ++latestRoster;
-  const extras = [...companions, ...propsOf(heroes)];
+  const extras = [...new Set([...companions, ...propsOf(heroes), ...rObjectsOf(heroes)])];
   const wanted = new Set([...heroes, ...extras]);
   for (const id of wanted) if (cache.get(id) === null) cache.delete(id);
 
@@ -736,7 +747,7 @@ export function preloadMatchCharacters(heroes: readonly string[], companions: re
  * match's own models, and what it loads after them, keep their place.
  */
 export function loadCharacters(heroes: readonly string[], companions: readonly string[]): Promise<void> {
-  return Promise.all([...heroes, ...companions, ...propsOf(heroes)].map(loadCharacter)).then(() => undefined);
+  return Promise.all([...new Set([...heroes, ...companions, ...propsOf(heroes), ...rObjectsOf(heroes)])].map(loadCharacter)).then(() => undefined);
 }
 
 /** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */
