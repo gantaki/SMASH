@@ -45,7 +45,10 @@ Three ways to draw "the world past the edge loses its colour" were weighed:
    depths). Premultiplied blending; opaque past the void, so the chasm and the arena's ground are covered. Drawn over
    the floor's marks and under the telegraphs.
 5. **What is not toon is hidden by distance**: a lantern's glow, a brazier's coals, a sprite (`World.setVoid`, found
-   once when the void first comes), and a fire past the void goes out.
+   once when the void first comes), and a fire past the void goes out. A mesh is hidden whole, so this is only for
+   what stands in one place. Scenery with a shader of its own that is one mesh round the arena (the distant props,
+   the Quay's pennants) takes the same patch through `zoneScenery`: its shaders call `zoneAt(position)` and
+   `zoneMark(colour)`. `Scenery.test.ts` fails on scenery above the floor that the void would leave standing.
 6. **In the sim, the void takes things out of the fight.** The zone shrinks to 0; the void follows it `gap` (6 m)
    further out and stops with it; past it a champion takes `void.damage` (25) a tick in place of the zone's (5). An
    obstacle the void has passed all of is put out (`alive` false, without breaking: no debris, no fuse; a raised wall

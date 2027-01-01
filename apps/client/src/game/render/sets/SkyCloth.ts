@@ -2,6 +2,7 @@
 // pinned edge in the painting's frame, including when the player changes aspect ratio.
 import * as THREE from "three";
 import { arenaTexture } from "../arenaLook.ts";
+import { zoneScenery } from "../zone.ts";
 
 type Point = [number, number];
 interface Strip {
@@ -131,7 +132,7 @@ export function quayPennants(time: { value: number }, z: number): THREE.Mesh {
     const tail = Math.max(0, t - .68) * (1 - 2 * Math.abs(y));
     p.setXYZ(i, -3.35 * t + 2.2 * tail, y * (1.05 - .32 * t), 0);
   }
-  const mat = new THREE.ShaderMaterial({
+  const mat = zoneScenery(new THREE.ShaderMaterial({
     uniforms: { time, cloth: { value: arenaTexture("awning", THREE.RepeatWrapping) } },
     side: THREE.DoubleSide,
     vertexShader: `
@@ -146,7 +147,9 @@ export function quayPennants(time: { value: number }, z: number): THREE.Mesh {
         pos.z += .48 * u * sin(a);
         pos.y += u * (.22 * sin(a * .8) - .37 + .12 * cos(time * 1.9));
         shade = .82 + .28 * cos(a);
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.);
+        vec4 placed = instanceMatrix * vec4(pos, 1.);
+        zoneAt(placed.xyz);
+        gl_Position = projectionMatrix * modelViewMatrix * placed;
       }`,
     fragmentShader: `
       uniform sampler2D cloth;
@@ -156,10 +159,10 @@ export function quayPennants(time: { value: number }, z: number): THREE.Mesh {
         float hem = step(.43,abs(at.y-.5)) + step(.07,at.x) * (1.-step(.105,at.x));
         float thread = texture2D(cloth,at).r;
         vec3 base = mix(vec3(.32,.033,.026), vec3(.61,.31,.077), hem);
-        gl_FragColor = vec4(base * shade * (.52 + .55 * thread),1.);
+        gl_FragColor = vec4(zoneMark(base * shade * (.52 + .55 * thread)),1.);
         #include <colorspace_fragment>
       }`,
-  });
+  }));
   const flags = new THREE.InstancedMesh(geometry, mat, 2);
   for (const i of [0, 1]) flags.setMatrixAt(i, new THREE.Matrix4().makeTranslation((2*i-1)*15.65, 7.3, z));
   return flags;

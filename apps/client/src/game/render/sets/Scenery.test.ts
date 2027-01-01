@@ -5,6 +5,7 @@ import { createMatch } from "@smash/sim";
 import { ARENA_LOOKS, arenaTexture } from "../arenaLook.ts";
 import { Scenery } from "./Scenery.ts";
 import { ThunderCourt } from "./ThunderCourt.ts";
+import { ZONE, isZoned } from "../zone.ts";
 
 beforeAll(() => {
   vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(() => new THREE.Texture());
@@ -32,6 +33,22 @@ it.each(ARENA_IDS)("builds %s scenery once, with a shared clock for the panorama
     if (o instanceof THREE.Mesh) expect(o.geometry).toBe(geometry[i++]);
   });
   expect(i).toBe(geometry.length);
+});
+
+it.each(ARENA_IDS)("leaves nothing of the %s scenery standing in sudden death's void", (id) => {
+  const scene = new Scenery(ARENA_LOOKS[id].scene, arenas[id].shape ?? { kind: "circle", radius: arena.radius }, false);
+  scene.group.updateMatrixWorld(true);
+  const left: string[] = [];
+  scene.group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = o.material as THREE.ShaderMaterial;
+    // The patch cuts it, or its own shader reads the void's radius (particles), or it is the sky behind everything.
+    if (isZoned(m) || Object.values(m.uniforms ?? {}).includes(ZONE.uVoidR) || m.uniforms?.sky) return;
+    // The void's floor is drawn over what lies under the arena's.
+    if (new THREE.Box3().setFromObject(o).max.y <= 0) return;
+    left.push(`${o.parent?.name}: ${Object.keys(m.uniforms ?? {}).join()}`);
+  });
+  expect(left).toEqual([]);
 });
 
 it.each(["press", "quay"] as const)("batches the %s wheels and holds them still for reduced motion", (id) => {
