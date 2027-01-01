@@ -30,6 +30,7 @@ import { GlyphRing } from "./glyphRing.ts";
 import { waxThread } from "./vfx/wick/Thread.ts";
 import { buildAnchor, buildCrane, buildHoglet, buildJar, buildJarMark, buildStandard, buildTicker, companionPaint } from "./kit/CompanionModels.ts";
 import { addInk, glowMap, inkMaterial, toon, toonCopy } from "./toon.ts";
+import { upgradeAttachedQuills } from "./vfx/quill/attached.ts";
 import { buildStake, STAKE_MIDDLE } from "./StakeModel.ts";
 import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
@@ -1681,6 +1682,7 @@ export class ChampionView {
       this.crown = buildCrown(this.body, this.mats, ult.visual.core, ult.visual.glow);
       if (this.rig.anim) installShedMask(this.rig.anim.root, this.shedMask);
     }
+    this.prepareQuillModel();
     // Every material of the model, kept here: a ragdoll moves the meshes out of `root`, and the veil look must still
     // reach them (and be undone) while they are elsewhere.
     this.root.traverse((o) => {
@@ -1703,6 +1705,9 @@ export class ChampionView {
       ? faultCharge(this.rig.anim.root, [...this.pcol], this.champion.color, reducedMotion) : null;
     this.counterAura = counters ? new CounterAura(this.root, look) : null;
   }
+
+  /** Install the already-loaded quill model without changing status visibility or the crown pose. */
+  prepareQuillModel(): boolean { return upgradeAttachedQuills(this.stuck, this.crown); }
 
   /** A blow struck its counter and was answered (event `counter`): the shell flashes. */
   counterAnswered(): void {
@@ -2556,6 +2561,13 @@ const VOTIVE_CANDLES: readonly { x: number; z: number; h: number }[] = [
   { x: -0.14, z: -0.12, h: 0.12 },
 ];
 const VOTIVE_LIT = 4;
+/** The four fitted GLB wick tips in the dish's local coordinates, tallest candles only (x, y, z). */
+const VOTIVE_MODEL_WICKS: readonly (readonly [number, number, number])[] = [
+  [-0.11142, 0.40889, -0.06414],
+  [0.00914, 0.50, -0.12294],
+  [0.04785, 0.32975, 0.06631],
+  [0.14287, 0.41109, -0.06284],
+];
 const VOTIVE_FLOAT = 1.5;
 const VOTIVE_BOB = 0.07;
 const VOTIVE_SETTLE = 6;
@@ -2693,21 +2705,28 @@ export class CompanionView {
       // Her Votives: a cluster of ivory candles of uneven height on a little pewter dish, four of them lit in her own
       // flame (candleFlames.ts) and a stub that has burnt out. They float on their way where they are sent;
       // there they set down on the floor, and the circle is drawn round them as a glyph of light (update).
-      const { M, add } = builder(body, this.mats);
-      const wax = M(0xf3e3b3);
-      const dark = M(0x4a3a2c);
-      const pewter = M(0x7d7f86);
-      add(new THREE.CylinderGeometry(0.27, 0.22, 0.05, 14), pewter, 0, 0.025, 0);
       const wicks: THREE.Object3D[] = [];
-      VOTIVE_CANDLES.forEach((v, i) => {
-        add(new THREE.CylinderGeometry(0.055, 0.065, v.h, 8), wax, v.x, 0.05 + v.h / 2, v.z);
-        add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 4), dark, v.x, 0.05 + v.h + 0.02, v.z);
-        if (i >= VOTIVE_LIT) return;
+      const wickAt = (x: number, y: number, z: number): void => {
         const wick = new THREE.Object3D();
-        wick.position.set(v.x, 0.05 + v.h + 0.03, v.z);
+        wick.name = "votive-wick";
+        wick.position.set(x, y, z);
         body.add(wick);
         wicks.push(wick);
-      });
+      };
+      if (this.rigidModel(kind, body)) {
+        for (const [x, y, z] of VOTIVE_MODEL_WICKS) wickAt(x, y, z);
+      } else {
+        const { M, add } = builder(body, this.mats);
+        const wax = M(0xf3e3b3);
+        const dark = M(0x4a3a2c);
+        const pewter = M(0x7d7f86);
+        add(new THREE.CylinderGeometry(0.27, 0.22, 0.05, 14), pewter, 0, 0.025, 0);
+        VOTIVE_CANDLES.forEach((v, i) => {
+          add(new THREE.CylinderGeometry(0.055, 0.065, v.h, 8), wax, v.x, 0.05 + v.h / 2, v.z);
+          add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 4), dark, v.x, 0.05 + v.h + 0.02, v.z);
+          if (i < VOTIVE_LIT) wickAt(v.x, 0.05 + v.h + 0.03, v.z);
+        });
+      }
       body.position.y = VOTIVE_FLOAT;
       const flames = CandleFlames.on(wicks, WICK_FLAME, root);
       flames.setSize(VOTIVE_FLAME);
@@ -2717,20 +2736,22 @@ export class CompanionView {
     } else if (kind === "effigy") {
       // A wax doll the height of a champion's chest: a lump of a body, a round head with two dark eyes, stubs of arms
       // and legs, a long pin through it, standing in its own little puddle. Its thread runs along the floor (tether).
-      const { M, add } = builder(body, this.mats);
-      const wax = M(0xf3e3b3);
-      const dark = M(0x5b4a3a);
-      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-      add(new THREE.CylinderGeometry(0.5, 0.56, 0.05, 14), wax, 0, 0.025, 0);
-      add(G.sphere, wax, 0, 0.66, 0, [0.3, 0.42, 0.24]);
-      add(G.sphere, wax, 0, 1.24, 0, [0.24, 0.24, 0.22]);
-      for (const sx of [-1, 1]) {
-        limb(body, wax, V(sx * 0.24, 0.9, 0), V(sx * 0.52, 0.74, 0.05), 0.09, 0.07);
-        limb(body, wax, V(sx * 0.13, 0.36, 0), V(sx * 0.19, 0.04, 0.02), 0.11, 0.09);
-        add(G.sphere, dark, sx * 0.09, 1.28, 0.2, [0.035, 0.035, 0.02]);
+      if (!this.rigidModel(kind, body)) {
+        const { M, add } = builder(body, this.mats);
+        const wax = M(0xf3e3b3);
+        const dark = M(0x5b4a3a);
+        const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+        add(new THREE.CylinderGeometry(0.5, 0.56, 0.05, 14), wax, 0, 0.025, 0);
+        add(G.sphere, wax, 0, 0.66, 0, [0.3, 0.42, 0.24]);
+        add(G.sphere, wax, 0, 1.24, 0, [0.24, 0.24, 0.22]);
+        for (const sx of [-1, 1]) {
+          limb(body, wax, V(sx * 0.24, 0.9, 0), V(sx * 0.52, 0.74, 0.05), 0.09, 0.07);
+          limb(body, wax, V(sx * 0.13, 0.36, 0), V(sx * 0.19, 0.04, 0.02), 0.11, 0.09);
+          add(G.sphere, dark, sx * 0.09, 1.28, 0.2, [0.035, 0.035, 0.02]);
+        }
+        limb(body, dark, V(0.06, 0.74, 0.2), V(0.34, 1.0, 0.52), 0.015, 0.015);
+        add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
       }
-      limb(body, dark, V(0.06, 0.74, 0.2), V(0.34, 1.0, 0.52), 0.015, 0.015);
-      add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
       this.thread = waxThread();
       // Its link on the floor (EffigyAbility.link): who stands inside it is the one the wax takes. Faint while it holds nobody.
       const doll = getChampion("wick").abilities.ultimate;
@@ -2853,10 +2874,12 @@ export class CompanionView {
       body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
       const ball = this.addBall(kind);
-      const { M, add } = builder(ball, this.mats);
-      const shell = M(0x806d56);
-      add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
-      add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
+      if (!this.rigidModel(kind, ball)) {
+        const { M, add } = builder(ball, this.mats);
+        const shell = M(0x806d56);
+        add(new THREE.DodecahedronGeometry(0.71, 0), shell, 0, 0, 0);
+        add(BOULDER_SPIKES, jadeSurface(), 0, 0, 0).userData.noInk = true;
+      }
     } else if (kind === "kimchiJar") {
       const ball = this.addBall(kind);
       if (this.rigidModel(kind, ball)) buildJarMark(ball, companionPaint(this.mats));

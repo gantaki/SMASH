@@ -2,7 +2,7 @@
 // back guards (the gameplay telegraph). Over that arc, in his light: thin quill-strokes and a rim, the arc closing
 // toward its middle as the stance runs out; the EX's strokes are denser and brighter. A hit in his back: a glint where
 // it struck, bone splinters, a short ring, and the arc flares. His answer (a fan, or the EX's long quill) flares off his
-// back; its quills are the view's, their tracers Flight.ts's.
+// back; the flying quills and their tracers are drawn by Flight.ts.
 
 import * as THREE from "three";
 import type { BristleAbility } from "@smash/content";

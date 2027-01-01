@@ -1,5 +1,5 @@
 // Every quill of his kit in flight (Quill Spray, Long Quill, the Bristle's answers, Quillburst and the Hoglet's echo):
-// the view draws the quill itself (Fx.makeProjectile, `shape: "quill"`); here a thin tracer of venom light trails it,
+// this module draws the quill itself (the kit head hook); a thin tracer of venom light trails it,
 // short and fast, and catches up once it stops. A quill let go from a raised paw (the spray, the long quill) flies at
 // the view's height all the same: its tracer starts from the paw's height and comes down to the quill's over its first
 // tracer length, so the quill is seen leaving the paw. Where it strikes: a glint of venom, bone splinters, motes. One instanced draw for every tracer at once (parts.ts QuillSet).
@@ -94,9 +94,11 @@ export class Flight {
     }
     if (distance < f.dist) f.rise = 0;
     Object.assign(f, { x, z, dx, dz, dist: distance, seen: this.frameNo });
-    // The view's quill is centred on the projectile, its root half a length behind: the tracer starts inside its root.
+    // A quill is centred on the projectile, its root half a length behind: the tracer starts inside its root.
     _d.set(dx, 0, dz);
-    _h.set(x, Y, z).addScaledVector(_d, -f.len * 0.35);
+    _h.set(x, Y, z);
+    if (p.visual.shape === "quill") this.q.qs.quill(_h, _d, f.len, p.visual.size * (f.heavy ? 1.42 : 1.23));
+    _h.addScaledVector(_d, -f.len * 0.35);
     this.q.qs.trail(_h, tail(f, _d), _d.length(), f.fade, f.w);
   }
 

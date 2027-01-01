@@ -1,7 +1,7 @@
 // Everything readable on the ground: wind-up telegraphs, AoE markers, projectiles, shockwaves, scorch marks.
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
-import { trapGeometry } from "./trap.ts";
+import { jawTrapModel } from "./trap.ts";
 import { DurationArc, showDeployment } from "./vfx/DurationArc.ts";
 import { TrailSpan } from "./vfx/TrailSpan.ts";
 import { ShotLights, shotLight } from "./vfx/ShotLights.ts";
@@ -1261,10 +1261,7 @@ export class Fx {
     edge.scale.setScalar(t.radius);
     edge.position.y = 0.01;
     const fill = new THREE.Mesh(G.circle, basic(this.teamColor(t.team), 0, true));
-    const iron = basic(0xffffff, 0.99);
-    iron.vertexColors = true;
-    const jaws = new THREE.Mesh(trapGeometry, iron);
-    jaws.scale.setScalar(t.radius);
+    const { group: jaws, iron } = jawTrapModel(t.radius);
     group.add(fill, edge, jaws);
     group.position.set(t.x, 0.025, t.z);
     this.group.add(group);

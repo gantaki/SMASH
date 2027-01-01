@@ -1,6 +1,5 @@
 // Hystrix's code effect ids: what an ability (or the companion) names through `vfx.code`, the hooks, the module.
-// All are drawn by his module (index.ts, the `kit` hook); the quills in flight stay the view's own (Fx.makeProjectile),
-// his module only lights their tracers, so none lists `flight`.
+// All are drawn by his module (index.ts, the `kit` hook); it also claims its own flying quills via the head hook.
 
 import { abilityById } from "@smash/content";
 import type { CodeHook } from "../codeEffects.ts";

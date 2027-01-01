@@ -3,15 +3,103 @@
 import * as THREE from "three";
 import { SilhouetteLight } from "../SilhouetteLight.ts";
 import { G } from "../../gfx.ts";
+import { rigidPropMesh } from "../../characters.ts";
 
 type Point = { x: number; z: number };
 type Sheet = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-// The planted point sits just inside the ground. The metal SDF and the endpoints
-// use the same offset. Shuttle's model has its eye centred 1.96 m above its foot.
+// The planted point sits at the ground. Both the 3D needle and the fallback
+// metal SDF use the same eye offset. Shuttle's eye is centred 1.96 m above its foot.
 const BASE = .65;
 const EYE = .477;
 const SHUTTLE = 1.96;
+const NEEDLE_MODEL = "zariNeedle";
+// Six simultaneous Needlefalls plus planted pins, recalls and the flying shots.
+// An unusually crowded frame still has the original SDF as an overflow fallback.
+const NEEDLE_CAPACITY = 256;
+
+/**
+ * Fit the needle's local +Z (the point) along its flight or down to the ground.
+ * The eye's open plane is local XZ. While planted, face that eye toward the
+ * arena camera (either side of +Z), while flying keep its broad side up.
+ */
+export function needleMatrix(out: THREE.Matrix4, at: Point, y: number, dx: number, dz: number, tilt: number): THREE.Matrix4 {
+  const len = Math.hypot(dx, dz);
+  const x = len > .001 ? dx / len : 1, z = len > .001 ? dz / len : 0;
+  const sin = Math.sin(tilt), cos = Math.cos(tilt);
+  const axis = needleAxis.set(x * cos, -sin, z * cos);
+  const side = needleSide.set(z, 0, -x);
+  const up = needleUp.set(x * sin, cos, z * sin);
+  let roll = Math.atan2(-x, z);
+  // The two sides of the eye are equivalent. Take the shorter twist.
+  if (roll > Math.PI / 2) roll -= Math.PI;
+  if (roll < -Math.PI / 2) roll += Math.PI;
+  roll *= sin * sin;
+  const rs = Math.sin(roll), rc = Math.cos(roll);
+  const right = needleRight.copy(side).multiplyScalar(rc).addScaledVector(up, -rs);
+  const normal = up.multiplyScalar(rc).addScaledVector(side, rs);
+  return out.makeBasis(right, normal, axis).setPosition(at.x, y, at.z);
+}
+const needleAxis = new THREE.Vector3(), needleSide = new THREE.Vector3(), needleUp = new THREE.Vector3(), needleRight = new THREE.Vector3();
+const needlePose = new THREE.Matrix4();
+
+/** One draw for the physical needles in a Silk set; trails/braids still use the old shader. */
+class NeedleBatch {
+  readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly fade = new THREE.InstancedBufferAttribute(new Float32Array(NEEDLE_CAPACITY), 1).setUsage(THREE.DynamicDrawUsage);
+  private used = 0;
+
+  constructor(src: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>, group: THREE.Group) {
+    // Own the instance attribute, not the loader's shared geometry/map.
+    const geometry = src.geometry.clone();
+    geometry.setAttribute("instanceNeedleFade", this.fade);
+    // Effects retain their colour in sudden death as the original needle did.
+    // The baked texture carries the metal's highlights; its opaque surfaces
+    // are seen even with the translucent lifetime fade of a planted pin.
+    const material = new THREE.MeshBasicMaterial({
+      color: src.material.color, map: src.material.map, transparent: true, depthWrite: false,
+      side: THREE.FrontSide, toneMapped: false, fog: false,
+    });
+    material.customProgramCacheKey = () => "zari-needle-fade";
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("void main() {", "attribute float instanceNeedleFade;\nvarying float vNeedleFade;\nvoid main() {\n vNeedleFade=instanceNeedleFade;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", "varying float vNeedleFade;\nvoid main() {")
+        .replace("#include <alphatest_fragment>", "diffuseColor.a *= vNeedleFade;\n#include <alphatest_fragment>");
+    };
+    const mesh = this.mesh = new THREE.InstancedMesh(geometry, material, NEEDLE_CAPACITY);
+    mesh.name = "Zari needle models";
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 7;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // GameView also frees subtrees that have not called Silk.clear().
+    material.addEventListener("dispose", () => mesh.dispose());
+    group.add(mesh);
+  }
+
+  begin() { this.used = 0; }
+
+  add(at: Point, y: number, dx: number, dz: number, tilt: number, alpha: number): boolean {
+    if (alpha <= .001) return true;
+    if (this.used >= NEEDLE_CAPACITY) return false;
+    this.mesh.setMatrixAt(this.used, needleMatrix(needlePose, at, y, dx, dz, tilt));
+    this.fade.setX(this.used++, Math.min(1, alpha));
+    return true;
+  }
+
+  end() {
+    this.mesh.count = this.used;
+    this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = true;
+  }
+
+  clear() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
 
 const vertex = /* glsl */ `
 uniform float uShape, uRise, uK, uTime, uAccent;
@@ -191,6 +279,7 @@ export class Silk {
   private readonly pool: Sheet[] = [];
   private readonly sparks: Sheet[] = [];
   private readonly eyes = new Map<Point, number>();
+  private needles: NeedleBatch | null = null;
   private sparkCount = 0;
   private used = 0;
   static readonly base = BASE;
@@ -202,11 +291,30 @@ export class Silk {
   private readonly group: THREE.Group;
   constructor(group: THREE.Group, private readonly silhouettes = new SilhouetteLight()) { this.group = group; }
 
+  /** GameView warms the actual textured, instanced variant after its GLB loads. */
+  static needleWarmup(): THREE.Group | null {
+    const group = new THREE.Group();
+    const silk = new Silk(group);
+    if (!silk.needleBatch()) return null;
+    silk.begin(0);
+    silk.needle({ x: 0, z: 0 }, Silk.base, 1, 0, 0, Math.PI / 2);
+    silk.end();
+    return group;
+  }
+
+  private needleBatch(): NeedleBatch | null {
+    if (this.needles) return this.needles;
+    const src = rigidPropMesh(NEEDLE_MODEL);
+    if (!src || !(src.material instanceof THREE.MeshToonMaterial)) return null;
+    return this.needles = new NeedleBatch(src as THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>, this.group);
+  }
+
   begin(time: number) {
     this.time = time;
     this.eyes.clear();
     this.sparkCount = 0;
     this.used = 0;
+    this.needles?.begin();
   }
 
   private sheet(shape: number, at: Point, height: number, angle: number, w: number, h: number, k: number, alpha: number, accent = 0, rise = 0) {
@@ -273,7 +381,7 @@ export class Silk {
       const offset = EYE + .15 + length*.5;
       this.sheet(0, { x: at.x-dx*offset, z: at.z-dz*offset }, y, angle, length, .33, 0, alpha, accent);
     }
-    this.sheet(2,at,y,angle,1.96,1.96,tilt,alpha);
+    if (!this.needleBatch()?.add(at, y, dx, dz, tilt, alpha)) this.sheet(2,at,y,angle,1.96,1.96,tilt,alpha);
   }
 
   burst(at: Point, y: number, age: number, scale = 1) {
@@ -291,11 +399,14 @@ export class Silk {
   }
 
   end() {
+    this.needles?.end();
     for (let i=this.sparkCount; i<this.sparks.length; i++) this.sparks[i]!.visible = false;
     for (let i=this.used; i<this.pool.length; i++) this.pool[i]!.visible = false;
   }
 
   clear() {
+    this.needles?.clear();
+    this.needles = null;
     for (const m of [...this.pool, ...this.sparks]) {
       this.group.remove(m);
       m.material.dispose();

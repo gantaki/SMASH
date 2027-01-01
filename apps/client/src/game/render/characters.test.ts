@@ -127,3 +127,17 @@ it("preloads every solid R even before a unit is summoned, with independent mode
     expect(characterModel(id)!.model).not.toBe(characterModel(id)!.model);
   }
 });
+
+it("preloads the six smaller ability models from the owning champion roster", async () => {
+  const { loadCharacters, smallObjectsOf, characterModelStatus } = await import("./characters.ts");
+  const heroes = ["quill", "nagi", "borza", "wick", "cairn"];
+  const ids = ["hystrixQuill", "zariNeedle", "borzaTrap", "effigy", "votive", "boulder"];
+  expect(smallObjectsOf(heroes)).toEqual(ids);
+  expect(smallObjectsOf(["quill", "quill", "pyra"])).toEqual(["hystrixQuill"]);
+  load.mockResolvedValue({ scene: new Group(), animations: [] });
+  await loadCharacters(heroes, []);
+  for (const id of ids) {
+    expect(load.mock.calls.filter(([url]) => url === `/characters/${id}.glb`)).toHaveLength(1);
+    expect(characterModelStatus(id)).toBe("ready");
+  }
+});
