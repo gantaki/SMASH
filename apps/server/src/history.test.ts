@@ -260,6 +260,14 @@ describe("mastery (ADR 0070)", () => {
     expect(mastery.mock.calls.filter(([who]) => who === "a")).toHaveLength(2);
   });
 
+  it("is told again to a page loaded again in its room", async () => {
+    const { server, clients } = await fight(DUEL, two, true, { a: { pyra: 50 } });
+    clients[0]!.link.close({ code: 1001 });
+    const back = new Client(server, "A", undefined, true);
+    back.say({ t: "resume", version: PROTOCOL_VERSION, token: clients[0]!.token, matchId: 0 });
+    expect(back.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 50 } });
+  });
+
   it("is not shown where it is not known: no account, or no answer", async () => {
     const { clients, end } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B" }], true, { a: null });
     expect(clients[0]!.last("matchStart")!.levels).toEqual([null, null]);

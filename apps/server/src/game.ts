@@ -596,6 +596,8 @@ export class GameServer {
     if (old && old !== conn.socket) old.close(CLOSE_TAKEN_OVER);
     this.returns.resumed++;
     target.send({ t: "resumed", playerId: target.id });
+    // A page loaded again has forgotten it, and the same token shown again would not bring it.
+    if (target.mastery) target.send({ t: "mastery", xp: target.mastery });
     this.openPeer(target);
 
     const room = this.rooms.roomOf(target.id);
