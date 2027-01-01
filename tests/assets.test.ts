@@ -43,6 +43,7 @@ describe("models", () => {
     ...playableChampions.filter(c => !PLACEHOLDERS.has(c.id)).map(c => join("assets/characters", c.id + ".glb")),
     "assets/props/orb.glb",
     "assets/props/powder_barrel.glb",
+    ...["standard", "kimchiJar", "stake", "shuttle", "anchor"].map(id => join("assets/characters", id + ".glb")),
   ];
   it("a champion with a model of its own is no placeholder any more", () => {
     for (const id of PLACEHOLDERS) expect(existsSync(join(ROOT, "assets/characters", `${id}.glb`)), id).toBe(false);
@@ -121,6 +122,18 @@ describe("models", () => {
       "idle", "walk", "run", "hit", "dust", "lull", "flit", "beat", "pollen", "moth", "vigil",
     ]));
   });
+
+  it.each([["standard", 2572], ["kimchiJar", 2602], ["stake", 2268], ["shuttle", 2748], ["anchor", 2449]] as const)(
+    "%s is a compact rigid textured R mesh", (id, expected) => {
+      const file = join(ROOT, "assets/characters", id + ".glb");
+      const json = glbJson(file);
+      expect(json.skins ?? []).toHaveLength(0);
+      expect(json.animations ?? []).toHaveLength(0);
+      expect(json.materials).toHaveLength(1);
+      expect(json.meshes.flatMap(m => m.primitives).reduce((n,p) => n + json.accessors![p.indices!]!.count / 3, 0)).toBe(expected);
+      expect(readFileSync(file).length).toBeLessThan(180_000);
+    }
+  );
 
   it.each(files)("%s is packed with meshopt (pnpm models:pack)", (file) => {
     const json = glbJson(join(ROOT, file));

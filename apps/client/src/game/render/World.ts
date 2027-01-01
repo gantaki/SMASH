@@ -742,7 +742,9 @@ export class World {
       v.age += dt;
       if (o.kind === "stake") {
         v.rise = Math.max(0, v.rise - dt);
-        v.mat?.color.copy(STAKE_FRESH).lerp(STAKE_WORN, 1 - k);
+        // The texture carries the iron, steel and bone colours; tint it by remaining health rather than replacing them.
+        if (v.mat?.map) v.mat.color.setScalar(0.6 + 0.4 * k);
+        else v.mat?.color.copy(STAKE_FRESH).lerp(STAKE_WORN, 1 - k);
         // A blow rings it: a shiver at the top, not a slide along the floor.
         v.group.rotation.set(v.hit > 0 ? rand(-0.03, 0.03) : 0, 0, v.hit > 0 ? rand(-0.03, 0.03) : 0);
         v.group.position.set(o.x, STAKE_SINK * (v.rise / STAKE_DRIVE), o.z);

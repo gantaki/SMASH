@@ -46,7 +46,7 @@ import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, texturesOf, type RGB } from "./gfx.ts";
-import { setInkAmbient, setInkViewport, setStageTone, setWind } from "./toon.ts";
+import { addInk, ENV_INK, inkMaterial, setInkAmbient, setInkViewport, setStageTone, setWind } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
 import { ORB_HOVER, ORB_SPARK, orbBurst } from "./OrbGlow.ts";
@@ -85,7 +85,7 @@ import { earnedTitle } from "../../ui/titles.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
-import { STAKE_TOP } from "./StakeModel.ts";
+import { buildStake, STAKE_TOP } from "./StakeModel.ts";
 import { FrenzySight } from "./FrenzySight.ts";
 import { flourish } from "./vfx/Flourish.ts";
 import { CombatLight, combatLook } from "./vfx/CombatLight.ts";
@@ -672,6 +672,12 @@ export class GameView {
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
       const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
       this.warmAside(view.root, "[companion warm-up]", () => view.dispose());
+      // Atrax's planted obstacle uses a different ink pass from his airborne companion.
+      if (def.id === "stake") {
+        const stake = buildStake();
+        addInk(stake.group, inkMaterial(ENV_INK), true);
+        this.warmAside(stake.group, "[planted stake warm-up]", () => discard(this.scene, stake.group));
+      }
       // An effigy its kit raises, the same way.
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
