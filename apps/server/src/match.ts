@@ -220,9 +220,28 @@ export class ServerMatch {
     link.sendSnapshot(new SnapshotStream(this.config.matchId).fullNow(this.host.state, this.host.acks()));
   }
 
-  /** The match is stopped (a player left): nothing more is sent. */
-  stop(): void {
+  /**
+   * The slots of those who ended the match by leaving the fight (ADR 0068); empty while it is played, when it was
+   * played out, when it stopped before the fight began, and when everyone's connection was lost (the server's own
+   * network, more likely than all of them leaving).
+   */
+  left: readonly number[] = [];
+
+  /**
+   * Whose fault it is that `leaver` ends the fight. A player who leaves one paused for somebody absent did not end it:
+   * the absent did.
+   */
+  private whoLeft(leaver: string): number[] {
+    const seats = [...this.seats.values()];
+    const absent = seats.filter((s) => s.state !== "on");
+    if (absent.length === 0) return [this.seats.get(leaver)!.slot];
+    return absent.length === seats.length && seats.length > 1 ? [] : absent.map((s) => s.slot);
+  }
+
+  /** The match is stopped: nothing more is sent. `leaver`: the player whose leaving stops it. */
+  stop(leaver?: string): void {
     if (this.phase === "over") return;
+    if (leaver !== undefined && this.seats.has(leaver) && this.phase === "running" && !this.decided) this.left = this.whoLeft(leaver);
     this.phase = "over";
     this.onOver();
   }

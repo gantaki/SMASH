@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, rules, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
 import { RANDOM_PICK } from "@smash/protocol";
+import { account } from "../account/account.ts";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { abilityDescription, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
@@ -14,6 +15,7 @@ import { Lobby } from "./Lobby.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { BackButton, Practice } from "./Practice.tsx";
+import { ProfileButton, ProfilePanel } from "./Profile.tsx";
 import { RichText } from "./RichText.tsx";
 import { RoomLobby } from "./RoomLobby.tsx";
 import { playbooks, type HeroRole } from "./playbooks.ts";
@@ -130,7 +132,8 @@ export function Menu(p: Props) {
   // As in a fight: with Shift held, a button that has an EX version shows that version.
   const shift = useShiftHeld();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const modal = settingsOpen;
+  const [profileOpen, setProfileOpen] = useState(false);
+  const modal = settingsOpen || profileOpen;
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
   // The kit in full, over the portrait (Tab).
@@ -166,7 +169,8 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
-          {/* The corner: the sound and the settings, icons alone (their names are in their tooltips). */}
+          {/* The corner: the profile, the sound and the settings, icons alone (their names are in their tooltips). */}
+          {account && <ProfileButton onClick={() => setProfileOpen(true)} />}
           <SoundToggle audio={p.audio} bare />
           <SettingsButton bare onClick={() => setSettingsOpen(true)} />
         </div>
@@ -315,6 +319,7 @@ export function Menu(p: Props) {
 
       {kitOpen && canKit && <KitSheet champion={c} onClose={() => setKitOpen(false)} />}
 
+      {profileOpen && account && <ProfilePanel account={account} name={p.online.lobby?.name ?? p.online.me.name} onClose={() => setProfileOpen(false)} />}
       {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

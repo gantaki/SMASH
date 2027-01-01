@@ -21,6 +21,7 @@ part of the client and the server lives. The rules that hold it together are the
 | Audio | Web Audio API | Effects, music, voice lines, announcer ([ADR 0015](adr/0015-voice-lines.md), [ADR 0042](adr/0042-announcer.md)). |
 | Tests | **Vitest**, **Playwright** | Sim scenarios and unit tests; online e2e (`tests/e2e`); bot batches and the smoke run only on request. |
 | Hosting | **Vercel** (client), **Fly.io** (server) | Vercel deploys `main` and a preview per PR; Fly runs one machine in Frankfurt, on four shared vCPUs, that sleeps between games ([ADR 0050](adr/0050-signaling-relay-on-fly.md), [ADR 0061](adr/0061-a-server-that-keeps-up-with-3v3.md)). |
+| Accounts, match history | **Supabase** (Auth, Postgres) | Written by the game server only ([ADR 0068](adr/0068-accounts-and-match-history.md)). |
 | Desktop (later) | Tauri or Electron | Only if Steam becomes a goal. |
 
 ## Simulation core
@@ -188,6 +189,11 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
   unordered, commands never resent and snapshots dropped after 150 ms (ADR 0063, ADR 0064), or on the WebSocket until
   they open or where they never do. The HUD tags the path (UDP, TCP, P2P). `bench/lossbench.ts` runs a match through a
   lossy UDP proxy and measures what the player sees.
+- **Accounts and the match history** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a player shows its account's
+  token (`auth`), checked with Supabase while it plays (`accounts.ts`); a match that is over becomes a `MatchResult`
+  (`results.ts`: who won, who left, each champion's count) and is written by `record_match`. No fight waits for either.
+  The client's side is `apps/client/src/account/` and `ui/Profile.tsx`; the schema is `supabase/migrations`. Off without
+  `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 - **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
 - **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard
   `tools/grafana/smash-server.json`.
@@ -263,6 +269,7 @@ docs/
   ART_STYLE.md MODELS.md VFX_GUIDE.md PERFORMANCE.md WRITING.md
   BATTLERITE_REFERENCE.md BATTLERITE_FEEL.md
   adr/                 architecture decision records
+supabase/        the database: accounts' match history (migrations)
 prototype/       single-file prototype (reference for feel and numbers)
 scripts/         bot batch, smoke run, static copy, prototype server
 tools/           Blender, model packing, small portraits, perf, sfx, voice, i18n, Grafana, VFX preview

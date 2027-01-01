@@ -6,12 +6,13 @@
 // - `/metrics` on METRICS_PORT (an internal port, not the public one): Prometheus metrics, scraped by Fly.io into its
 //   Grafana (fly.toml's [metrics]; the dashboard is tools/grafana/smash-server.json).
 
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { createServer } from "node:http";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_SERVER_PORT, PLAY_PATH } from "@smash/protocol";
+import { supabaseFromEnv } from "./accounts.ts";
 import { GameServer } from "./game.ts";
 import { Collected, Histogram, METRICS_CONTENT_TYPE, Registry } from "./metrics.ts";
 import { ServerPeer, closeAllPeers, type UdpConfig } from "./peer.ts";
@@ -50,6 +51,12 @@ async function udpConfig(): Promise<UdpConfig | null> {
 const udp = await udpConfig();
 console.log(udp ? `UDP data channels on ${udp.bindAddress ?? "*"}:${udp.port}, announced as ${udp.publicAddress ?? "local addresses"}` : "UDP data channels off: matches go over the WebSocket");
 
+// One JSON line per event: Fly's log viewer (`fly logs`) and Grafana's Loki can filter on the fields.
+const log = (event: string, fields: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...fields }));
+
+const accounts = supabaseFromEnv(process.env, { newId: randomUUID, log });
+console.log(accounts ? "Accounts on: matches are kept in Supabase" : "Accounts off: no SUPABASE_URL and SUPABASE_SECRET_KEY, no match is kept");
+
 let loop: ReturnType<typeof setInterval> | null = null;
 let lastBeat = 0;
 const game = new GameServer({
@@ -62,8 +69,8 @@ const game = new GameServer({
     return () => clearTimeout(id);
   },
   newToken: () => randomBytes(18).toString("base64url"),
-  // One JSON line per event: Fly's log viewer (`fly logs`) and Grafana's Loki can filter on the fields.
-  log: (event, fields) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...fields })),
+  log,
+  accounts,
   // The loop beats only while matches run: an idle server does nothing, and the platform can suspend it.
   onMatchesChanged: (count) => {
     if (count > 0 && !loop) {

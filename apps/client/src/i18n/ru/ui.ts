@@ -713,4 +713,21 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // ui/Menu.tsx (the random pick)
   "Random pick": "Случайный выбор",
   "Drawn at match start.": "Герой определится в начале матча.",
+
+  // ui/Profile.tsx
+  Profile: "Профиль",
+  "Could not load the profile.": "Не удалось загрузить профиль.",
+  "Try again": "Попробовать ещё раз",
+  "No matches yet. Quick matches and rooms are kept here; Practice is not.": "Матчей пока нет. Здесь хранятся быстрые матчи и игры в комнатах; практика не записывается.",
+  "This profile lives in this browser: clear its data and the profile is lost.": "Профиль привязан к этому браузеру: если очистить его данные, профиль пропадёт.",
+  "No matches yet.": "Матчей пока нет.",
+  "Head to head": "Личные встречи",
+  "Last matches": "Последние матчи",
+  "Won {{won}}, lost {{lost}}": "Побед: {{won}}, поражений: {{lost}}",
+  against: "против",
+  together: "вместе",
+  "You left": "Вы вышли",
+  "Called off": "Прерван",
+  "left the match": "вышел из матча",
+  "Loading…": "Загрузка…",
 };

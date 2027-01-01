@@ -152,6 +152,11 @@ export type ClientMessage =
   /** Commands, the latest last, and the newest snapshot applied (inputPacket.ts, ADR 0063). */
   | InputPacket
   | ({ t: "ping" } & PingPacket)
+  /**
+   * Whose this player is: its account's access token (ADR 0068), said any time after hello to a server whose welcome
+   * has `accounts`. Never answered: a player without an account, or with a token that does not hold, plays all the same.
+   */
+  | { t: "auth"; token: string }
   /** WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. */
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
@@ -173,8 +178,11 @@ export type ServerErrorCode =
   | "resume_failed";
 
 export type ServerMessage =
-  /** `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. */
-  | { t: "welcome"; playerId: PlayerId; version: number; token: string }
+  /**
+   * `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. `accounts`:
+   * the server keeps the matches of players with an account, and takes `auth`.
+   */
+  | { t: "welcome"; playerId: PlayerId; version: number; token: string; accounts?: true }
   /** The connection took back the seat of the player that held the token: from now on it is `playerId`. */
   | { t: "resumed"; playerId: PlayerId }
   | { t: "room"; room: RoomState }

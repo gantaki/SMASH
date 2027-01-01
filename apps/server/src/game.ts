@@ -32,6 +32,8 @@ import { isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
+import type { Accounts } from "./accounts.ts";
+import { matchResult, type MatchSetting } from "./results.ts";
 
 /** What the server needs of a player's WebSocket. */
 export interface PlayerSocket {
@@ -88,6 +90,11 @@ export const LIST_PUSH_MS = 500;
 /** Rooms a browsing player is sent, at most: the newest. */
 const LIST_MAX_ROOMS = 100;
 
+/** An access token longer than this is not one. */
+const MAX_TOKEN_CHARS = 8192;
+/** Each token shown is a request to the account service: a player gets this many. */
+const MAX_TOKENS_SHOWN = 20;
+
 /** A player waiting for a quick match. */
 interface QueueEntry {
   id: PlayerId;
@@ -117,6 +124,8 @@ export interface GameServerOptions {
   schedule?: (ms: number, fn: () => void) => () => void;
   /** A player's secret resume token: unguessable (index.ts: crypto's random bytes). */
   newToken?: () => string;
+  /** Accounts and the match history (ADR 0068); without it nobody has one and no match is kept. */
+  accounts?: Accounts | null;
   /** One line of the server's log: what happened, and what is known of it (index.ts writes it as JSON). */
   log?: (event: string, fields: Record<string, unknown>) => void;
 }
@@ -124,6 +133,11 @@ export interface GameServerOptions {
 class Player implements MatchPlayerLink {
   name = "Player";
   greeted = false;
+  /** Its account once the token it showed has been checked (ADR 0068); null: none, and its matches are nobody's. */
+  account: string | null = null;
+  /** The last token it showed, and how many it has. */
+  accessToken = "";
+  tokensShown = 0;
   peer: PlayerPeer | null = null;
   readonly chat = createChatLimiter();
   /** Null while the player is away (its connection dropped, its seat held). */
@@ -307,7 +321,7 @@ export class GameServer {
     const player = new Player(id, token, socket, this.traffic, this.now());
     this.players.set(id, player);
     this.byToken.set(token, player);
-    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token });
+    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token, ...(this.opts.accounts ? { accounts: true } : {}) });
     this.listChanged();
     const conn = { player, socket };
     return {
@@ -356,6 +370,8 @@ export class GameServer {
         }
         return;
       }
+      case "auth":
+        return this.identify(player, msg.token);
       case "rtc":
         return player.peer?.signal(msg);
       case "create": {
@@ -478,6 +494,22 @@ export class GameServer {
     }
   }
 
+  /** The player shows whose it is: taken once the account service says so, whenever that is. */
+  private identify(player: Player, token: unknown): void {
+    const { accounts } = this.opts;
+    if (!accounts || typeof token !== "string" || token.length === 0 || token.length > MAX_TOKEN_CHARS) return;
+    if (token === player.accessToken || player.tokensShown >= MAX_TOKENS_SHOWN) return;
+    player.tokensShown++;
+    player.accessToken = token;
+    void accounts.verify(token).then((account) => {
+      // A newer token was shown meanwhile: that one counts.
+      if (player.accessToken !== token) return;
+      // One that could not be checked may be shown again, and leaves an account already known as it was.
+      if (account === null) player.accessToken = "";
+      else player.account = account;
+    });
+  }
+
   private openPeer(player: Player): void {
     player.peer = this.opts.makePeer?.(player.id, {
       signal: (s) => player.send({ t: "rtc", ...s }),
@@ -580,10 +612,15 @@ export class GameServer {
     }
     const plan = room.startMatch(this.opts.random, seed);
     const seats = new Map<string, { slot: number; link: MatchPlayerLink }>();
+    // Kept past their leaving: a player gone by the end still has the result.
+    const fighters: { slot: number; player: Player }[] = [];
+    const format = { ...room.format };
+    const quick = room.visibility === "matched";
     for (const [id, slot] of plan.slots) {
       const player = this.players.get(id);
       if (!player) continue;
       seats.set(id, { slot, link: player });
+      fighters.push({ slot, player });
       player.send({ t: "matchStart", slot, ...plan.config });
     }
     this.ended.delete(room);
@@ -591,6 +628,7 @@ export class GameServer {
       if (this.matches.get(room) !== match) return;
       this.matches.delete(room);
       if (match.decided) this.ended.set(room, match);
+      this.keep(match, { format, quick, arena: plan.config.arena, accounts: new Map(fighters.flatMap(({ slot, player }) => (player.account ? [[slot, player.account] as const] : []))) });
       this.finished[match.decided ? "played" : "abandoned"]++;
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
@@ -604,6 +642,14 @@ export class GameServer {
     this.matchesStarted++;
     this.broadcast(room);
     this.opts.onMatchesChanged?.(this.matches.size);
+  }
+
+  /** Writes the match down for the accounts that played it; one nobody has an account in is not kept. */
+  private keep(match: ServerMatch, setting: MatchSetting): void {
+    const { accounts } = this.opts;
+    if (!accounts) return;
+    const result = matchResult(match, setting);
+    if (result?.players.some((p) => p.account !== null)) void accounts.record(result);
   }
 
   /** Returns whether the player was in a room. */
@@ -623,7 +669,7 @@ export class GameServer {
         const remaining = this.players.get(p.id);
         if (remaining) match.sendFinal(p.id, remaining);
       }
-      match.stop();
+      match.stop(leaver);
     }
     if (!room.isEmpty) this.broadcast(room);
     else {

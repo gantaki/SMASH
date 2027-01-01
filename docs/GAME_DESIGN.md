@@ -178,6 +178,13 @@ Bots come in three difficulties and play a champion drawn from the rest of the r
 authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTURE.md`](ARCHITECTURE.md) "Netcode",
 "Server").
 
+**Profile** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a button in the menu's corner. A player has an account
+without signing up: it is made the first time they go into a room or a quick match and lives in their browser. It shows
+the record by champion, against players and against bots apart; the record with and against each other player; the last
+matches. Online matches count, Practice does not. Leaving a fight is losing it, for the leaver alone: team-mates left
+behind neither win nor lose. Whatever is built on this history only shows what somebody has played: it never makes a
+champion stronger, and every champion is open to everyone from the start ("Skill over stats").
+
 **Champion groups** keep every portrait visible. Each champion has one home in Melee, Ranged or Support.
 Support takes priority for hybrid kits. Control is a trait shared across groups. Random draws from the whole roster.
 

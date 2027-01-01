@@ -22,6 +22,7 @@ import {
   type ServerMessage,
   type TeamSize,
 } from "@smash/protocol";
+import { account } from "../account/account.ts";
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { cleanName, loadName, saveName } from "./playerName.ts";
@@ -66,6 +67,18 @@ function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | nul
     default:
       return { text: tKey("Network error: {{msg}}"), vars: { msg: msg.message } };
   }
+}
+
+/**
+ * Shows the server whose this player is (ADR 0068), when it keeps accounts. `create`: the player goes into a room or a
+ * quick match, where an account is made if the browser has none; on the menu alone none is. The server takes the same
+ * token said twice as said once.
+ */
+function identify(conn: ServerConnection, create: boolean): void {
+  if (!account || !conn.accounts) return;
+  void account.token(create).then((token) => {
+    if (token) conn.send({ t: "auth", token });
+  });
 }
 
 /** Network callbacks can run back-to-back before React renders. Publish each change to both readers together. */
@@ -183,6 +196,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
     const mine = next.players.find((p) => p.id === id);
     if (!mine) return;
     setQueue(null);
+    if (before?.code !== next.code && connRef.current) identify(connRef.current, true);
     if (codeRef.current !== next.code) {
       setCode(next.code);
       history.replaceState(null, "", `/r/${next.code}`);
@@ -261,6 +275,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
           return setStats(msg.stats);
         case "queue":
           if (!msg.queued || !msg.size) return setQueue(null);
+          identify(conn, true);
           {
             // Put back after a match called off: the search goes on from when it began.
             const before = searchRef.current;
@@ -375,6 +390,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
         setUp(true);
         setDown(false);
         if (browsingRef.current) conn.send({ t: "browse", on: true });
+        identify(conn, false);
       };
       const unreachable = () => {
         setDown(true);
