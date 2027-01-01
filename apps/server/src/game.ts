@@ -26,12 +26,14 @@ import {
   sanitizePlayerName,
   unpackInputs,
 } from "@smash/protocol";
-import type { ArenaId } from "@smash/content";
-import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
+import { isChampionId, masteryLevel, type ArenaId } from "@smash/content";
+import type { ChampionPick, ClientMessage, DropReport, LobbyStats, MasteryXp, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
 import { isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
+import type { Accounts } from "./accounts.ts";
+import { masteryGain, matchResult, type MatchSetting } from "./results.ts";
 
 /** What the server needs of a player's WebSocket. */
 export interface PlayerSocket {
@@ -88,6 +90,11 @@ export const LIST_PUSH_MS = 500;
 /** Rooms a browsing player is sent, at most: the newest. */
 const LIST_MAX_ROOMS = 100;
 
+/** An access token longer than this is not one. */
+const MAX_TOKEN_CHARS = 8192;
+/** Each token shown is a request to the account service: a player gets this many. */
+const MAX_TOKENS_SHOWN = 20;
+
 /** A player waiting for a quick match. */
 interface QueueEntry {
   id: PlayerId;
@@ -117,6 +124,8 @@ export interface GameServerOptions {
   schedule?: (ms: number, fn: () => void) => () => void;
   /** A player's secret resume token: unguessable (index.ts: crypto's random bytes). */
   newToken?: () => string;
+  /** Accounts and the match history (ADR 0068); without it nobody has one and no match is kept. */
+  accounts?: Accounts | null;
   /** One line of the server's log: what happened, and what is known of it (index.ts writes it as JSON). */
   log?: (event: string, fields: Record<string, unknown>) => void;
 }
@@ -124,6 +133,14 @@ export interface GameServerOptions {
 class Player implements MatchPlayerLink {
   name = "Player";
   greeted = false;
+  /** Its account once the token it showed has been checked (ADR 0068); null: none, and its matches are nobody's. */
+  account: string | null = null;
+  /** Its experience of each champion (ADR 0070); null while not known. */
+  mastery: MasteryXp | null = null;
+  learning = false;
+  /** The last token it showed, and how many it has. */
+  accessToken = "";
+  tokensShown = 0;
   peer: PlayerPeer | null = null;
   readonly chat = createChatLimiter();
   /** Null while the player is away (its connection dropped, its seat held). */
@@ -138,6 +155,11 @@ class Player implements MatchPlayerLink {
   constructor(readonly id: PlayerId, readonly token: string, socket: PlayerSocket, private readonly traffic: Traffic, now: number) {
     this.socket = socket;
     this.connectedAt = this.lastHeardAt = now;
+  }
+
+  /** Its mastery of this champion, where there is one to show. */
+  levelOf(champion: string): number | null {
+    return this.mastery && isChampionId(champion) ? masteryLevel(this.mastery[champion] ?? 0).level : null;
   }
 
   send(msg: ServerMessage): void {
@@ -179,6 +201,14 @@ class Player implements MatchPlayerLink {
   sendHold(matchId: number, held: boolean): void {
     this.send({ t: "hold", matchId, held });
   }
+}
+
+/** A player in a match, kept past its leaving. */
+interface Fighter {
+  slot: number;
+  player: Player;
+  /** Whose the match is: the account known as the fight began. One shown later counts from the next match, or a player about to lose could put the match on another. */
+  account: string | null;
 }
 
 /** A default resume token from `randomInt` (tests); the server passes crypto's. */
@@ -307,7 +337,7 @@ export class GameServer {
     const player = new Player(id, token, socket, this.traffic, this.now());
     this.players.set(id, player);
     this.byToken.set(token, player);
-    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token });
+    player.send({ t: "welcome", playerId: id, version: PROTOCOL_VERSION, token, ...(this.opts.accounts ? { accounts: true } : {}) });
     this.listChanged();
     const conn = { player, socket };
     return {
@@ -356,6 +386,8 @@ export class GameServer {
         }
         return;
       }
+      case "auth":
+        return this.identify(player, msg.token);
       case "rtc":
         return player.peer?.signal(msg);
       case "create": {
@@ -478,6 +510,47 @@ export class GameServer {
     }
   }
 
+  /** The player shows whose it is: taken once the account service says so, whenever that is. */
+  private identify(player: Player, token: unknown): void {
+    const { accounts } = this.opts;
+    if (!accounts || typeof token !== "string" || token.length === 0 || token.length > MAX_TOKEN_CHARS) return;
+    if (player.tokensShown >= MAX_TOKENS_SHOWN) return;
+    if (token === player.accessToken) {
+      // Shown again at every room: the time to ask again for a mastery that did not come.
+      if (player.account && !player.mastery && !player.learning) {
+        player.tokensShown++;
+        void this.learnMastery(player, player.account);
+      }
+      return;
+    }
+    player.tokensShown++;
+    player.accessToken = token;
+    void accounts.verify(token).then((account) => {
+      // A newer token was shown meanwhile: that one counts.
+      if (player.accessToken !== token) return;
+      // One that could not be checked may be shown again, and leaves an account already known as it was.
+      if (account === null) player.accessToken = "";
+      else if (account !== player.account) {
+        player.account = account;
+        player.mastery = null;
+        void this.learnMastery(player, account);
+      }
+    });
+  }
+
+  /** Asks what the player's account has played, and shows it: to the player, and to the room it is in. */
+  private async learnMastery(player: Player, account: string): Promise<void> {
+    player.learning = true;
+    const xp = await this.opts.accounts!.mastery(account);
+    if (player.account !== account) return;
+    player.learning = false;
+    if (!xp) return;
+    player.mastery = xp;
+    player.send({ t: "mastery", xp });
+    const room = this.rooms.roomOf(player.id);
+    if (room) this.broadcast(room);
+  }
+
   private openPeer(player: Player): void {
     player.peer = this.opts.makePeer?.(player.id, {
       signal: (s) => player.send({ t: "rtc", ...s }),
@@ -523,6 +596,8 @@ export class GameServer {
     if (old && old !== conn.socket) old.close(CLOSE_TAKEN_OVER);
     this.returns.resumed++;
     target.send({ t: "resumed", playerId: target.id });
+    // A page loaded again has forgotten it, and the same token shown again would not bring it.
+    if (target.mastery) target.send({ t: "mastery", xp: target.mastery });
     this.openPeer(target);
 
     const room = this.rooms.roomOf(target.id);
@@ -579,11 +654,19 @@ export class GameServer {
       this.found.delete(room);
     }
     const plan = room.startMatch(this.opts.random, seed);
+    const levels = plan.config.champions.map((): number | null => null);
+    for (const [id, slot] of plan.slots) levels[slot] = this.players.get(id)?.levelOf(plan.config.champions[slot]!) ?? null;
+    plan.config.levels = levels;
     const seats = new Map<string, { slot: number; link: MatchPlayerLink }>();
+    // Kept past their leaving: a player gone by the end still has the result.
+    const fighters: Fighter[] = [];
+    const format = { ...room.format };
+    const quick = room.visibility === "matched";
     for (const [id, slot] of plan.slots) {
       const player = this.players.get(id);
       if (!player) continue;
       seats.set(id, { slot, link: player });
+      fighters.push({ slot, player, account: null });
       player.send({ t: "matchStart", slot, ...plan.config });
     }
     this.ended.delete(room);
@@ -591,6 +674,7 @@ export class GameServer {
       if (this.matches.get(room) !== match) return;
       this.matches.delete(room);
       if (match.decided) this.ended.set(room, match);
+      this.keep(match, { format, quick, arena: plan.config.arena }, fighters);
       this.finished[match.decided ? "played" : "abandoned"]++;
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
@@ -599,11 +683,30 @@ export class GameServer {
       room.endMatch(match.decided);
       this.broadcast(room);
       this.opts.onMatchesChanged?.(this.matches.size);
+    }, () => {
+      for (const f of fighters) f.account = f.player.account;
     });
     this.matches.set(room, match);
     this.matchesStarted++;
     this.broadcast(room);
     this.opts.onMatchesChanged?.(this.matches.size);
+  }
+
+  /** Writes the match down for the accounts that played it; one nobody has an account in is not kept. */
+  private keep(match: ServerMatch, setting: Omit<MatchSetting, "accounts">, fighters: readonly Fighter[]): void {
+    const { accounts } = this.opts;
+    if (!accounts) return;
+    const result = matchResult(match, { ...setting, accounts: new Map(fighters.flatMap(({ slot, account }) => (account ? [[slot, account] as const] : []))) });
+    if (!result?.players.some((p) => p.account !== null)) return;
+    void accounts.record(result);
+    // Counted here as the database will count it: the player sees what the match gave at once, and nobody asks again.
+    for (const { slot, player } of fighters) {
+      const played = result.players[slot]!;
+      const xp = masteryGain(result, played);
+      if (!player.mastery || played.account === null || played.account !== player.account || xp === 0) continue;
+      player.mastery = { ...player.mastery, [played.champion]: (player.mastery[played.champion] ?? 0) + xp };
+      player.send({ t: "mastery", xp: player.mastery, gained: { matchId: match.config.matchId, champion: played.champion, xp } });
+    }
   }
 
   /** Returns whether the player was in a room. */
@@ -623,7 +726,7 @@ export class GameServer {
         const remaining = this.players.get(p.id);
         if (remaining) match.sendFinal(p.id, remaining);
       }
-      match.stop();
+      match.stop(leaver);
     }
     if (!room.isEmpty) this.broadcast(room);
     else {
@@ -705,6 +808,10 @@ export class GameServer {
 
   private broadcast(room: Room): void {
     const state = room.state(this.now());
+    for (const p of state.players) {
+      const level = this.players.get(p.id)?.levelOf(p.champion);
+      if (level != null) p.level = level;
+    }
     for (const p of room.players) this.players.get(p.id)?.send({ t: "room", room: state });
     // Throttled, and only while somebody looks: a room that went private must leave the list too.
     this.listChanged();

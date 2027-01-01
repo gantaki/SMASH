@@ -5,7 +5,7 @@
 // and the server's snapshots) goes over that WebRTC connection's data channels, on UDP; until they open, or if they
 // never do, it goes over the WebSocket instead (`in`, `snap`).
 
-import type { ArenaId, BotDifficulty } from "@smash/content";
+import type { ArenaId, BotDifficulty, ChampionId } from "@smash/content";
 import type { ChampionPick } from "./lobby.ts";
 import type { ChatChannel, ChatPacket } from "./chat.ts";
 import type { LobbyStats, RoomFormat, RoomSummary, RoomVisibility, TeamSize } from "./lobby.ts";
@@ -54,7 +54,12 @@ export interface RoomPlayer {
    * starts there and takes a free seat on a team. A team's seats are its players in list order.
    */
   team: 0 | 1 | null;
+  /** Its mastery of the champion it picked (ADR 0070); not there for a random pick or a player without an account. */
+  level?: number;
 }
+
+/** A player's mastery: the experience it has of each champion it has played (ADR 0070; content's `masteryLevel`). */
+export type MasteryXp = Readonly<Partial<Record<ChampionId, number>>>;
 
 /**
  * What a client saw of the connection it lost, sent with `resume` so the server's log says why players drop (a tab
@@ -152,6 +157,11 @@ export type ClientMessage =
   /** Commands, the latest last, and the newest snapshot applied (inputPacket.ts, ADR 0063). */
   | InputPacket
   | ({ t: "ping" } & PingPacket)
+  /**
+   * Whose this player is: its account's access token (ADR 0068), said any time after hello to a server whose welcome
+   * has `accounts`. Never answered: a player without an account, or with a token that does not hold, plays all the same.
+   */
+  | { t: "auth"; token: string }
   /** WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. */
   | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
 
@@ -173,8 +183,11 @@ export type ServerErrorCode =
   | "resume_failed";
 
 export type ServerMessage =
-  /** `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. */
-  | { t: "welcome"; playerId: PlayerId; version: number; token: string }
+  /**
+   * `token`: secret, kept by the client to come back after a drop (`resume`); never shown to anyone else. `accounts`:
+   * the server keeps the matches of players with an account, and takes `auth`.
+   */
+  | { t: "welcome"; playerId: PlayerId; version: number; token: string; accounts?: true }
   /** The connection took back the seat of the player that held the token: from now on it is `playerId`. */
   | { t: "resumed"; playerId: PlayerId }
   | { t: "room"; room: RoomState }
@@ -200,6 +213,11 @@ export type ServerMessage =
    * when it is back (ADR 0055). Nothing moves meanwhile: the server runs no tick, the players' pages none either.
    */
   | { t: "hold"; matchId: number; held: boolean }
+  /**
+   * The player's own mastery (ADR 0070): once its account is known, and after each match that added to it, with what
+   * that match gave (`gained`).
+   */
+  | { t: "mastery"; xp: MasteryXp; gained?: { matchId: number; champion: ChampionId; xp: number } }
   /** A snapshot, over the WebSocket while the data channel is not open. */
   | { t: "snap"; snap: unknown }
   | ({ t: "pong" } & PingPacket)

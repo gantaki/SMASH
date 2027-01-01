@@ -17,6 +17,8 @@ export interface OnlineMatchConfig {
   champions: readonly ChampionId[];
   /** Display names frozen at match start in slot order. Bots have no name. */
   playerNames?: readonly (string | null)[];
+  /** Each player's mastery of the champion it plays (ADR 0070), frozen at match start; null: a bot, or not known. */
+  levels?: readonly (number | null)[];
   arena?: ArenaId;
   /** The P2P rooms' mode: in co-op the odd slots are bots. The server's rooms say `bots` instead. */
   mode?: OnlineMode;
