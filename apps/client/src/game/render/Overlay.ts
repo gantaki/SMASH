@@ -115,6 +115,8 @@ export class Overlay {
   /** An enemy's doubles (the `double` companion command), by unit id: the champion each passes for. */
   private readonly doubles = new Map<number, number>();
   private readonly edge: HTMLElement;
+  /** A round counts down: the titles show. */
+  private counting = false;
   private readonly v = new THREE.Vector3();
 
   constructor(
@@ -124,6 +126,7 @@ export class Overlay {
     private readonly teamFight = false,
   ) {
     root.replaceChildren();
+    root.classList.remove("counting");
     this.orbBar = this.makeBar("hb orb", t("Orb"), false, false);
     this.edge = document.createElement("div");
     this.edge.className = "edge";
@@ -160,9 +163,18 @@ export class Overlay {
     return bar;
   }
 
-  /** `viewer`: the viewer's own champion, whose second press also names its key. */
-  addChampion(u: ChampionUnit, name: string, ally: boolean, viewer = false): void {
+  /**
+   * `viewer`: the viewer's own champion, whose second press also names its key. `title`: what its player earned on it
+   * (ADR 0070), over the name while a round counts down and never in the fight, where it would only be in the way.
+   */
+  addChampion(u: ChampionUnit, name: string, ally: boolean, viewer = false, title = ""): void {
     const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
+    if (title) {
+      const el = document.createElement("div");
+      el.className = "title-over";
+      el.textContent = title;
+      bar.el.appendChild(el);
+    }
     // An enemy double always shares the enemy treatment. Only the viewer gets the team-fight marker.
     if (viewer && this.teamFight) bar.el.classList.add("viewer");
     if (viewer) bar.priority = 0;
@@ -379,6 +391,10 @@ export class Overlay {
     // Projection runs before renderer.render(), including the first frame after camera.lookAt().
     this.camera.updateMatrixWorld();
     const rect = this.canvas.getBoundingClientRect();
+    if (this.counting !== (state.phase === "countdown")) {
+      this.counting = !this.counting;
+      this.root.classList.toggle("counting", this.counting);
+    }
     this.visible.length = 0;
     for (const bar of this.bars.values()) {
       const d = bar.deny;

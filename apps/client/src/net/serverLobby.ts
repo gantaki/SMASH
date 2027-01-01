@@ -2,13 +2,19 @@
 // room this player is in with its seats and spectators, the quick-match queue. useServerRoom.ts gives it; the P2P room
 // (useOnlineRoom.ts) has none, and the menu then offers only its old lobby.
 
-import type { ArenaId } from "@smash/content";
-import type { LobbyStats, PlayerId, RoomSetup, RoomState, RoomSummary, TeamSize } from "@smash/protocol";
+import type { ArenaId, ChampionId } from "@smash/content";
+import type { LobbyStats, MasteryXp, PlayerId, RoomSetup, RoomState, RoomSummary, TeamSize } from "@smash/protocol";
 
 export interface QueueState {
   size: TeamSize;
   /** When the search began, performance.now() (ms). */
   since: number;
+}
+
+/** The player's mastery (ADR 0070), and what the last match that counted gave. */
+export interface PlayerMastery {
+  xp: MasteryXp;
+  gained?: { matchId: number; champion: ChampionId; xp: number };
 }
 
 export interface ServerLobby {
@@ -25,6 +31,8 @@ export interface ServerLobby {
   queue: QueueState | null;
   /** A quick match was found: its match starts at this time, performance.now() (ms). */
   foundUntil: number | null;
+  /** The player's own mastery; null without an account, or until the server has said. */
+  mastery: PlayerMastery | null;
   /** The player's name, kept in this browser (playerName.ts). */
   name: string;
   setName(name: string): void;

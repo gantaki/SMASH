@@ -22,13 +22,14 @@ import {
   type ServerMessage,
   type TeamSize,
 } from "@smash/protocol";
+import { account } from "../account/account.ts";
 import { tKey } from "../i18n/t.ts";
 import type { ActiveOnlineMatch } from "./p2p.ts";
 import { cleanName, loadName, saveName } from "./playerName.ts";
 import { EMPTY_REMATCH, fightersAfterRoom, isPlayableChampionId, type RematchState } from "./rematch.ts";
 import { SEAT_ALIVE_MS, forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
-import type { QueueState, ServerLobby } from "./serverLobby.ts";
+import type { PlayerMastery, QueueState, ServerLobby } from "./serverLobby.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
 import { codeFromUrl, type ChatListener, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
 
@@ -66,6 +67,18 @@ function errorOf(msg: Extract<ServerMessage, { t: "error" }>, code: string | nul
     default:
       return { text: tKey("Network error: {{msg}}"), vars: { msg: msg.message } };
   }
+}
+
+/**
+ * Shows the server whose this player is (ADR 0068), when it keeps accounts. `create`: the player goes into a room or a
+ * quick match, where an account is made if the browser has none; on the menu alone none is. The server takes the same
+ * token said twice as said once.
+ */
+function identify(conn: ServerConnection, create: boolean): void {
+  if (!account || !conn.accounts) return;
+  void account.token(create).then((token) => {
+    if (token) conn.send({ t: "auth", token });
+  });
 }
 
 /** Network callbacks can run back-to-back before React renders. Publish each change to both readers together. */
@@ -117,6 +130,8 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
   const searchRef = useRef<QueueState | null>(null);
   // A search asked for while the connection opens: sent once it is up, unless cancelled meanwhile.
   const pendingSearchRef = useRef<QueueState | null>(null);
+  // Kept through a lost connection: the account is the same one.
+  const [mastery, setMastery] = useState<PlayerMastery | null>(null);
   const [foundUntil, setFoundUntil] = useState<number | null>(null);
 
   const connRef = useRef<ServerConnection | null>(null);
@@ -183,6 +198,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
     const mine = next.players.find((p) => p.id === id);
     if (!mine) return;
     setQueue(null);
+    if (before?.code !== next.code && connRef.current) identify(connRef.current, true);
     if (codeRef.current !== next.code) {
       setCode(next.code);
       history.replaceState(null, "", `/r/${next.code}`);
@@ -259,8 +275,11 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
           return setRooms(Array.isArray(msg.rooms) ? msg.rooms : []);
         case "lobby":
           return setStats(msg.stats);
+        case "mastery":
+          return setMastery({ xp: msg.xp, ...(msg.gained ? { gained: msg.gained } : {}) });
         case "queue":
           if (!msg.queued || !msg.size) return setQueue(null);
+          identify(conn, true);
           {
             // Put back after a match called off: the search goes on from when it began.
             const before = searchRef.current;
@@ -282,6 +301,8 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
           matchSeatsRef.current = roomRef.current?.players.filter((p) => p.team !== null).map((p) => p.id) ?? [];
           searchRef.current = null;
           setFoundUntil(null);
+          // What the last match gave: the next room counts its matches from 1 again, and would show it as its own.
+          setMastery((m) => m && { xp: m.xp });
           rematchAskRef.current = null;
           setRematchState(EMPTY_REMATCH);
           setHeld(false);
@@ -375,6 +396,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
         setUp(true);
         setDown(false);
         if (browsingRef.current) conn.send({ t: "browse", on: true });
+        identify(conn, false);
       };
       const unreachable = () => {
         setDown(true);
@@ -664,6 +686,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
   const setName = useCallback((raw: string) => {
     const name = cleanName(raw);
     saveName(name);
+    void account?.rememberName(name);
     setMe({ ...meRef.current, name });
     connRef.current?.rename(name);
   }, []);
@@ -730,6 +753,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
     myId,
     queue,
     foundUntil,
+    mastery,
     name: me.name,
     setName,
     setBrowsing,

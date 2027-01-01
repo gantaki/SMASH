@@ -2954,6 +2954,9 @@ a,
 }
 .hero-head .eyebrow {
   grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   letter-spacing: 0.04em;
 }
@@ -4473,6 +4476,234 @@ input.tp-value {
   }
 }
 
+/* ---------- mastery (ui/Mastery.tsx) ---------- */
+/* A title is gold wherever its player is named. */
+.title-earned {
+  color: var(--gold) !important;
+}
+/* The level in a ring that fills toward the next one; whole and gold at the last. */
+.mastery-ring {
+  --ring: var(--c, var(--fire));
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--outline);
+  background:
+    radial-gradient(circle, var(--plate) 8.5px, transparent 9px),
+    conic-gradient(var(--ring) calc(var(--p) * 360deg), rgba(255, 222, 176, 0.2) 0);
+}
+.mastery-ring b {
+  font: 400 11px/1 "Russo One", sans-serif;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.mastery-ring.full {
+  --ring: var(--gold);
+}
+.mastery-ring.full b {
+  color: var(--gold);
+}
+.mastery-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 10px;
+  color: var(--soft);
+}
+.mastery-gain small {
+  color: var(--mut);
+}
+.mastery-gain.up b {
+  color: var(--gold);
+}
+/* Over a champion's name while a round counts down (Overlay.addChampion): laid above the bar, so nothing moves when it goes. */
+.title-over {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  font: 400 12px/1.2 "Russo One", sans-serif;
+  color: var(--gold);
+  -webkit-text-stroke: 2.5px var(--outline);
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.counting .title-over {
+  display: block;
+}
+
+/* ---------- profile (ui/Profile.tsx) ---------- */
+.panel.profile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  width: min(940px, 100%);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+}
+.profile h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile h3 {
+  margin: 18px 0 8px;
+}
+.profile section > h3:first-child {
+  margin-top: 6px;
+}
+.profile-note {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 12px;
+  min-height: 220px;
+  margin: 0;
+  text-align: center;
+  color: var(--mut);
+}
+.profile-note p,
+.profile-empty {
+  margin: 0;
+  color: var(--mut);
+}
+.profile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 28px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.profile-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-right: 8px;
+}
+.profile-sum .tally {
+  font-size: 19px;
+}
+.profile-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+}
+.profile-list li > b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.profile .face {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: var(--plate);
+}
+.profile .face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile .face.gone {
+  opacity: 0.4;
+}
+.profile .tally,
+.profile .rival,
+.match-score {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.profile .tally small {
+  display: inline-block;
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--mut);
+}
+.profile .rival {
+  display: flex;
+  gap: 14px;
+}
+.profile .rival small {
+  color: var(--mut);
+}
+.profile .matches li {
+  box-shadow: inset 4px 0 0 var(--mut);
+  padding-left: 14px;
+}
+.profile .matches li.won {
+  box-shadow: inset 4px 0 0 var(--ally);
+}
+.profile .matches li.lost {
+  box-shadow: inset 4px 0 0 var(--foe);
+}
+.profile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.profile-foot .row {
+  flex: none;
+  margin-top: 0;
+}
+.profile-foot .pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.match-what {
+  flex: 1;
+  display: grid;
+  line-height: 1.3;
+}
+.match-what small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mut);
+}
+.match-score {
+  min-width: 36px;
+  text-align: center;
+}
+.profile .faces {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+@media (max-width: 760px) {
+  .profile-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .profile-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 /* ---------- settings ---------- */
 .panel.settings {
   width: min(660px, 100%);
@@ -4838,6 +5069,13 @@ input.tp-value {
   font: 400 clamp(15px, 1.6vw, 19px) / 1.1 "Russo One", sans-serif;
   color: var(--ink);
   text-shadow: 0 2px 0 var(--outline);
+}
+.ml-player {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--side) 75%, #fff);
 }
 .ml-fighter small {
   font-size: 12px;
@@ -5959,6 +6197,14 @@ input.tp-value {
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--soft);
+}
+.seat-text > .title-earned {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12px/1.3 Rubik, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .seat.bot .seat-text > span {
   font: 500 12px Rubik, sans-serif;

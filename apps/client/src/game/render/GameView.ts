@@ -81,6 +81,7 @@ import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, LOW_HEALTH, type Vie
 import { denialIcon, denialSound, denialText } from "./denial.ts";
 import { keyLabel } from "../../i18n/content.ts";
 import { fixed, t } from "../../i18n/t.ts";
+import { earnedTitle } from "../../ui/titles.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 import { HEDGE_HEIGHT } from "./Hedge.ts";
@@ -350,6 +351,8 @@ export class GameView {
     voice: VoiceDirector | null = null,
     /** A view of the arenas' warm-up (arenaWarmup.ts): its models load without taking the match's place. */
     private readonly warmup = false,
+    /** Online: each slot's mastery of its champion, for the titles (ADR 0070). */
+    levels?: readonly (number | null)[],
   ) {
     const heroes = state.config.players.map((p) => p.champion);
     const pets = state.units.filter((u) => u.kind === "companion").map((u) => u.def);
@@ -423,7 +426,7 @@ export class GameView {
       if (u.kind === "champion") {
         this.addUnitView(u);
         const bot = u.controller === "bot" ? ` · ${t("bot")}` : "";
-        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally, u.id === me.id);
+        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally, u.id === me.id, earnedTitle(u.champion, levels?.[u.slot]));
       } else if (isDouble(state, u)) {
         // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
         const view = this.addUnitView(u) as ChampionView;

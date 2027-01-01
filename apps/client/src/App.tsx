@@ -10,7 +10,7 @@ import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
 import { holdBackgroundModels, loadCharacters } from "./game/render/characters.ts";
 import { holdCompiles } from "./game/render/programs.ts";
 import { dropStage } from "./game/render/stage.ts";
-import { MATCH_PORTRAIT_WAIT_S, lineupFor, roomPicks, type Lineup } from "./game/matchLoading.ts";
+import { MATCH_PORTRAIT_WAIT_S, fightersOf, lineupFor, roomPicks, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
 import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
@@ -618,6 +618,7 @@ export function App() {
         <MatchLoading
           key={run}
           lineup={load.lineup}
+          people={isOnlineMatch && online.activeMatch ? fightersOf(online.activeMatch) : null}
           arena={arenaName(isOnlineMatch && online.activeMatch ? online.activeMatch.arena : arenaId)}
           mode={matchLabel}
           share={load.share}

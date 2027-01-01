@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { championOfSlot, createMatch } from "@smash/sim";
-import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, MATCH_PORTRAIT_WAIT_S, PEER_LOAD_WAIT_S, lineupFor, lineupOfSlots, matchLoadProgress, offlinePlayers, roomPicks } from "./matchLoading.ts";
+import { MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, MATCH_PORTRAIT_WAIT_S, PEER_LOAD_WAIT_S, fightersOf, lineupFor, lineupOfSlots, matchLoadProgress, offlinePlayers, roomPicks } from "./matchLoading.ts";
 
 describe("match loading screen", () => {
   it("shows the viewer's side first, the viewer first on it", () => {
@@ -54,5 +54,15 @@ describe("match loading screen", () => {
     ];
     expect(roomPicks(players)).toEqual(["pyra", "grakk"]);
     expect(roomPicks([])).toEqual([]);
+  });
+});
+
+describe("the people of an online match", () => {
+  it("stand in the line-up's order, a bot without a name or a level", () => {
+    const m = { champions: ["pyra", "grakk", "lune", "cairn"], localSlot: 2, playerNames: ["A", "B", "C", null], levels: [20, 3, null, null] };
+    expect(lineupOfSlots(m.champions, 2).allies).toEqual(["lune", "pyra"]);
+    expect(fightersOf(m)).toEqual({ allies: [{ name: "C", level: null }, { name: "A", level: 20 }], foes: [{ name: "B", level: 3 }, { name: null, level: null }] });
+    // A server from before mastery.
+    expect(fightersOf({ champions: ["pyra", "grakk"], localSlot: 0 }).foes).toEqual([{ name: null, level: null }]);
   });
 });

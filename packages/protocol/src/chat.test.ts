@@ -49,6 +49,9 @@ describe("chat", () => {
   it("cleans up a peer's name and never leaves it empty", () => {
     expect(sanitizePlayerName("  Bob\n ")).toBe("Bob");
     expect(sanitizePlayerName({ x: 1 })).toBe(FALLBACK_PLAYER_NAME);
+    // Half an emoji alone is text Postgres refuses, and with it the whole match (ADR 0068); a whole one stays.
+    expect(sanitizePlayerName("Bob\ud83d")).toBe("Bob");
+    expect(sanitizePlayerName("\ude00Bob😀")).toBe("Bob😀");
     expect(sanitizePlayerName("​")).toBe(FALLBACK_PLAYER_NAME);
     expect([...sanitizePlayerName("x".repeat(500))]).toHaveLength(PLAYER_NAME_MAX_LENGTH);
   });
