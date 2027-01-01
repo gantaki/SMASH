@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type MasteryXp, type RoomFormat, type ServerMessage } from "@smash/protocol";
 import { TICK_DT, createRng, type MatchState } from "@smash/sim";
 import { supabaseAccounts, supabaseFromEnv } from "./accounts.ts";
-import { GameServer, type PlayerConnection } from "./game.ts";
+import { GameServer, MASTERS_KEPT_MS, type PlayerConnection } from "./game.ts";
 import { RELOAD_WAIT_S } from "./match.ts";
 import type { MatchResult } from "./results.ts";
 
@@ -33,21 +33,22 @@ class Client {
 }
 
 /** A server whose tokens are "token-<account>", and everyone seated in a room of `format`, in team order, fighting. */
-async function fight(format: RoomFormat, players: { name: string; account?: string; team?: 0 | 1 }[], fightOn = true, had: Record<string, MasteryXp | null> = {}) {
+async function fight(format: RoomFormat, players: { name: string; account?: string; team?: 0 | 1 }[], fightOn = true, had: Record<string, MasteryXp | null> = {}, now = () => 0) {
   const rng = createRng(3);
   const kept: MatchResult[] = [];
   const timers: (() => void)[] = [];
   const verify = vi.fn(async (token: string) => (token.startsWith("token-") ? token.slice("token-".length) : null));
   const mastery = vi.fn(async (account: string) => (account in had ? had[account]! : {}));
+  const everyone = vi.fn(async () => (had.down === null ? null : Object.entries(had).map(([account, xp]) => ({ account, name: account.toUpperCase(), xp: xp ?? {} }))));
   const server = new GameServer({
     randomInt: (n) => rng.int(n),
     random: () => rng.next(),
-    now: () => 0,
+    now,
     schedule: (ms, fn) => {
       if (ms === RESUME_GRACE_MS) timers.push(fn);
       return () => void timers.splice(timers.indexOf(fn) >>> 0, 1);
     },
-    accounts: { verify, mastery, record: async (r) => void kept.push(structuredClone(r)) },
+    accounts: { verify, mastery, everyone, record: async (r) => void kept.push(structuredClone(r)) },
   });
   const clients = players.map((p) => new Client(server, p.name, p.account));
   await settle();
@@ -70,7 +71,7 @@ async function fight(format: RoomFormat, players: { name: string; account?: stri
     server.advance(1.5);
     server.advance(1);
   };
-  return { server, clients, kept, verify, mastery, end, expire };
+  return { server, clients, kept, verify, mastery, everyone, end, expire };
 }
 
 const DUEL: RoomFormat = { size: 1, vs: "players" };
@@ -268,6 +269,35 @@ describe("mastery (ADR 0070)", () => {
     expect(back.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 50 } });
   });
 
+  describe("everyone's (ADR 0071)", () => {
+    const ask = async (c: Client) => {
+      c.say({ t: "masters" });
+      await settle();
+      return c.last("masters");
+    };
+
+    it("is a board by experience, with the asker's place and nobody's account", async () => {
+      const { clients } = await fight(DUEL, [two[0]!, { name: "B" }], true, { c: { pyra: 10 }, a: { pyra: 30, lune: 30 }, d: { nagi: 40 }, none: {} });
+      const players = [{ name: "A", xp: { pyra: 30, lune: 30 } }, { name: "D", xp: { nagi: 40 } }, { name: "C", xp: { pyra: 10 } }];
+      expect(await ask(clients[0]!)).toEqual({ t: "masters", players, me: 0 });
+      expect(await ask(clients[1]!)).toEqual({ t: "masters", players });
+    });
+
+    it("is asked of the database once a minute, and again at once after no answer", async () => {
+      let now = 0;
+      const had: Record<string, MasteryXp | null> = { a: { pyra: 10 }, down: null };
+      const { clients, everyone } = await fight(DUEL, two, true, had, () => now);
+      expect(await ask(clients[0]!)).toEqual({ t: "masters", players: null });
+      delete had.down;
+      await Promise.all([ask(clients[0]!), ask(clients[1]!)]);
+      expect(clients[1]!.last("masters")!.players).toHaveLength(1);
+      expect(everyone).toHaveBeenCalledTimes(2);
+      now = MASTERS_KEPT_MS;
+      await ask(clients[0]!);
+      expect(everyone).toHaveBeenCalledTimes(3);
+    });
+  });
+
   it("is not shown where it is not known: no account, or no answer", async () => {
     const { clients, end } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B" }], true, { a: null });
     expect(clients[0]!.last("matchStart")!.levels).toEqual([null, null]);
@@ -324,6 +354,15 @@ describe("Supabase", () => {
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ account: ID });
     expect(await accounts.mastery(ID)).toBeNull();
     expect(log).toEqual(["mastery_failed"]);
+  });
+
+  it("makes the experience of every account", async () => {
+    const played = [{ champion: "pyra", vs: "players", rounds: 4, wins: 1 }, { champion: "gone", vs: "players", rounds: 9, wins: 9 }];
+    const { accounts, calls, log } = make([Response.json([{ account: ID, name: "Ann", played }]), new Error("down")]);
+    expect(await accounts.everyone()).toEqual([{ account: ID, name: "Ann", xp: { pyra: 60 } }]);
+    expect(calls[0]!.url).toBe("https://x.supabase.co/rest/v1/rpc/everyone_played");
+    expect(await accounts.everyone()).toBeNull();
+    expect(log).toEqual(["masters_failed"]);
   });
 
   it("sends a match again under the same id until it is taken", async () => {

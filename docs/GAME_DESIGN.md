@@ -198,7 +198,9 @@ behind neither win nor lose. Every champion is open to everyone from the start (
 wins count, half as much against bots, nothing for a match one left. About 64 matches against players make the
 twentieth, which gives the champion's epithet as a **title** ("The Wildfire"). A title is gold and stands where its player
 is named: in the menu, a room, the loading screen, the score table, and over the champion while a round counts down, never
-during the fight. Levels give no strength.
+during the fight. Levels give no strength. The cup in the menu's corner opens **everyone's mastery**
+([ADR 0071](adr/0071-everyones-mastery.md)): the players by experience, of all champions together or of one, with the levels
+of each and the player's own place.
 
 **Champion groups** keep every portrait visible. Each champion has one home in Melee, Ranged or Support.
 Support takes priority for hybrid kits. Control is a trait shared across groups. Random draws from the whole roster.

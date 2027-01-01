@@ -25,6 +25,9 @@ export interface Played {
 export const masteryXp = ({ vs, rounds, wins }: Played): number =>
   (rounds * mastery.perRound + wins * mastery.perWin) * (vs === "bots" ? mastery.botShare : 1);
 
+/** All the experience one has, of every champion together. */
+export const totalXp = (xp: Readonly<Partial<Record<string, number>>>): number => Object.values(xp).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+
 export interface MasteryLevel {
   level: number;
   /** Experience since this level began, and what the whole level takes; `need` is 0 at the last. */

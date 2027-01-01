@@ -38,6 +38,9 @@ export const RESUME_GRACE_MS = 30_000;
  */
 export const CLOSE_TAKEN_OVER = 4002;
 
+/** Players on the board of everyone's mastery, at most. */
+export const MASTERS_SHOWN = 500;
+
 /** A player as the room shows it to everyone in it. */
 export interface RoomPlayer {
   id: PlayerId;
@@ -60,6 +63,12 @@ export interface RoomPlayer {
 
 /** A player's mastery: the experience it has of each champion it has played (ADR 0070; content's `masteryLevel`). */
 export type MasteryXp = Readonly<Partial<Record<ChampionId, number>>>;
+
+/** A player on the board of everyone's mastery (ADR 0071): the name they last played under, and their experience. */
+export interface Master {
+  name: string;
+  xp: MasteryXp;
+}
 
 /**
  * What a client saw of the connection it lost, sent with `resume` so the server's log says why players drop (a tab
@@ -144,6 +153,8 @@ export type ClientMessage =
   | { t: "start" }
   /** The menu shows the room list (`on`) or stopped showing it: the server sends `rooms` while it is shown. */
   | { t: "browse"; on: boolean }
+  /** The menu opened the board of everyone's mastery: answered with `masters`, by a server whose welcome has `accounts`. */
+  | { t: "masters" }
   /** Joins the quick-match queue for a match of this team size against players, in one of these arenas (none: any). */
   | { t: "queue"; size: TeamSize; arenas?: ArenaId[]; champion: ChampionPick }
   | { t: "unqueue" }
@@ -218,6 +229,11 @@ export type ServerMessage =
    * that match gave (`gained`).
    */
   | { t: "mastery"; xp: MasteryXp; gained?: { matchId: number; champion: ChampionId; xp: number } }
+  /**
+   * Everyone's mastery, the most experience first (the first `MASTERS_SHOWN`); null when it is not known now. `me`: the
+   * place in it of the player asking.
+   */
+  | { t: "masters"; players: Master[] | null; me?: number }
   /** A snapshot, over the WebSocket while the data channel is not open. */
   | { t: "snap"; snap: unknown }
   | ({ t: "pong" } & PingPacket)
