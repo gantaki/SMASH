@@ -2108,7 +2108,7 @@ export class ChampionView {
     const travelWeight = Math.max(0, 1 - Math.hypot(this.impact.x, this.impact.z) / 0.26);
     animator.update(elapsed, this.impact.x + travel.x * travelWeight, this.impact.z + travel.z * travelWeight,
       this.reducedMotion ? undefined : this.gesture, this.impact.twist);
-    this.moth?.(dt * this.marks.animRate, speed > 0, animator.current, animator.progress, pulse, this.gustTime);
+    this.moth?.(dt * this.marks.animRate, speed, animator.current, animator.progress, pulse, this.gustTime);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {

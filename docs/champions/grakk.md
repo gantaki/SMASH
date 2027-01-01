@@ -52,7 +52,7 @@ High health. The Hound and the hunt were his until they were split off into Borz
 
 ## Look
 
-Model `assets/characters/grakk.glb`. The Standard has a brass-tipped oak pole and two-sided, folded red cloth with a
+Model `assets/characters/grakk.glb` (four-view Smart Mesh, 16,355 body triangles plus independent 1,954-triangle axe and 1,894-triangle shield; one atlas, hand-keyed ability clips). The Standard has a brass-tipped oak pole and two-sided, folded red cloth with a
 gold crest and two pennants (`render/kit/CompanionModels.ts`). Its ring is a thin gold outline on the floor;
 as it is planted a low curtain of light rises straight up out of the floor along it and sinks to a faint glow
 (`render/vfx/grakk/Standard.ts`). The thrown axe is his own, cut from his

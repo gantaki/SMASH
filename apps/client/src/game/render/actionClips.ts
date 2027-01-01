@@ -328,10 +328,10 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     // Overhead throw, then tension on the extended line instead of following the mine to the ground.
     cut("lasso", "toss", [[0, 0], [0.18, 0.14], [0.26, 0.195], [0.4, 0.35], [0.49, 0.397], [0.64, 0.388], [0.82, 0.495], [1, 0.97]]);
   }
-  if (id === "hush") {
+  if (id === "hush" && !clips.some(c => c.name === "pollen")) {
     cut("pollen", "moth", [[0, 0], [0.25, 0.19], [0.32, 0.22], [0.45, 0.45], [0.59, 0.56], [0.8, 0.66], [1, 1]]);
   }
-  if (id === "grakk") {
+  if (id === "grakk" && !clips.some(c => c.name === "guard")) {
     // Stop before the original uppercut carries the shield past the enemy and over his head.
     cut("shove", "bash", [[0, 0], [0.24, 0.19], [0.34, 0.27], [0.5, 0.437], [0.57, 0.44], [0.77, 0.396], [1, 0.33]]);
     cut("guard", "bash", [[0, 0.32], [0.72, 0.41], [1, 0.416]]);
@@ -363,7 +363,7 @@ export function actionClips(id: string, root: THREE.Object3D, clips: THREE.Anima
     // Brace the shoulder before dispatching the Hoglet.
     cut("send", "rain", [[0, 0.12], [0.19, 0.25], [0.33, 0.42], [0.62, 0.46], [1, 0.93]]);
   }
-  if (id === "gochu") {
+  if (id === "gochu" && !clips.some(c => c.name === "sidestep")) {
     // Reach, catch, then lift the claw behind the head instead of repeating the primary slash.
     cut("toss", "heavy", [[0, 0], [0.26, 0.18], [0.45, 0.47], [0.53, 0.53], [0.72, 0.77], [1, 1]]);
     cut("pot", "throw", [[0, 0.25], [0.3, 0.51], [0.6, 0.67], [1, 1]]);
