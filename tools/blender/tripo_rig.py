@@ -42,6 +42,24 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "pyra": {
+        # Keep all 16,427 body triangles: decimating the lips and gold trim was the problem with her old build.
+        "height": 2.32, "texture": 1024,
+        "limbs": {
+            "clavicle": (0.065, 0.115), "upper_arm": (0.080, 0.13),
+            "forearm": (0.065, 0.105), "hand": (0.09, 0.135),
+            "thigh": (0.13, 0.36), "shin": (0.085, 0.13), "foot": (0.09, 0.13),
+        },
+        "head": {"up": 0.075, "ahead": -0.035, "radii": (0.18, 0.21, 0.21), "blend": 0.07},
+        "fingers": True, "pass_on": True, "claim": ["ForeArm", "Hand"],
+        # Separate 1,964-triangle staff. The source stands upright on +z, the grip just below midpoint.
+        "props": [{
+            "src": "staff_tripo.glb", "bone": "Staff", "parent": "LeftHand",
+            "place": {"upright": True, "length": 2.20, "grip": (0.0, 0.47, 0.0),
+                      "tilt": 85, "top": "back", "palm": 0.014, "back": 0.018},
+            "atlas": 256,
+        }],
+    },
     "solara": {
         "height": 2.2, "texture": 1024, "tris": 18000,
         "keep_face": {"ahead": 0.07, "factor": 1.0},
@@ -799,6 +817,94 @@ for v in body.data.vertices:
             group(n).add([v.index], x / s, "REPLACE")
 print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head, {claimed} claimed")
 
+if champion == "pyra":
+    # The long red curls are fused into the shoulder surface. Keep the red hair off the arm
+    # capsules; tips bend with the upper chest and the upper locks follow the head.
+    # The single asymmetric skirt bridges both thighs: blend the central hem over both
+    # legs rather than leaving a few vertices on Hips while their neighbours take a step.
+    import numpy as np
+    mat = body.data.materials[0]
+    bs = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    tex = bs.inputs["Base Color"].links[0].from_node
+    img = tex.image
+    W, H = img.size
+    pixels = np.empty(W * H * 4, dtype=np.float32)
+    img.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(H, W, 4)
+    uv = body.data.uv_layers.active.data
+    # Average across UV seams, rather than treating neighbouring seam vertices differently.
+    colors = np.zeros((len(body.data.vertices), 3))
+    samples = np.zeros(len(body.data.vertices))
+    for poly in body.data.polygons:
+        for i, vi in zip(poly.loop_indices, poly.vertices):
+            u, v = uv[i].uv
+            colors[vi] += pixels[int((v % 1) * (H - 1)), int((u % 1) * (W - 1)), :3]
+            samples[vi] += 1
+    colors /= np.maximum(1, samples)[:, None]
+    ns = list(by_name)
+    ids = {n: i for i, n in enumerate(ns)}
+    weights = np.zeros((len(body.data.vertices), len(ns)))
+    for v in body.data.vertices:
+        for g in v.groups:
+            if groups[g.group] in ids:
+                weights[v.index, ids[groups[g.group]]] = g.weight
+    neighbours = [[] for _ in body.data.vertices]
+    for edge in body.data.edges:
+        i, j = edge.vertices
+        neighbours[i].append(j)
+        neighbours[j].append(i)
+    strength = np.zeros(len(body.data.vertices))
+    hair = skirt = 0
+    for v in body.data.vertices:
+        x, y, z = v.co
+        r, g, b = colors[v.index]
+        # Red-orange hair above the bodice, beside/behind the neck. The skin and
+        # golden pauldron keep their own weights (the hair colour is low in green).
+        if z > 1.53 and (y > -0.13 or z > 1.80):
+            k = smooth((z - 1.53) / .12) * smooth((r - 1.7 * g) / .18) * smooth((r - 1.6 * b) / .18)
+            if k > 0:
+                h = smooth((z - 1.60) / .40)
+                target = np.zeros(len(ns))
+                target[ids["Head"]] = h
+                target[ids["Spine2"]] = 1 - h
+                weights[v.index] = weights[v.index] * (1 - k) + target * k
+                hair += 1
+        if .64 < z < 1.30 and abs(x) < .15 and (abs(y) > .045 or abs(x) < .065):
+            k = smooth((.15 - abs(x)) / .09) * smooth((z - .64) / .10) * smooth((1.30 - z) / .22)
+            if k > 0:
+                side = smooth((x + .09) / .18)
+                thigh = smooth((1.32 - z) / .24)
+                target = np.zeros(len(ns))
+                target[ids["Hips"]] = 1 - thigh
+                target[ids["LeftUpLeg"]] = thigh * side
+                target[ids["RightUpLeg"]] = thigh * (1 - side)
+                weights[v.index] = weights[v.index] * (1 - k) + target * k
+                skirt += 1
+        # Geodesic blending only on the skirt and shoulder transition; leave face,
+        # fingers, knees, boots and the top of the skull untouched.
+        shoulder = smooth((z - 1.43) / .14) * smooth((1.91 - z) / .11) * smooth((.38 - abs(x)) / .10)
+        panel = smooth((z - .62) / .10) * smooth((1.39 - z) / .15) * smooth((.38 - abs(x)) / .10)
+        strength[v.index] = .68 * max(shoulder, panel)
+    for _ in range(8):
+        next_weights = weights.copy()
+        for i, k in enumerate(strength):
+            if k > .001 and neighbours[i]:
+                next_weights[i] = (1 - k) * weights[i] + k * np.mean(weights[neighbours[i]], axis=0)
+        weights = next_weights
+    for v in body.data.vertices:
+        for gg in list(v.groups):
+            body.vertex_groups[gg.group].remove([v.index])
+        row = weights[v.index]
+        # Match the export format (four normalized influences), so tiny weights
+        # removed at export cannot change the carefully blended transitions.
+        top = np.argsort(row)[-4:]
+        total = sum(row[i] for i in top)
+        for i in top:
+            if row[i] > 1e-5:
+                group(ns[i]).add([v.index], float(row[i] / total), "REPLACE")
+    print(f"[tripo] Pyra hair: {hair} vertices; skirt centre: {skirt}; blended transitions")
+
+
 # `collar` (optional): a standing collar round the neck, which Tripo hung on the Head (two thirds of Zari's), so it
 # turned with every nod. A vertex of the body's largest connected piece lower than `top` under the Head joint (fully
 # by `fade` lower), and wider than `side` across or further than `back` behind it (fully by `fade` further), gives its
@@ -1517,6 +1623,9 @@ for pc in cfg.get("props", []):
         # grip lies `palm` metres off the knuckles on the palm side and `back` metres toward the wrist. Its top faces
         # out of the palm (`top`: "palm") or out of the back of the hand ("back"); a pose turns the hand, not this.
         pl = pc["place"]
+        if pl.get("upright"):
+            # Upright exports have their length along +z; the common fitting frame uses +y.
+            prop.data.transform(Matrix.Rotation(-math.pi / 2, 4, "X"))
         hand = pc["parent"]
         hj = J[hand]
         kn = [J[hand + f + "1"] for f in ("Index", "Middle", "Ring", "Pinky")]

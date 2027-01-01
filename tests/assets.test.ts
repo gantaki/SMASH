@@ -11,7 +11,11 @@ const MODEL_DIRS = ["assets/characters", "assets/props"];
 interface Model {
   extensionsUsed?: string[];
   extensionsRequired?: string[];
-  meshes: { primitives: { material?: number; attributes: Record<string, number> }[] }[];
+  meshes: { primitives: { material?: number; indices?: number; attributes: Record<string, number> }[] }[];
+  accessors?: { count: number }[];
+  nodes?: { name?: string; children?: number[] }[];
+  skins?: { joints: number[] }[];
+  animations?: { name: string }[];
   materials?: { pbrMetallicRoughness?: { baseColorTexture?: { index: number; texCoord?: number } } }[];
   textures?: { source: number }[];
   images?: { bufferView?: number }[];
@@ -48,6 +52,21 @@ describe("models", () => {
       const image = json.textures?.[map.index]?.source;
       return image !== undefined && json.images?.[image]?.bufferView !== undefined;
     })).toBe(true);
+  });
+
+  it("Pyra keeps a single skinned atlas, the rigid left-hand staff, and all eleven clips", () => {
+    const json = glbJson(join(ROOT, "assets/characters/pyra.glb"));
+    expect(json.materials).toHaveLength(1);
+    expect(json.skins).toHaveLength(1);
+    const staff = json.nodes!.findIndex(n => n.name === "Staff");
+    expect(staff).toBeGreaterThanOrEqual(0);
+    expect(json.nodes!.find(n => n.name === "LeftHand")?.children).toContain(staff);
+    expect(json.skins![0]!.joints).toContain(staff);
+    expect(json.meshes.flatMap(m => m.primitives).reduce((n, p) =>
+      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(16_427 + 1_964);
+    expect(json.animations!.map(a => a.name).sort()).toEqual([
+      "bolt", "fireball", "hit", "idle", "kindle", "meteor", "ring", "run", "shield", "vanish", "walk",
+    ]);
   });
 
   it.each(files)("%s is packed with meshopt (pnpm models:pack)", (file) => {

@@ -178,18 +178,18 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // The staff rides her left hand; spells leave the free right one.
       weapon: "RightHand",
-      gait: { walk: 2.34, run: 8.5, runPhase: -0.07 },
+      gait: { walk: 2.22, run: 8.05, runPhase: -0.07 },
       abilities: {
-        // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
-        "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
-        "pyra.fireball": { clip: "fireball", strike: 0.49 },
-        "pyra.blink": { clip: "vanish", strike: 0.4 },
+        // Release frames / final frames in tools/blender/pyra_clips.py.
+        "pyra.fireBolt": { clip: "bolt", strike: 8 / 20 },
+        "pyra.fireball": { clip: "fireball", strike: 15 / 30 },
+        "pyra.blink": { clip: "vanish", strike: 8 / 16 },
         "pyra.wisp": "kindle",
-        "pyra.firewall": { clip: "ring", strike: 0.6 },
+        "pyra.firewall": { clip: "ring", strike: 12 / 24 },
         // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
-        // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
-        "pyra.meteor": { clip: "meteor", strike: 0.55 },
+        // Staff and free hand rise into the sky, then the hand drives the meteor down.
+        "pyra.meteor": { clip: "meteor", strike: 12 / 28 },
       },
     },
   },

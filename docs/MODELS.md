@@ -17,7 +17,7 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`), or keyed too (Chanchu); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari and Efua | Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari, Efua |
+| Champions | all but Pyra, Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari and Efua | Pyra, Hystrix, Jana, Senba, Trill, Chanchu, Atrax, Borza, Zari, Efua |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -269,7 +269,7 @@ It moves every clip of a built model onto the new rig: each bone turns in world 
 rest, after the new rest is aligned to the old one's directions (the two rigs' A-poses differ). The hips' travel is
 scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `headfront`) follow their parent.
 
-- **The source must be unpacked**: Blender's importer reads no meshopt. Take it from a revision before it was packed
+- **The source must be unpacked**: Blender's importer reads no meshopt. For an already packed donor, use `node tools/characters/unpack.mjs <packed.glb> <out.glb>`. Otherwise take it from a revision before it was packed
   (`git show <rev>:assets/characters/<id>.glb > old.glb`), or from `art-source/characters/<id>/build/<id>.glb`, where
   the unpacked build of every model made this way is committed (§6).
 - A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion

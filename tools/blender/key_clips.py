@@ -2436,6 +2436,11 @@ CLIPS = {
 }
 argv = sys.argv[sys.argv.index("--") + 1 :]
 champion, src, out = argv[0], argv[1], argv[2]
+if champion == "pyra":
+    from pathlib import Path
+    from runpy import run_path
+
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("pyra_clips.py")))["PYRA"]
 if champion == "lune":
     from pathlib import Path
     from runpy import run_path
@@ -2547,6 +2552,12 @@ FINGERS = ("Index", "Middle", "Ring", "Pinky")
 
 
 def fingers(side, spread, curl, point=()):
+    # A spell keyed on a carry pose must not curl fingers a second time over the held fist.
+    if cfg.get("absolute_fingers"):
+        for finger in FINGERS:
+            for j in (1, 2, 3):
+                P[side + "Hand" + finger + str(j)].matrix_basis = Matrix()
+        bpy.context.view_layer.update()
     pn = palm(side) * cfg.get("finger_sign", 1)
     for k, f in enumerate(FINGERS):
         # Index out one way, pinky the other: across the palm, from the middle of the hand.
