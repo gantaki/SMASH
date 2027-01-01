@@ -1,6 +1,6 @@
 // Every model the game downloads is shipped packed (ADR 0039, docs/PERFORMANCE.md §4): a Blender build left unpacked
 // is two to three times the download. Run `pnpm models:pack` after building one.
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { playableChampions } from "@smash/content";
@@ -36,11 +36,17 @@ describe("models", () => {
 
   it("there are models to check", () => expect(files.length).toBeGreaterThan(0));
 
+  // Played on the code placeholder of Units.ts on the owner's call, to try the kit before its model is made. A champion
+  // leaves this list with its model.
+  const PLACEHOLDERS = new Set(["varga"]);
   const painted = [
-    ...playableChampions.map(c => join("assets/characters", c.id + ".glb")),
+    ...playableChampions.filter(c => !PLACEHOLDERS.has(c.id)).map(c => join("assets/characters", c.id + ".glb")),
     "assets/props/orb.glb",
     "assets/props/powder_barrel.glb",
   ];
+  it("a champion with a model of its own is no placeholder any more", () => {
+    for (const id of PLACEHOLDERS) expect(existsSync(join(ROOT, "assets/characters", `${id}.glb`)), id).toBe(false);
+  });
   it.each(painted)("%s uses an embedded colour texture on the model", (file) => {
     const json = glbJson(join(ROOT, file));
     // Small parts such as Ferro's Flux and Chanchu's mouth use a solid colour.

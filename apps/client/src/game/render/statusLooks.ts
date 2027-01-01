@@ -70,6 +70,10 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   magnet: { floor: "ring" },
   // Drops of blood falling off a bleeding body.
   bleed: { drops: true },
+  // An open wound drips as a bleed does, in its own colour.
+  wound: { drops: true },
+  // A pact: a thin shell of blood round whoever wears it.
+  pact: { shell: "plain" },
   // Caught: a net over the whole body, and the model all but still under it.
   net: { shell: "net", freeze: true },
 };

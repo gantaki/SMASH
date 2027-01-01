@@ -231,9 +231,20 @@ export const ABILITY_ICONS: Record<string, string> = {
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
   // A body held up on two arms, and the way it is about to go.
   heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
+  // Varga (line icons of a first draft): an orb with a drop in it, blood from one to another, a body in a body, a linked
+  // ring of drops, a gash, a bat, a wave drawn back.
+  bloodOrb: '<circle cx="12" cy="12" r="9"/><path d="M12 6c2.500 3.500 4 5.500 4 7.500a4 4 0 0 1-8 0c0-2 1.500-4 4-7.500z"/>',
+  transfusion: '<path d="M7 3c2 3 3 4.500 3 6a3 3 0 0 1-6 0c0-1.500 1-3 3-6z"/><path d="M10 13c2 6 5 7 9 4"/><path d="M19 13v4h-4"/><path d="M17 4v6M14 7h6"/>',
+  possession: '<circle cx="12" cy="5" r="3"/><path d="M5 21c0-7 3-11 7-11s7 4 7 11"/><circle cx="12" cy="14" r="1.500"/><path d="M9 21c0-3 1-5 3-5s3 2 3 5"/>',
+  bloodPact: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M15 9l-5 0 2-2M9 14l5 0-2 2"/>',
+  openWound: '<path d="M4 20C8 12 14 7 21 4 17 11 12 16 4 20z"/><path d="M8 7v3M5 10v3M17 15v3M20 12v3"/>',
+  bat: '<path d="M12 9l-1.500-3-1 2C6 6 3 7 1 10c3 0 4 1 4.500 3.500 2-1 3.500 0 4 2L12 19l2.500-3.500c.5-2 2-3 4-2C19 11 20 10 23 10c-2-3-5-4-8.500-2l-1-2z"/>',
+  redTide: '<path d="M3 12a9 9 0 0 1 18 0"/><path d="M3 12a9 9 0 0 0 9 9"/><path d="M12 7v6M9 10.500l3 3 3-3"/><path d="M15 20c2-1 4-3 5-5"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // A drop of blood with two wings folded round it (a first draft).
+  varga: '<path d="M24 8c6 9 10 14 10 20a10 10 0 0 1-20 0c0-6 4-11 10-20z"/><path d="M14 30C6 28 4 20 6 10c4 2 7 5 9 9M34 30c8-2 10-10 8-20-4 2-7 5-9 9"/><path d="M19 28a5 5 0 0 0 5 5"/><path d="M18 42h12"/>',
   // An oval mask with two slits under a sunburst of stakes (a first draft).
   efua: '<ellipse cx="24" cy="29" rx="10" ry="14"/><path d="M18 27h4M26 27h4"/><path d="M24 11V3M16 13l-4-7M32 13l4-7M10 19l-7-4M38 19l7-4"/>',
   nagi: '<path d="M24 4C9 4 4 16 8 26q4 10 16 18 12-8 16-18C44 16 39 4 24 4ZM12 16l9 9q-8 0-9-9Zm24 0-9 9q8 0 9-9ZM16 30l4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4"/>',

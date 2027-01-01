@@ -436,6 +436,26 @@ body,
 :is(.hb, .slot) .ammo.tones.full i.on {
   background: #fff1c4;
 }
+/* Charges of blood (Champion.blood): drops, filled while they are held. All of them: the next heal is free. */
+.ammo.blood {
+  gap: 4px;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+}
+:is(.hb, .slot) .ammo.blood i {
+  width: 10px;
+  height: 10px;
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg);
+  background: rgba(44, 10, 18, 0.85);
+  box-shadow: none;
+}
+:is(.hb, .slot) .ammo.blood i.on {
+  background: #f0405c;
+  box-shadow: none;
+}
+:is(.hb, .slot) .ammo.blood.full i.on {
+  background: #ffc2b8;
+}
 /* Cast bar: every wind-up is visible above the caster. */
 .hb .cast {
   height: 6px;

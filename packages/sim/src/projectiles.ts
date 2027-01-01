@@ -16,6 +16,7 @@ import { mouthProjectile } from "./mouth.ts";
 import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
+import { hurryBat } from "./bat.ts";
 import { feedSpirit, spiritEnemyHost, spiritHolds } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
 import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
@@ -884,6 +885,7 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
       if (landed && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
+      if (landed && credit?.kind === "champion") hurryBat(state, credit, t, p.abilityId);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);
@@ -1312,9 +1314,13 @@ export function updateGrounds(ctx: Ctx): void {
     }
     // Its own side inside, its caster too, gets what it carries for them (GroundAoeAbility.allies).
     if (g.allies && state.phase === "fight") {
+      // The one nearest the middle with health to get back gets the most of it (GroundAoeAbility.allies.most).
+      const first = g.allies.most === undefined ? undefined : champions(state)
+        .filter((t) => t.team === g.team && onField(t) && t.healCap > t.hp && Math.hypot(t.x - g.x, t.z - g.z) < g.radius + t.radius * rules.areaBodyFactor)
+        .sort((p, q) => Math.hypot(p.x - g.x, p.z - g.z) - Math.hypot(q.x - g.x, q.z - g.z) || p.id - q.id)[0];
       for (const t of champions(state)) {
         if (t.team !== g.team || !onField(t) || Math.hypot(t.x - g.x, t.z - g.z) >= g.radius + t.radius * rules.areaBodyFactor) continue;
-        giveAllies(ctx, t, g.allies, owner);
+        giveAllies(ctx, t, t === first ? { ...g.allies, heal: g.allies.most! } : g.allies, owner);
         touched.push(t.id);
       }
       // Its caster's lantern hanging inside is fed (GroundAoeAbility.allies.feedsCompanion).

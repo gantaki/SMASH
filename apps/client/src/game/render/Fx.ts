@@ -9,7 +9,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, possessedBy, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -18,6 +18,8 @@ import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, cl
 const STAKE_MARK = 0.35;
 /** The height a projectile flies at (m): the rim under it is drawn this far down, a creature runs this far down. */
 const FLIGHT_Y = 1.15;
+/** The ring round a body with somebody inside (m). */
+const POSSESSED_RING = 1.25;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { characterModel, modelAnim, propModel } from "./characters.ts";
@@ -330,6 +332,8 @@ export class Fx {
   private readonly stakeMarks = new Map<number, AreaView>();
   /** Domes that slow shots (SlowDomeAbility), by dome id. */
   private readonly domes = new Map<number, AreaView>();
+  /** Champions with somebody inside them (PossessAbility), by the id of whoever is in there: a ring at their feet, closing with the time. */
+  private readonly possessed = new Map<number, AreaView>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
   private readonly forks = new Map<number, AreaView>();
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
@@ -500,6 +504,11 @@ export class Fx {
   /** Expanding ring. */
   wave(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.35, thick = false): void {
     this.kit.wave(x, z, r * 0.3, r, dur, color, 0.85, thick, 0.07);
+  }
+
+  /** A ring that closes on its middle: what ran out from there flows back. */
+  ebb(x: number, z: number, r: number, color: THREE.ColorRepresentation, dur = 0.35): void {
+    this.kit.wave(x, z, r, r * 0.15, dur, color, 0.85, true, 0.07);
   }
 
   /** Filled circle that flashes and fades: shows exactly what area was hit. */
@@ -777,6 +786,11 @@ export class Fx {
       for (const m of [edge, fill]) m.position.z = distance;
       group.add(edge, fill);
       progress = fill;
+    } else if (a.kind === "possess") {
+      // The way of the lunge, as wide as the body that makes it.
+      const strip = this.makeStrip(u.team, a.color, u.radius * 2, { head: true });
+      this.setLane(strip, a.range);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "projectile" || a.kind === "encore") {
       // A skill-shot's lane, as wide as its hitbox, to its range, with a head at the end.
       const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
@@ -811,7 +825,7 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(this.rim(a.radius, team, 0.06), fill);
       progress = fill;
-    } else if (a.kind === "nova" || (a.kind === "buff" && a.radius > 0)) {
+    } else if (a.kind === "nova" || a.kind === "tide" || (a.kind === "buff" && a.radius > 0)) {
       // A burst round the caster that has a wind-up (Efua's Dread, her Masquerade): its circle, filling.
       return this.burstCast(u, a, a.radius);
     } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap") {
@@ -1600,6 +1614,12 @@ export class Fx {
             const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
             this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "possess") {
+            // As far as the cursor: the lunge ends there if it meets nobody.
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            this.setCastLane(v, Math.min(a.range, Math.max(u.radius, ad)));
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.thrown) {
             // It lies where the cursor is: the lane ends there.
             v.group.position.set(p.x, 0.04, p.z);
@@ -2125,6 +2145,23 @@ export class Fx {
     }
     this.prune(this.domes, seen);
 
+    // Somebody inside a body (PossessAbility): a ring of hers round its feet, its fill running out with her time in there.
+    seen.clear();
+    for (const u of state.units) {
+      const host = u.kind === "champion" && !u.dead ? possessedBy(state, u) : undefined;
+      if (!host || u.kind !== "champion" || !u.possess || this.hidden.has(host.id)) continue;
+      seen.add(u.id);
+      let v = this.possessed.get(u.id);
+      if (!v) {
+        v = this.makeArea(POSSESSED_RING, u.team, getChampion(u.champion).color, true);
+        this.possessed.set(u.id, v);
+      }
+      const q = pos(host);
+      v.group.position.set(q.x, 0.04, q.z);
+      v.fill?.scale.setScalar(Math.max(0.01, POSSESSED_RING * Math.max(0, u.possess.time / u.possess.total)));
+    }
+    this.prune(this.possessed, seen);
+
     // A fork standing: how far its pulse reaches (the shove's warning), filling up again after it was rung, and the
     // wider ring of its hum round it.
     seen.clear();
@@ -2358,6 +2395,7 @@ export class Fx {
     this.prune(this.gates, none);
     this.prune(this.folds, none);
     this.prune(this.domes, none);
+    this.prune(this.possessed, none);
     this.prune(this.forks, none);
     this.prune(this.rewinds, none);
   }

@@ -6,6 +6,10 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // Champion selection
   "The Dread Masquerade": "Зловещий маскарад",
   "The Scarlet Seamstress": "Алая швея",
+  "The Crimson Debt": "Кровавый долг",
+  "Step aside from her orbs: without blood her heals cost her health.": "Уклоняйся от её шаров: без крови лечение стоит ей здоровья.",
+  "Land three orbs, then heal yourself or a friend for free.": "Попади тремя шарами, затем вылечи себя или союзника бесплатно.",
+  "Ride into the fight inside a friend, step out behind the foe and wound them for your side.": "Въезжай в бой внутри союзника, выйди за спиной врага и нанеси рану: от неё лечатся все свои.",
   "The Unsetting Sun": "Незаходящее солнце",
   "The Fluxcore": "Магнитное ядро",
   "The Wild Hunt": "Дикая охота",

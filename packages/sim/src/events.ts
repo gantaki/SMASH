@@ -216,6 +216,21 @@ export type SimEvent =
   | { t: "streak"; unit: number; target: number; x: number; z: number }
   /** A bleed tick accelerated by walking landed. */
   | { t: "bleedStep"; unit: number }
+  /** A champion drew blood (OnHit.drawsBlood): `charges` held now. */
+  | { t: "blood"; unit: number; charges: number; x: number; z: number }
+  /** Something was paid for in blood (GroundAoeAbility.paysBlood): the charges spent, and the health for those it was short of. */
+  | { t: "bloodPaid"; unit: number; charges: number; health: number; x: number; z: number }
+  /** A blood pact (status `pact`) on `unit` turned a share of a blow back on `to`, for the champion `by`. */
+  | { t: "pactTurn"; unit: number; to: number; by: number; x: number; z: number }
+  /** A champion lunged into `host` (PossessAbility), and came out of it again at (x, z). */
+  | { t: "possessIn"; unit: number; host: number; x: number; z: number }
+  | { t: "possessOut"; unit: number; host: number; x: number; z: number }
+  /** A bat looks for prey (`target` -1) or has found it, turns for home to `to`, and gave them `healed` there. */
+  | { t: "batHunt"; unit: number; target: number; x: number; z: number }
+  | { t: "batCarry"; unit: number; to: number; x: number; z: number }
+  | { t: "batHome"; unit: number; to: number; healed: number; x: number; z: number }
+  /** A wave runs out from (x, z), or flows `back` (TideAbility). */
+  | { t: "tide"; owner: number; x: number; z: number; radius: number; back: boolean; abilityId: string }
   /** A trap was set (TrapAbility): in plain sight until it arms. */
   | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
   /** A trap is gone: `sprung` on someone (an onHit follows), or worn out, or replaced by a newer one. */

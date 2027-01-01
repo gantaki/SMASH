@@ -29,6 +29,7 @@ import { casterIsThere, lyingWeapon } from "./projectiles.ts";
 import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { seamPath } from "./stitch.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
+import { bloodMax } from "./blood.ts";
 import { tonesOf } from "./melody.ts";
 import { essenceUseful, shardUseful } from "./objectives.ts";
 import { arenaOf, arenaShape, wallDistance } from "./floor.ts";
@@ -47,6 +48,14 @@ const PASS_BEYOND = 1.4;
 /** A disc that takes a share of its side's hurt is set this far ahead of the bot (meters), once the enemy is this near. */
 const SUN_AHEAD = 1.5;
 const SUN_NEAR = 7;
+/** A lunge into a body goes at an enemy this much inside its reach (meters), or out of trouble into a friend when hurt this far (a share of health). */
+const LUNGE_SHORT = 1;
+const LUNGE_HURT = 0.45;
+/** Inside an enemy the bot picks a way out this far behind them, seen from where it came (meters): past them, off their aim. */
+const OUT_AWAY = 5;
+/** A heal paid for in blood is made with this many charges short at most, unless a friend is below this share of health. */
+const BLOOD_SHORT = 1;
+const BLOOD_DIRE = 0.35;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -786,7 +795,7 @@ function carryGulp(ctx: Ctx, b: ChampionUnit, input: PlayerInput): PlayerInput |
 function healAim(ctx: Ctx, b: ChampionUnit, a: Extract<Ability, { kind: "groundAoe" }>, difficulty: BotDifficultyConfig): Vec2 | null {
   if (!a.allies) return null;
   // At once and over time (a regen it leaves).
-  const whole = a.allies.heal + (a.allies.status ?? []).reduce((sum, st) => sum + (st.id === "regen" ? (st.amount ?? 0) * st.duration : 0), 0);
+  const whole = (a.allies.most ?? a.allies.heal) + (a.allies.status ?? []).reduce((sum, st) => sum + (st.id === "regen" ? (st.amount ?? 0) * st.duration : 0), 0);
   const worth = champions(ctx.state)
     .filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange && t.healCap - t.hp >= whole * LANDED_HEAL_SHARE)
     .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
@@ -912,6 +921,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // Hidden in its jar: out again once it has healed a while, or at once when the enemy comes up to the jar (to meet
   // them out of the steam), never sooner than the jar allows (jar.ts).
+  // Inside a body it lunged into: out away from the enemy; from a friend at once when the enemy is out of reach of them.
+  if (b.possess?.phase === "in") {
+    const out = { x: b.x - nx * OUT_AWAY, z: b.z - nz * OUT_AWAY };
+    return b.possess.friend && d > b.radius * 6 && rng.next() < dt * 4 ? press(b.possess.slot, out) : { ...input, aim: out };
+  }
   if (b.hide) {
     const stay = b.hide.time >= JAR_STAY || (d < JAR_MEET && b.hide.time >= JAR_STAY / 3);
     return stay && rng.next() < dt * 6 ? press(b.hide.slot, p) : input;
@@ -1686,6 +1700,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
       if (cmd.kind === "sanctuary" && d < SUN_NEAR && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
+      // A bat is sent at the enemy: where they will be when it gets there.
+      if (cmd.kind === "bat" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
       if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
@@ -1817,6 +1833,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "groundAoe": {
+          if (a.allies?.most !== undefined) {
+            // A heal that hurts as well (Varga's Blood Rite): with the two of them in one circle, and health to get back.
+            const near = d < a.radius * 1.6 && b.healCap - b.hp >= a.allies.most * LANDED_HEAL_SHARE;
+            if (near && b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * rate) return press(slot, { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 }, true);
+            break;
+          }
           const kb = a.onHit.knockback;
           if (!a.spendsLight || !kb || d > a.maxRange + a.radius / 2 || rng.next() >= dt * 6 * rate) break;
           // Spend the shared healing cooldown on a wall angle or a finishing blow. Prefer a charged
@@ -2116,6 +2138,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       case "groundAoe": {
         if (a.allies) {
+          // One paid for in blood waits for the charges, unless somebody is about to fall.
+          const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
+          if (short > BLOOD_SHORT && !champions(state).some((t) => t.team === b.team && t !== b && onField(t) && t.hp < t.maxHp * BLOOD_DIRE)) break;
           const aim = healAim(ctx, b, a, D);
           if (aim) return press(slot, aim);
           break;
@@ -2465,6 +2490,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (to && rng.next() < dt * 4 * rate) return press(slot, { x: to.x, z: to.z });
         // With nobody to give to, one that hits enemies too is a shot at the enemy (EncoreAbility.onEnemy).
         if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * rate) return press(slot, lead(td));
+        break;
+      }
+      case "possess": {
+        // At an enemy winding something up or just near; hurt, into a friend close by.
+        const friend = b.hp < b.maxHp * LUNGE_HURT ? champions(state).find((t) => t.team === b.team && t !== b && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.range - LUNGE_SHORT) : undefined;
+        if (friend && clearLine(state, b, friend) && rng.next() < dt * 3 * rate) return press(slot, { x: friend.x, z: friend.z });
+        if (!targetIsEnemy || !clear || d > a.range - LUNGE_SHORT) break;
+        if (rng.next() < dt * (p.cast && p.cast.slot !== "primary" ? 3 : 0.5) * rate) return press(slot, leadAim(b, ai, D, p, (a.castTime ?? 0) + d / (a.range / a.duration)));
+        break;
+      }
+      case "tide": {
+        if (targetIsEnemy && d < a.radius - 1.5 && rng.next() < dt * 1.5 * urge) return press(slot, p);
         break;
       }
       case "slowDome": {

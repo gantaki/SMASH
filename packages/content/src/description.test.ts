@@ -5,6 +5,14 @@ import { abilityById, immaterialTime, parseRich, playableChampions, rules, STATU
 // the specific ability variant, or at its hero for a companion, replacement or another button.
 // A repeated number (range = damage, for example) must still match the right field and unit.
 const claims: Record<string, string> = {
+  "varga.orb": "range:m onHit.damage:damage hero.blood.max hero.blood.lasts:s",
+  "varga.transfusion": "maxRange:m radius:m allies.most:health allies.heal:health hero.blood.price:health hero.blood.max",
+  "varga.transfusion.ex": "delay:s onHit.damage:damage",
+  "varga.possession": "castTime:s range:m enemy.hold:s enemy.onHit.damage:damage out.distance:m ally.time:s ally.status.0.amount:%",
+  "varga.pact": "target.range:m status.0.duration:s status.0.amount:%",
+  "varga.wound": "range:m onHit.damage:damage onHit.status.0.duration:s onHit.status.0.amount:% onHit.knockback.distance:m onHit.knockback.falloff.min:m onHit.knockback.falloff.to:m",
+  "varga.bat": "hero.companion.command.maxRange:m hero.companion.command.bites hero.companion.command.bite.damage:damage hero.companion.command.heal:health",
+  "varga.tide": "castTime:s radius:m onHit.damage:damage ebb.onHit.knockback.distance:m ebb.heal:health ebb.perEnemy",
   "pyra.fireBolt": "castTime:s range:m onHit.damage:damage onHit.prolongs.seconds:s",
   "pyra.fireball": "castTime:s range:m onHit.damage:damage onHit.status.0.amount:damage onHit.status.0.duration:s throughCompanion.count throughCompanion.projectile.onHit.damage:damage kindled.onHit.status.0.amount",
   "pyra.blink": "castTime:s maxRange:m",
@@ -173,6 +181,9 @@ const claims: Record<string, string> = {
 
 // These statuses are named directly in the data. Some are preconditions (ifOn), not effects.
 const statuses: Record<string, string> = {
+  "varga.possession": "ally.status.0.id:guard",
+  "varga.pact": "status.0.id:pact",
+  "varga.wound": "onHit.status.0.id:wound",
   "pyra.fireBolt": "onHit.prolongs.id:burn kindled.onHit.prolongs.id:burn kindled.onHit.status.0.id:burn",
   "pyra.fireball": "onHit.status.0.id:burn kindled.onHit.status.0.id:burn throughCompanion.projectile.onHit.status.0.id:burn throughCompanion.projectile.kindled.onHit.status.0.id:burn",
   "pyra.flameShield": "self.0.id:shield",

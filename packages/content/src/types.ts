@@ -88,6 +88,8 @@ export interface OnHit {
    * (status `quills`). The next slam the same champion causes drives them in and spends them all.
    */
   barbs?: number;
+  /** Gives its dealer this many charges of blood (BloodSpec) off an enemy champion or the orb. */
+  drawsBlood?: number;
   /**
    * Heals the champion the hit is credited to by this much when it lands on an enemy champion (a heal like any:
    * held back by the heal cap, rules.healCap). Nothing for a companion, a crate or the orb hit (Battlerite's Pestilus
@@ -553,6 +555,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /** Every shot is a fan (or a ring) of projectiles instead of one. */
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
+  /** A hit on the enemy its caster's bat hangs on makes the bat bite at once (the `bat` command). */
+  hurriesCompanion?: boolean;
   /**
    * The shot passes through an allied champion (never its own caster) and puts these statuses on it, once a shot (once
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
@@ -655,6 +659,8 @@ export interface GroundAoeAbility extends AbilityCommon {
     /** Instant ally-only bloom. A full hold heals more, in the larger circle. */
     bloom?: ChargeSpec & { heal: number; radius: number; shield: number; duration: number };
     heal: number;
+    /** The one nearest the middle with health to get back is healed by this much instead. */
+    most?: number;
     status?: readonly StatusSpec[];
     /**
      * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it
@@ -670,6 +676,8 @@ export interface GroundAoeAbility extends AbilityCommon {
    * an enemy `onHit`. What they got stays with them when they step out.
    */
   cloud?: { duration: number };
+  /** As it goes off the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
+  paysBlood?: boolean;
   /** Bonus when the blast hits the enemy carrying the caster's Spirit: cuts `slots` cooldowns and grants energy. */
   spiritResonance?: { slots: readonly AbilitySlot[]; cutCooldown: number; energy?: number };
 }
@@ -1543,6 +1551,43 @@ export interface SlowDomeAbility extends AbilityCommon {
 }
 
 /**
+ * A lunge into a body (Battlerite's Infest, Bloodline Champions' Possession; ADR 0068). After the wind-up the caster
+ * lunges up to `range` in `duration` seconds, no further than the cursor; it stops at what is solid. The first champion in
+ * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
+ * - An enemy: stunned for `enemy.hold` while the caster is inside. Then the caster bursts out toward the cursor and the
+ *   host takes `enemy.onHit`. One that cannot be held (unstoppable) takes that at once and is not entered.
+ * - Its own side: inside for up to `ally.time`, out at the same key; an allied champion has `ally.status` meanwhile.
+ * Out, it slides up to `out.distance` toward the cursor in `out.duration`, past bodies, not through walls. Its host gone
+ * from the field (dead, swallowed), it is out where the host was.
+ * The orb is no host: it takes `enemy.onHit` and ends the lunge.
+ */
+export interface PossessAbility extends AbilityCommon {
+  kind: "possess";
+  range: number;
+  duration: number;
+  enemy: { hold: number; onHit: OnHit };
+  ally: { time: number; status: readonly StatusSpec[] };
+  out: { distance: number; duration: number };
+  /** It can go into the caster's own companion (a `bat`). */
+  intoCompanion?: boolean;
+}
+
+/**
+ * A wave out and back. A front runs out from where the caster stands to `radius` in `duration` seconds and strikes each
+ * enemy once as it reaches them (`onHit`). `ebb.after` seconds after it got there it flows back: every enemy struck who
+ * is still within reach takes `ebb.onHit` (a tug toward the middle), and every allied champion inside, the caster
+ * too, heals `ebb.heal` and `ebb.perEnemy` more for each enemy champion struck.
+ */
+export interface TideAbility extends AbilityCommon {
+  kind: "tide";
+  radius: number;
+  duration: number;
+  onHit: OnHit;
+  cratePush?: number;
+  ebb: { after: number; onHit: OnHit; heal: number; perEnemy: number };
+}
+
+/**
  * An undo. The caster and every living allied champion within `radius` go back to where they stood `seconds` ago
  * (the nearest free place, if that spot is taken now) and to the health they had then, if it was more than they have
  * now, with their heal cap (rules.healCap) as it was; control and debuffs fall off them. The dead stay dead; energy
@@ -1630,6 +1675,8 @@ export type Ability =
   | FoldOverAbility
   | EncoreAbility
   | SlowDomeAbility
+  | PossessAbility
+  | TideAbility
   | RewindAbility
   | HeaveAbility;
 
@@ -1876,6 +1923,14 @@ export type CompanionCommand =
    */
   | { kind: "sanctuary"; maxRange: number; duration: number; radius: number; share: number }
   /**
+   * A bat. It flies to the point and goes for the enemy champion nearest it within `seek` meters whom its side sees; with
+   * nobody there it hangs and waits for one, `wait` seconds at most. It keeps to its prey at `chaseSpeed`, `hunt` seconds at
+   * most, and bites it every `interval` seconds (`bite`), `bites` times in all. Then it carries the blood to the
+   * allied champion nearest its owner's cursor at that moment (the owner among them), who heals `heal` for each bite, and is gone.
+   * Killed on the way, the blood is lost. Nothing shoves it and nothing holds it, but it can be struck.
+   */
+  | { kind: "bat"; maxRange: number; seek: number; wait: number; hunt: number; chaseSpeed: number; interval: number; bites: number; bite: OnHit; heal: number }
+  /**
    * A spirit that hangs or sits (Efua's Spirit). It flies to the point. Where it arrives it sits on the champion
    * nearest that point within `sit.radius` of it (friend, foe or its owner), and otherwise hangs there; hanging, it
    * sits on the first champion that touches it. It is out for `duration` seconds from when it first hangs or sits,
@@ -1982,6 +2037,17 @@ export interface BarbsSpec {
 }
 
 /**
+ * Blood (Varga; after Bloodline Champions' Blood Priest). A hit that draws it (OnHit.drawsBlood) gives its dealer charges, `max`
+ * at most; they are all gone `lasts` seconds after the last one came. What is paid for in blood (GroundAoeAbility.paysBlood)
+ * spends them all, and takes `price` health for each one short of `max`: never the last of it. Everyone sees them.
+ */
+export interface BloodSpec {
+  max: number;
+  lasts: number;
+  price: number;
+}
+
+/**
  * The core numbers that define a champion's body. Everything else about a champion is its abilities.
  * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
  * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0052).
@@ -2019,6 +2085,8 @@ export interface Champion {
   companion?: CompanionDef;
   /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
   barbs?: BarbsSpec;
+  /** The blood this champion takes off enemies and heals with (BloodSpec). */
+  blood?: BloodSpec;
   /** This champion's mouth, if its kit swallows things (MouthSpec). */
   mouth?: MouthSpec;
   bot: BotProfile;

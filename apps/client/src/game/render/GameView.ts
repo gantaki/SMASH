@@ -2037,6 +2037,47 @@ export class GameView {
           this.sound("shield_block", e.x, e.z, 0.6, undefined, focus(e.unit));
           break;
         }
+        case "possessIn":
+        case "possessOut": {
+          // Into a body and out of it: a burst of blood where it happened, and her own sounds.
+          if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
+          const u = unit(e.unit);
+          const a = u?.kind === "champion" ? getChampion(u.champion).abilities.mobility : undefined;
+          fx.wave(e.x, e.z, 1.6, a?.color ?? "#d84a62", 0.3, true);
+          p.emit(e.x, 1.1, e.z, { n: 22, spd: 4, vy: 1.4, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.4, size: 0.3 });
+          this.sound(e.t === "possessIn" ? a?.sfx?.hit : "mask_shroud", e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "bloodPaid": {
+          const u = unit(e.unit);
+          if (!u || e.health <= 0 || this.unseen(state, u)) break;
+          // Her own health, given up: said in her colour, not as a blow.
+          overlay.floatText(e.x, 2.9, e.z, `−${Math.round(e.health)}`, "#f0788c");
+          p.emit(e.x, 1.2, e.z, { n: 10, spd: 1.6, vy: -0.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.5, size: 0.24, jit: 0.3 });
+          break;
+        }
+        case "pactTurn": {
+          const from = unit(e.unit), to = unit(e.to);
+          if (!from || !to || this.unseen(state, to)) break;
+          const d = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+          p.emit(from.x, 1.2, from.z, { n: 9, spd: Math.min(22, d / 0.25), dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.12, col: rgb("#ffb0b8"), col2: rgb("#c23a78"), life: 0.25, size: 0.3 });
+          break;
+        }
+        case "batHome": {
+          p.emit(e.x, 1.4, e.z, { n: 16, spd: 2, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
+          this.sound("sun_heal", e.x, e.z, 0.7, e.to, focus(e.to));
+          break;
+        }
+        case "tide": {
+          // Out, and back in: the front as it strikes, then the ring closing on the middle.
+          const a = abilityById(e.abilityId);
+          if (a?.kind !== "tide") break;
+          if (e.back) fx.ebb(e.x, e.z, e.radius, a.color, 0.35);
+          else fx.wave(e.x, e.z, e.radius, a.color, a.duration, true);
+          p.emit(e.x, 0.6, e.z, { n: 34, spd: e.back ? 3 : 12, vy: 1, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.5, size: 0.4, jit: e.back ? 3 : 0.4 });
+          if (e.back) this.sound(a.sfx?.hit, e.x, e.z, 1, undefined, focus(e.owner));
+          break;
+        }
         case "companionToss":
         case "jarIn": {
           // Fixed at the jar. No sound follows an invisible owner.

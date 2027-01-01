@@ -44,6 +44,8 @@ export function secondPressOf(u: ChampionUnit): SecondPress | null {
     const cmd = getChampion(u.champion).companion?.command;
     if (cmd?.kind === "jar") return { slot: u.hide.slot, left: u.hide.left, window: u.hide.total, open: u.hide.time >= cmd.hide.minTime - 1e-9 };
   }
+  // Inside a friend it lunged into (PossessAbility): its key again lets it out. Out of an enemy it comes by itself.
+  if (u.possess?.phase === "in" && u.possess.friend) return { slot: u.possess.slot, left: u.possess.time, window: u.possess.total, open: true };
   // Her whistle (the `pounce` command's `whistle`): the command key sends the Hound on to a new point.
   if (u.whistle) {
     const cmd = getChampion(u.champion).companion?.command;

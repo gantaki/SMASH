@@ -69,7 +69,10 @@ export type StatusId =
   // a wound that bleeds faster the more it walks (Borza's Barbed Bolt and Snare)
   | "bleed"
   // a pull on its bearer for its enemy's returning discs (Ferro's Disassemble, Remanence and Flux)
-  | "magnet";
+  | "magnet"
+  // added with Varga: a wound whoever strikes it drinks from, and a pact that turns a share of every hit back
+  | "wound"
+  | "pact";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -414,6 +417,17 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * bearer does. Champions only.
    */
   magnet: { category: "debuff", stacking: "longest", blocks: {}, mote: "feet", description: "Discs of the champion who put it on fly at it when they turn back, not at him or his Core.", label: "magnet", color: "#ff2e9a", rank: 2 },
+  /**
+   * An open wound (Varga): every direct hit on it heals the champion who dealt it by `amount` (a fraction) of the health
+   * it took (packages/sim/src/combat.ts hurt). It blocks nothing. Champions only.
+   */
+  wound: { category: "debuff", stacking: "strongest", amount: "fraction", blocks: {}, mote: "body", description: "Whoever strikes it heals for a share of the damage.", label: "wound", color: "#f0788c", rank: 2 },
+  /**
+   * A blood pact (Varga): every hit takes `amount` (a fraction) less off, and a direct one is dealt back to whoever
+   * struck for that much, which heals the champion who put the pact on. What ticks (a burn, a zone) is only lessened.
+   * Champions only.
+   */
+  pact: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, description: "A share of every hit goes back to whoever struck it, and heals the one who made the pact.", label: "pact", color: "#c23a78", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

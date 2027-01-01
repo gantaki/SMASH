@@ -10,6 +10,8 @@ import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
+import { drawBlood } from "./blood.ts";
+import { endLunge } from "./possess.ts";
 import { breakJar, jarCommand } from "./jar.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { dropEssence } from "./objectives.ts";
@@ -44,6 +46,7 @@ import {
   stanceAbility, storeStopped,
   statFactor,
   statusOf,
+  statusStrength,
   statusSlot,
 } from "./status.ts";
 
@@ -55,6 +58,7 @@ const clearGroundDash = (ctx: Ctx, t: Unit): void => {
   if (t.kind === "champion") {
     t.dash = null;
     t.scurry = null;
+    endLunge(t);
     endRoll(ctx, t);
   }
 };
@@ -130,6 +134,7 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.leap = null;
   u.dash = null;
   u.scurry = null;
+  endLunge(u);
   u.reel = null;
   u.recast = null;
   u.reappear = null;
@@ -263,6 +268,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   // Damage reduction (a guard, a bristling back): what is left of the hit is what everything below works with.
   const full = damage;
+  // (Read before the blow: it may end with it.)
+  const pact = target.kind === "champion" ? statusOf(target, "pact") : undefined;
   damage *= damageTaken(target, opts);
   const reduced = full - damage;
 
@@ -372,6 +379,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
+  // An open wound (status `wound`): whoever struck it drinks a share of the health the blow took.
+  const wound = !dot && credit && credit.team !== target.team ? statusStrength(target, "wound") : 0;
+  if (wound > 0) heal(ctx, credit!, taken * wound, credit!);
   // A delayed blast can have its centre exactly on the victim. Preserve its identity without
   // retriggering the voice and hit sounds attached to abilityId, or promoting DoT ticks.
   const impactId = opts.impactId ?? opts.metric
@@ -384,7 +394,21 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     target.hp = 0;
     die(ctx, target);
   } else if (target.mouth) mouthHurt(ctx, target, damage + absorbed);
+  // Last, the blow over: a blood pact turns its share back on whoever struck.
+  if (pact && !dot && source && source.team !== target.team) turnBack(ctx, target, source, full * pact.amount, pact.source);
   return true;
+}
+
+/**
+ * A blood pact (status `pact`) sends `amount` of a blow back: `source` takes it, as it came (no stance turns it, and it
+ * is not turned back again), credited to the champion who made the pact, who is healed by as much.
+ */
+function turnBack(ctx: Ctx, bearer: ChampionUnit, source: Unit, amount: number, maker: number): void {
+  const giver = championById(ctx.state, maker);
+  if (!giver) return;
+  ctx.events.push({ t: "pactTurn", unit: bearer.id, to: source.id, by: giver.id, x: bearer.x, z: bearer.z });
+  const hurtBack = hurt(ctx, source, amount, giver, { dot: true, exact: true, from: { x: bearer.x, z: bearer.z } });
+  if (hurtBack) heal(ctx, giver, amount, giver);
 }
 
 /** Revealing a champion leaves the weapon charged. */
@@ -518,6 +542,8 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.leap = null;
   u.dash = null;
   u.scurry = null;
+  u.possess = null;
+  u.blood = { charges: 0, time: 0 };
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
@@ -970,6 +996,8 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }
     if (onHit.pin && d > 1e-6 && solidWithin(ctx.state, orb, dx / d, dz / d, onHit.pin.reach)) shoveOrb(ctx, dx / d, dz / d, onHit.pin.reach * rules.orbPush.distanceFactor, source);
+    const drawer = onHit.drawsBlood ? creditOf(ctx.state, source ?? undefined) : undefined;
+    if (drawer) drawBlood(ctx, drawer, onHit.drawsBlood!);
     if (onHit.healsCaster && !onHit.heroesOnlyDrain) {
       const dealer = creditOf(ctx.state, source ?? undefined);
       if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);
@@ -986,6 +1014,10 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
+  }
+  if (onHit.drawsBlood && target.kind === "champion") {
+    const dealer = creditOf(ctx.state, source ?? undefined);
+    if (dealer && dealer.team !== target.team) drawBlood(ctx, dealer, onHit.drawsBlood);
   }
   // What the champion it lands on is waiting for comes later (OnHit.delaysCooldowns); what is ready stays ready.
   if (onHit.delaysCooldowns && target.kind === "champion") {

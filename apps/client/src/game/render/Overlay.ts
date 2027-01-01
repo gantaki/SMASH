@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import { getChampion, healthBlocks, rules } from "@smash/content";
-import { abilityBlocked, abilityOf, castProgress, centerIncome, magazineOf, melodySpec, secondPressOf, statusStrength, tonesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { abilityBlocked, abilityOf, bloodMax, castProgress, centerIncome, magazineOf, melodySpec, secondPressOf, statusStrength, tonesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { keyLabel } from "../../i18n/content.ts";
 import { t } from "../../i18n/t.ts";
 import { crowded, separateBars, type BarAnchor } from "./barLayout.ts";
@@ -190,11 +190,12 @@ export class Overlay {
     const mag = magazineOf(u.champion);
     const primary = getChampion(u.champion).abilities.primary;
     const tones = melodySpec(u.champion)?.tones;
-    const count = mag?.rounds ?? tones ?? (primary?.kind === "projectile" ? primary.needle?.limit : undefined);
+    const blood = bloodMax(u.champion) || undefined;
+    const count = mag?.rounds ?? tones ?? blood ?? (primary?.kind === "projectile" ? primary.needle?.limit : undefined);
     if (count) {
       const row = document.createElement("div");
       // The tones of a tune (ProjectileAbility.melody) are notes, not rounds: a full chord is on its way.
-      row.className = tones ? "ammo tones" : "ammo";
+      row.className = tones ? "ammo tones" : blood ? "ammo blood" : "ammo";
       // A drum that runs hotter as it empties: the pips of its hardest rounds are marked, so few pips left reads as danger.
       row.innerHTML = Array.from({ length: count }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
       bar.el.insertBefore(row, bar.el.querySelector(".tr"));
@@ -430,7 +431,7 @@ export class Overlay {
         bar.energyEl.classList.toggle("full", charged);
         bar.energyEl.classList.toggle("charging", !charged && centerIncome(state, u) > 0);
       }
-      const ammo = u.sewing?.pins.length ?? (melodySpec(u.champion) ? tonesOf(u) : u.ammo);
+      const ammo = u.sewing?.pins.length ?? (melodySpec(u.champion) ? tonesOf(u) : bloodMax(u.champion) ? u.blood.charges : u.ammo);
       if (bar.ammo && bar.ammoShown !== ammo) {
         bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < ammo));
         bar.ammoShown = ammo;

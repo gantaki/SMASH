@@ -66,6 +66,8 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `gulp` | Everything in the cone is inside the caster for up to `hold`: champions friend and foe, crates, barrels, the orb. He swells, is unstoppable, and of his buttons only those in `usable` work. Each tick enemies inside take `enemyTick`, allies get `allyTick`; a lit barrel burns on and, burnt down, blows up where he stands and lets everything out. The button again, or the time, spits everything out ahead, each its own way at random in the cone (one slice of it each): enemies thrown (`release`), allies landing in it (`allyRelease`), crates flying, the orb set down; `cough` damage taken lets everything out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval`, `usable` | Big Gulp |
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
+| `possess` | A lunge into a body ("Into a body" below): up to `range` toward the cursor; the first champion in the way, or its caster's own `bat` (`intoCompanion`), is its host. An enemy is stunned for `enemy.hold` and takes `enemy.onHit` as the caster bursts out; a friend has `ally.status` for up to `ally.time`. A mobility. | The path, to the cursor | `range`, `duration`, `enemy`, `ally`, `out` | Possession |
+| `tide` | A wave out to `radius` in `duration`, striking each enemy once as it reaches them; `ebb.after` later it flows back: those struck and still inside take `ebb.onHit` (a tug to the middle), and its side inside heals `ebb.heal` and `ebb.perEnemy` more for each enemy champion struck. It stays where it was cast. | Its circle round the caster | `radius`, `duration`, `ebb` | Red Tide |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
 | `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
 | `heave` | The nearest movable enemy champion in the cone is held overhead for `hold`, helpless, while the carrier is unstoppable. Then it is thrown along the carrier's aim as it is then (`onHit`'s knockback, a slam like any shove). The sweep bats the orb and crates; a miss still costs the energy. | The cone, then the throw's path, filling as the hold runs out | `range`, `halfAngleDeg`, `moveMultiplier` | Heave-Ho |
@@ -110,6 +112,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
+| `drawsBlood` | Off an enemy champion or the orb, gives its dealer this many charges of blood ("Blood" below). | Blood Orb |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Tongue, Fang |
 | `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust |
@@ -123,6 +126,8 @@ What a designer adds to a kind, rather than a kind of its own.
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
 | `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
+| `paysBlood` (`GroundAoeAbility`) | Paid for in blood as it goes off: every charge its caster holds, and `Champion.blood.price` health for each one short of `max` ("Blood" below). | Transfusion |
+| `allies.most` (`GroundAoeAbility`) | The one nearest the middle with health to get back is healed this much in place of `heal`. | Transfusion |
 | `spendsLight` (`GroundAoeAbility`) | At impact, consume all charges from the caster’s hanging lantern overlapping the circle. Each charge adds this much damage to the blast. The lantern remains at base light. | Moonburst |
 | `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
@@ -165,6 +170,21 @@ the same `inside`, with `ChampionUnit.hide` holding the clock (`jar.ts`). His Sp
 takes him in when it ends at the standing jar; inside he heals on a clock, and his one press is the same key again
 after `minTime` (read by `secondPressOf`), which climbs out and plays his `outSlot` at once for free (`playFree`). The
 jar's own end lets him out: its time, his side's break (no stun), an enemy's break (stunned `brokenStun`).
+
+### Blood
+
+A champion with `Champion.blood` (Varga; `packages/sim/src/blood.ts`) holds charges, `max` at most, drawn by hits with
+`drawsBlood`. They go together `lasts` seconds after the latest; a miss takes none. What `paysBlood` spends them all and takes `price`
+health for each one short. That health is not damage (no shield, no energy for anyone, never the last point), but the heal cap
+follows it down. Everyone sees the charges, as drops over the health bar.
+
+### Into a body
+
+A `possess` (Varga's Possession; `packages/sim/src/possess.ts`, [ADR 0068](adr/0068-a-champion-inside-another-by-its-own-lunge.md))
+is a lunge in plain sight: it can be struck, shoved off its way or stopped by what is solid. Once in, the champion is **inside**, as
+in a mouth: nothing reaches it, and it goes wherever its host goes. Its host dead, swallowed or hidden, it is out where
+the host was. An enemy who cannot be held (`unstoppable`) is only struck; what stops a blow from in front stops the
+lunge. Out, it slides toward the cursor past bodies, never through a wall.
 
 ### A spirit that hangs or sits
 
@@ -225,6 +245,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `maul` | MAUL (1) | debuff | longest | A hound pursues the bearer. Each 0.5 s tick deals half of `amount` in bite range with a clear path. Escaping or leaving the ground avoids the tick | Run to Ground |
 | `bleed` | BLEED (1) | debuff | most | `amount` damage a second in 0.5 s ticks; the ticks come twice as often (`walking`) while its champion walks, under its own legs or driven (a fear), not in a leap, a dash, a blink or a shove, nor rooted. Champions only | Barbed Bolt, Snare |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | unused (the Hound's old scent) |
+| `wound` | WOUND (2) | debuff | strongest | Every direct hit on it heals the champion who dealt it by `amount` of the health it took; burns, zones and slams heal nobody. Champions only | Open Wound |
 | `magnet` | MAGNET (2) | debuff | longest | Blocks nothing. A disc of the champion who put it on that turns back while it is on flies at the nearest magnetised enemy instead of at its Core or at him, to where that enemy stood as it turned (a fixed point, as every return), and nobody catches it there. A ring at the feet. Champions only | Disassemble, Remanence, Flux |
 | `prey` | PREY (2) | debuff | longest | Every hit on it, from anybody, deals `amount` more (a "more" factor on damage taken, counted in full) | Bolt's third hit in a row, Run to Ground |
 | `light` | LIGHT (2) | debuff | replace | Stacks (`OnHit.light`): each adds 0.5 m to anybody's shove or tug (`rules.displacement.lightPerStack`), which counts toward a strong shove, and makes a drag 10% faster (`dragPerStack`). Motes circle the head. Champions only | Moonshard |
@@ -242,6 +263,7 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull; damage lands | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
 | `invulnerable` | IMMUNE (3) | buff | longest | It stands there and hits land on it (a shot is spent), but do nothing: no damage, no control, no debuffs. Not a dodge: a champion in a jump or a teleport is out of reach, with no status ("Out of reach") | Melt; a brace counts as it, but for Stoneskin |
 | `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring |
+| `pact` | PACT (3) | buff | strongest | Every hit takes `amount` less off. A direct one is dealt back to whoever struck for that much (it is turned by nothing, and not turned back again), and heals the champion who put the pact on by as much. Champions only | Blood Pact |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; powers every basic attack; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen by enemies, however close; ends on control that shuts abilities | Broth Steam, Fake Out's step |

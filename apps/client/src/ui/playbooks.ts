@@ -146,6 +146,13 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     pair: ["e", "secondary", tKey("Slow the enemy in the circle, then follow up with Spirit Rush.")],
     advanced: ["primary", "q", tKey("Hit the Spirit’s host, then use Dread for a longer fear.")],
   },
+  varga: {
+    epithet: tKey("The Crimson Debt"),
+    group: "support",
+    weakness: tKey("Step aside from her orbs: without blood her heals cost her health."),
+    pair: ["primary", "secondary", tKey("Land three orbs, then heal yourself or a friend for free.")],
+    advanced: ["mobility", "e", tKey("Ride into the fight inside a friend, step out behind the foe and wound them for your side.")],
+  },
   nagi: {
     epithet: tKey("The Scarlet Seamstress"),
     group: "ranged",

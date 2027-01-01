@@ -99,6 +99,11 @@ const onHits = (a: Ability): OnHit[] => {
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
+    case "possess":
+      // What its host takes: held while she is inside, struck as she bursts out.
+      return [{ ...a.enemy.onHit, status: [{ id: "stun", duration: a.enemy.hold }] }];
+    case "tide":
+      return [a.onHit, a.ebb.onHit];
     default:
       return [];
   }
@@ -140,7 +145,7 @@ describe("champion content", () => {
         expect(["projectile", "cone", "faultLine", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt", "possess"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && (!!q!.cleanse || !!q!.frees);
@@ -158,7 +163,7 @@ describe("champion content", () => {
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
-        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield");
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield" || s.id === "pact");
         // A burst round her that sends whoever is on her running from her defends as a shove does, without the slam
         // (Efua's Dread).
         const dread = q!.kind === "nova" && !!q!.onHit.status?.some((s) => s.id === "fear");
@@ -655,6 +660,8 @@ describe("champion content", () => {
               expect(a.delay, a.id).toBe(0);
               continue;
             }
+            // Nor is there anything to step out of in a circle that does nothing at all to an enemy (Transfusion).
+            if (a.onHit.damage === 0 && Object.keys(a.onHit).length === 1) continue;
             // Unravel's delay ends at launch. The first needle reaches mid-path halfway through its flight.
             const travel = a.unravel?.travel ?? 0;
             expect(cast + a.delay + travel / 2, a.id).toBeGreaterThan(REACTION * 2);
