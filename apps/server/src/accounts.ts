@@ -3,7 +3,7 @@
 // costs the record of a match, never the match.
 
 import { isChampionId, masteryXp, type Played } from "@smash/content";
-import type { MasteryXp } from "@smash/protocol";
+import type { Master, MasteryXp } from "@smash/protocol";
 import type { MatchResult } from "./results.ts";
 
 export interface Accounts {
@@ -11,6 +11,8 @@ export interface Accounts {
   verify(token: string): Promise<string | null>;
   /** What the account has of each champion (ADR 0070), or null (no answer: it is then not shown). */
   mastery(account: string): Promise<MasteryXp | null>;
+  /** What every account has (ADR 0071), in no order, or null (no answer). */
+  everyone(): Promise<(Master & { account: string })[] | null>;
   /** Writes the match down; tries again a few times, then logs that it is lost. */
   record(result: MatchResult): Promise<void>;
 }
@@ -28,6 +30,15 @@ export interface SupabaseConfig {
 const REQUEST_TIMEOUT_MS = 8000;
 /** The waits between the tries of a write, in milliseconds. */
 const RETRY_MS = [1000, 5000, 20_000];
+type PlayedRow = Played & { champion: string };
+
+/** The experience of each champion in what was played. One no longer in the game keeps its matches and has no level. */
+function xpOf(rows: readonly PlayedRow[]): MasteryXp {
+  const xp: Record<string, number> = {};
+  for (const row of rows) if (isChampionId(row.champion)) xp[row.champion] = (xp[row.champion] ?? 0) + masteryXp(row);
+  return xp;
+}
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** From SUPABASE_URL and SUPABASE_SECRET_KEY, or null where they are not set (a dev machine): nothing is kept then. */
@@ -40,6 +51,17 @@ export function supabaseFromEnv(env: Record<string, string | undefined>, rest: O
 export function supabaseAccounts(cfg: SupabaseConfig): Accounts {
   const request = cfg.fetch ?? fetch;
   const sleep = cfg.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
+  /** One of the database's functions; throws without an answer. */
+  const ask = async (name: string, args: object): Promise<unknown> => {
+    const res = await request(`${cfg.url}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: cfg.secretKey, "content-type": "application/json" },
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.json();
+  };
   return {
     async verify(token) {
       try {
@@ -58,21 +80,19 @@ export function supabaseAccounts(cfg: SupabaseConfig): Accounts {
 
     async mastery(account) {
       try {
-        const res = await request(`${cfg.url}/rest/v1/rpc/champions_played`, {
-          method: "POST",
-          headers: { apikey: cfg.secretKey, "content-type": "application/json" },
-          body: JSON.stringify({ account }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const xp: Record<string, number> = {};
-        for (const row of (await res.json()) as (Played & { champion: string })[]) {
-          // A champion no longer in the game keeps its matches and has no level.
-          if (isChampionId(row.champion)) xp[row.champion] = (xp[row.champion] ?? 0) + masteryXp(row);
-        }
-        return xp;
+        return xpOf((await ask("champions_played", { account })) as PlayedRow[]);
       } catch (err) {
         cfg.log("mastery_failed", { error: String(err) });
+        return null;
+      }
+    },
+
+    async everyone() {
+      try {
+        const all = (await ask("everyone_played", {})) as { account: string; name: string; played: PlayedRow[] }[];
+        return all.map(({ account, name, played }) => ({ account, name, xp: xpOf(played) }));
+      } catch (err) {
+        cfg.log("masters_failed", { error: String(err) });
         return null;
       }
     },

@@ -3,7 +3,7 @@
 // (useOnlineRoom.ts) has none, and the menu then offers only its old lobby.
 
 import type { ArenaId, ChampionId } from "@smash/content";
-import type { LobbyStats, MasteryXp, PlayerId, RoomSetup, RoomState, RoomSummary, TeamSize } from "@smash/protocol";
+import type { LobbyStats, Master, MasteryXp, PlayerId, RoomSetup, RoomState, RoomSummary, TeamSize } from "@smash/protocol";
 
 export interface QueueState {
   size: TeamSize;
@@ -15,6 +15,13 @@ export interface QueueState {
 export interface PlayerMastery {
   xp: MasteryXp;
   gained?: { matchId: number; champion: ChampionId; xp: number };
+}
+
+/** The board of everyone's mastery (ADR 0071), the most experience first; `players` null: the server does not know now. */
+export interface Masters {
+  players: readonly Master[] | null;
+  /** This player's place in it, from 0. */
+  me?: number;
 }
 
 export interface ServerLobby {
@@ -33,11 +40,15 @@ export interface ServerLobby {
   foundUntil: number | null;
   /** The player's own mastery; null without an account, or until the server has said. */
   mastery: PlayerMastery | null;
+  /** Everyone's mastery as last asked for; null while nothing has come. */
+  masters: Masters | null;
   /** The player's name, kept in this browser (playerName.ts). */
   name: string;
   setName(name: string): void;
   /** The menu is open: the server sends the lobby's numbers and rooms meanwhile. */
   setBrowsing(on: boolean): void;
+  /** Asks the server for `masters`; what is there already stays until the answer. */
+  askMasters(): void;
   createRoom(setup: RoomSetup): void;
   joinRoom(code: string): void;
   /** Takes a free seat on a team, or (null) gives the seat up to watch. */

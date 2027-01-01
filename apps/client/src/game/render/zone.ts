@@ -65,6 +65,9 @@ float zn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
 // circle (the sim takes a thing off once the void has passed all of it, hazards.ts). A body: its melt. The ground: never.
 float zoneBite(){
   if(uZRole>1.5) return -9.0;
+  #ifdef ZONE_SCENERY
+  if(vZoneP.y<0.0) return -9.0;
+  #endif
   vec2 w=vZoneP.xz;
   float n=0.6*zn(w*1.6+vZoneP.y*0.9)+0.4*zn(w*4.2-vZoneP.y*2.3+3.0);
   if(uZRole>0.5) return uZMelt>0.0?uZMelt*1.5-0.25-n:-9.0;
@@ -133,6 +136,35 @@ export function zonePatch<M extends THREE.Material>(m: M, kind: string, colour: 
       : shader.fragmentShader.replace("#include <opaque_fragment>", "#ifdef ZONE_VOID\nif (zoneBite() > 0.0) discard;\n#endif\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => `${kind}${cuts(m) ? "-void" : ""}`;
+  patched.add(new WeakRef(m));
+  return m;
+}
+
+/** The patch as a scenery shader calls it: `zoneAt` in the vertex shader, `zoneMark` on the linear colour. */
+const SCENERY_VERTEX = `varying vec3 vZoneP;
+void zoneAt(vec3 world){vZoneP=world;}
+`;
+const SCENERY_FRAGMENT = `#define ZONE_SCENERY
+${GLSL}
+vec3 zoneMark(vec3 c){return zoneLimbo(c,vec3(0.0),vec3(0.0));}
+`;
+
+/**
+ * The same patch for scenery drawn with a shader of its own (the distant props, `sets/`): always a thing. Its vertex
+ * shader says where it stands with `zoneAt(world position)`, its fragment shader passes its colour through
+ * `zoneMark(colour)`. What lies under the floor is not cut: the void's floor (ZoneFloor.ts) is drawn over it, and the
+ * point of the edge that is seen there is not the one over it.
+ *
+ * Anything that reaches above the floor and is welded or instanced round the arena needs this (or a toon material):
+ * hiding by distance (World.setVoid) takes a mesh whole, and such a mesh always has a part inside the void's circle.
+ */
+export function zoneScenery(m: THREE.ShaderMaterial): THREE.ShaderMaterial {
+  Object.assign(m.uniforms, ZONE, ownOf(m));
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = SCENERY_VERTEX + shader.vertexShader;
+    shader.fragmentShader = (cuts(m) ? "#define ZONE_VOID\n" : "") + SCENERY_FRAGMENT + shader.fragmentShader;
+  };
+  m.customProgramCacheKey = () => (cuts(m) ? "scenery-void" : "scenery");
   patched.add(new WeakRef(m));
   return m;
 }

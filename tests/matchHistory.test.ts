@@ -184,6 +184,19 @@ describe("the match history's database", () => {
     await expect(as("authenticated", ANN, "select public.champions_played($1)", [BOB])).rejects.toThrow(/permission denied/);
   });
 
+  it("sums what every account played, under its last name, for the server alone", async () => {
+    await record(duel(true));
+    await record(duel(false, "Anna", "lune"));
+    await record(match([{ name: "Cat", account: CAT, team: 0, champion: "pyra", won: false, left: true }, { name: "Guest", team: 1, champion: "krom", won: true }], { finished: false }));
+    await db.exec("update public.matches m set ended_at = now() - make_interval(days => (900 - right(m.id::text, 3)::int))");
+    const all = (await as<{ p: { account: string; name: string; played: object[] }[] }>("service_role", "", "select public.everyone_played() as p"))[0]!.p;
+    // Cat left the only match they played: nothing to show.
+    expect(all.map((a) => [a.account, a.name]).sort()).toEqual([[ANN, "Anna"], [BOB, "Bob"]]);
+    expect(all.find((a) => a.account === ANN)!.played).toEqual(expect.arrayContaining([{ champion: "pyra", vs: "players", rounds: 4, wins: 1 }, { champion: "lune", vs: "players", rounds: 5, wins: 0 }]));
+    expect(all.find((a) => a.account === BOB)!.played).toEqual([{ champion: "grakk", vs: "players", rounds: 9, wins: 1 }]);
+    for (const role of ["anon", "authenticated"]) await expect(as(role, ANN, "select public.everyone_played()")).rejects.toThrow(/permission denied/);
+  });
+
   it("players write nothing, and read nothing but their own profile", async () => {
     await record(duel(true));
     for (const role of ["anon", "authenticated"]) {

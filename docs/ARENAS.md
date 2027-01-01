@@ -453,8 +453,8 @@ instead of opening a void ("The Press").
   cold blue-violet monochrome, darker the further out, under a dark mist that drifts over the ground. The zone's edge
   is a thin pale line with a faint violet glow.
 - **The void.** The floor ends in a ragged edge of violet light; past it is space, stars and a nebula seen through
-  the floor, with parallax. What stands there is eaten by the same burning lip; the chasm, the stands and the arena's
-  wall go the same way as sudden death starts.
+  the floor, with parallax. What stands there is eaten by the same burning lip; the scenery round the arena and the
+  arena's wall go the same way as sudden death starts.
 - **Bodies are never eaten.** A champion or a companion in the void is a dark silhouette with a rim of violet light,
   so a fighter out there is always seen; a champion who dies there melts into it.
 - **Dangers keep their colour**: team rings, health bars, telegraphs and every effect.

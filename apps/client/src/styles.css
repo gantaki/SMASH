@@ -4753,6 +4753,116 @@ input.tp-value {
   }
 }
 
+/* ---------- everyone's mastery (ui/Masters.tsx), in the profile's panel ---------- */
+.panel.masters {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(900px, 100%);
+}
+.masters-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.masters-pick button {
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+.masters-pick .masters-all {
+  padding: 0 14px;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: var(--plate);
+  color: var(--ink);
+  font: 500 14px Rubik, sans-serif;
+}
+.masters-pick button:hover {
+  filter: brightness(1.25);
+}
+.masters-pick button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.masters-board {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.masters-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px 8px;
+  color: var(--soft);
+}
+.profile .masters-head h3 {
+  margin: 0;
+}
+.masters .profile-list li {
+  /* Up to MASTERS_SHOWN rows: those out of sight are not drawn. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 50px;
+  min-height: 50px;
+}
+.masters .profile-list li.me {
+  background: rgba(255, 222, 176, 0.1);
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+.masters .place {
+  flex: none;
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--mut);
+}
+.masters .title-earned {
+  flex: none;
+}
+.masters .faces {
+  align-items: center;
+  gap: 8px;
+}
+.masters .faces small {
+  color: var(--mut);
+}
+.masters .tally {
+  min-width: 96px;
+  text-align: right;
+}
+.masters .tally small {
+  min-width: 0;
+}
+.master {
+  position: relative;
+  display: block;
+}
+.master .face {
+  display: block;
+}
+.master > b {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 18px;
+  padding: 2px 3px;
+  border-radius: 7px;
+  background: var(--outline);
+  color: var(--ink);
+  font: 400 11px/1 "Russo One", sans-serif;
+  text-align: center;
+}
+.master.full > b {
+  color: var(--gold);
+}
+@media (max-width: 760px) {
+  .masters .faces > :nth-child(n + 4) {
+    display: none;
+  }
+  .masters .tally {
+    min-width: 0;
+  }
+}
+
 /* ---------- settings ---------- */
 .panel.settings {
   width: min(660px, 100%);

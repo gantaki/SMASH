@@ -623,6 +623,7 @@ export class World {
    * Sudden death's void as drawn (Hazards.voidDrawn; Infinity when there is none). The toon patch eats what is toon
    * (zone.ts); what is not (a lantern's glow, a brazier's coals, a sprite) is hidden here once the void is past all of
    * it, and a fire there goes out. What to hide is found the first time the void comes, when every model is in.
+   * A mesh goes whole, so one that runs round the arena (welded, instanced) must carry the patch itself (`zoneScenery`).
    */
   setVoid(r: number): void {
     this.voidR = r;
@@ -652,7 +653,8 @@ export class World {
         inst.computeBoundingSphere();
         sphere.copy(inst.boundingSphere!);
       } else if ((o as THREE.Sprite).isSprite) {
-        sphere.set(new THREE.Vector3(), 0.5);
+        // A glow goes with the lamp in the middle of it, not once the void is past its soft edge.
+        sphere.set(new THREE.Vector3(), 0);
       } else {
         mesh.geometry.computeBoundingSphere();
         sphere.copy(mesh.geometry.boundingSphere!);
