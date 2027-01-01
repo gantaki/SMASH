@@ -173,6 +173,9 @@ export class ServerConnection {
     return this.seatToken;
   }
 
+  /** The server keeps the matches of players with an account, and takes `auth` (ADR 0068). */
+  accounts = false;
+
   /** The match goes over the data channels (UDP) now. */
   get onUdp(): boolean {
     return this.inputDc?.readyState === "open" && this.snapDc?.readyState === "open";
@@ -322,6 +325,7 @@ export class ServerConnection {
     if (!msg) return;
     switch (msg.t) {
       case "welcome":
+        this.accounts = msg.accounts === true;
         this.freshId = msg.playerId;
         this.freshToken = typeof msg.token === "string" ? msg.token : null;
         if (this.resuming) return this.askResume();

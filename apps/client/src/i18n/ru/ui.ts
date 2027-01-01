@@ -713,4 +713,36 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // ui/Menu.tsx (the random pick)
   "Random pick": "Случайный выбор",
   "Drawn at match start.": "Герой определится в начале матча.",
+
+  // ui/Profile.tsx
+  Profile: "Профиль",
+  "Could not load the profile.": "Не удалось загрузить профиль.",
+  "Try again": "Попробовать ещё раз",
+  "No matches yet. Quick matches and rooms are kept here; Practice is not.": "Матчей пока нет. Здесь хранятся быстрые матчи и игры в комнатах; практика не записывается.",
+  "This profile lives in this browser: clear its data and the profile is lost.": "Профиль привязан к этому браузеру: если очистить его данные, профиль пропадёт.",
+  "No matches yet.": "Матчей пока нет.",
+  "Head to head": "Личные встречи",
+  "Last matches": "Последние матчи",
+  "Won {{won}}, lost {{lost}}": "Побед: {{won}}, поражений: {{lost}}",
+  against: "против",
+  together: "вместе",
+  "You left": "Вы вышли",
+  "Called off": "Прерван",
+  "left the match": "вышел из матча",
+  "Loading…": "Загрузка…",
+  "That account already belongs to another profile.": "Этот аккаунт уже привязан к другому профилю.",
+  "Could not sign in. Try again.": "Не удалось войти. Попробуйте ещё раз.",
+  "Leave the room or stop searching first": "Сначала выйдите из комнаты или остановите поиск",
+  "Signed in with {{providers}}: this profile is yours in any browser.": "Вы вошли через {{providers}}: профиль доступен в любом браузере.",
+  "This profile lives in this browser. Sign in to keep it and to play from anywhere.": "Профиль хранится только в этом браузере. Войдите, чтобы не потерять его и играть с любого устройства.",
+  "Add {{provider}}": "Добавить {{provider}}",
+  "Sign in with {{provider}}": "Войти через {{provider}}",
+  "Sign out": "Выйти",
+
+  // ui/Mastery.tsx
+  "Mastery {{level}}: the title {{title}} is yours": "Мастерство {{level}}: звание «{{title}}» получено",
+  "Mastery {{level}}: {{have}} of {{need}} to the next level. Level 20 gives the title {{title}}": "Мастерство {{level}}: {{have}} из {{need}} до следующего уровня. За 20 уровень даётся звание «{{title}}»",
+  "Mastery level {{level}}!": "Уровень мастерства {{level}}!",
+  "Title earned: {{title}}": "Получено звание: {{title}}",
+  "Mastery: {{have}} of {{need}}": "Мастерство: {{have}} из {{need}}",
 };
