@@ -18,6 +18,7 @@ import {
 } from "@smash/protocol";
 import type { MatchLink, NetCounters } from "./p2p.ts";
 import { ATTEMPT_TIMEOUT_MS, CLIENT_CLOSE, RESUME_ASK_AGAIN_MS, SilenceWatch, reconnectDelay, withinGrace } from "./reconnect.ts";
+import { canUnpack, unpack } from "./unpack.ts";
 
 /** The game server of the production build: the Fly.io app `smash-chr4pg` (fly.toml). */
 export const HOSTED_GAME_SERVER = "wss://smash-chr4pg.fly.dev" + PLAY_PATH;
@@ -417,11 +418,14 @@ export class ServerConnection {
           const m = typeof ev.data === "string" ? decode<ServerMessage>(ev.data) : null;
           if (m?.t === "pong") this.pong(m.sentAt);
         };
-        this.snapDc.onmessage = (ev) => {
+        this.snapDc.binaryType = "arraybuffer";
+        this.snapDc.onmessage = async (ev: MessageEvent<string | ArrayBuffer>) => {
           this.watch.heard(performance.now());
-          if (typeof ev.data !== "string" || ev.data.length > MAX_SNAP_CHARS) return;
           try {
-            this.snapArrived(JSON.parse(ev.data) as GameSnapshot, ev.data.length);
+            // One that is unpacked after a newer one is passed over, as one that came late is.
+            const json = typeof ev.data === "string" ? ev.data : await unpack(ev.data);
+            if (json.length > MAX_SNAP_CHARS) return;
+            this.snapArrived(JSON.parse(json) as GameSnapshot, typeof ev.data === "string" ? json.length : ev.data.byteLength);
           } catch {
             // A malformed snapshot is dropped; the next one builds on one we have.
           }
@@ -431,7 +435,7 @@ export class ServerConnection {
         };
         await pc.setRemoteDescription({ type: "offer", sdp: msg.sdp });
         await pc.setLocalDescription();
-        if (pc.localDescription) this.send({ t: "rtc", sdp: pc.localDescription.sdp });
+        if (pc.localDescription) this.send({ t: "rtc", sdp: pc.localDescription.sdp, packed: canUnpack() });
       } else if (msg.candidate && this.pc) {
         await this.pc.addIceCandidate({ candidate: msg.candidate, sdpMid: msg.mid ?? "0" });
       }
