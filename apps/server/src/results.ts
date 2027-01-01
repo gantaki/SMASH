@@ -1,7 +1,7 @@
 // What is kept of a match once it is over (ADR 0068): who won, who left, what each champion did. Pure: game.ts hands it
 // the match, accounts.ts sends it to the database (supabase/migrations: `record_match` reads these names).
 
-import type { ArenaId, BotDifficulty, ChampionId } from "@smash/content";
+import { masteryXp, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { RoomFormat } from "@smash/protocol";
 import { TICK_DT, championOfSlot, type PlayerStats, type Team } from "@smash/sim";
 import type { ServerMatch } from "./match.ts";
@@ -35,6 +35,10 @@ export interface MatchResult {
   seconds: number;
   players: PlayerResult[];
 }
+
+/** What the match adds to a player's mastery of its champion (ADR 0070): as `champions_played` will count it. */
+export const masteryGain = (result: MatchResult, player: PlayerResult): number =>
+  player.left ? 0 : masteryXp({ vs: result.vs, rounds: result.score[0] + result.score[1], wins: player.won ? 1 : 0 });
 
 /** What the room played, and whose each slot is. */
 export interface MatchSetting {

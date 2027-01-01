@@ -66,14 +66,29 @@ export function offlinePlayers(o: MatchPlayers): PlayerSetup[] {
   return [me, ...Array.from({ length: seats - 1 }, (_, i) => bot(other(i)))];
 }
 
-/** The line-up of champions given by slot. */
-export function lineupOfSlots(bySlot: readonly string[], viewerSlot: number): Lineup {
+/** What each slot has, by side in the line-up's order: the viewer's side (the viewer first), then the other. */
+export function bySide<T>(slots: readonly T[], viewerSlot: number): { allies: T[]; foes: T[] } {
   const team = teamOfSlot(viewerSlot);
-  const others = bySlot.map((champion, slot) => ({ champion, slot })).filter((p) => p.slot !== viewerSlot);
+  const others = slots.map((value, slot) => ({ value, slot })).filter((p) => p.slot !== viewerSlot);
   return {
-    allies: [bySlot[viewerSlot]!, ...others.filter((p) => teamOfSlot(p.slot) === team).map((p) => p.champion)],
-    foes: others.filter((p) => teamOfSlot(p.slot) !== team).map((p) => p.champion),
+    allies: [slots[viewerSlot]!, ...others.filter((p) => teamOfSlot(p.slot) === team).map((p) => p.value)],
+    foes: others.filter((p) => teamOfSlot(p.slot) !== team).map((p) => p.value),
   };
+}
+
+/** The line-up of champions given by slot. */
+export const lineupOfSlots = (champions: readonly string[], viewerSlot: number): Lineup => bySide(champions, viewerSlot);
+
+/** Who plays a champion online, as the loading screen names them. */
+export interface Fighter {
+  name: string | null;
+  /** Its mastery of the champion (ADR 0070), where known. */
+  level: number | null;
+}
+
+/** The people of an online match, in the line-up's order. */
+export function fightersOf(m: { champions: readonly string[]; localSlot: number; playerNames?: readonly (string | null)[]; levels?: readonly (number | null)[] }): { allies: Fighter[]; foes: Fighter[] } {
+  return bySide(m.champions.map((_, slot) => ({ name: m.playerNames?.[slot] ?? null, level: m.levels?.[slot] ?? null })), m.localSlot);
 }
 
 /**

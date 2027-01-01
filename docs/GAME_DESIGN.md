@@ -183,8 +183,13 @@ without signing up: it is made the first time they go into a room or a quick mat
 Google or Discord ([ADR 0069](adr/0069-signing-in.md)) keeps it and opens it in any browser; it is offered in the profile
 and never asked for. It shows the record by champion, against players and against bots apart; the record with and against each other player; the last
 matches. Online matches count, Practice does not. Leaving a fight is losing it, for the leaver alone: team-mates left
-behind neither win nor lose. Whatever is built on this history only shows what somebody has played: it never makes a
-champion stronger, and every champion is open to everyone from the start ("Skill over stats").
+behind neither win nor lose. Every champion is open to everyone from the start ("Skill over stats").
+
+**Mastery** ([ADR 0070](adr/0070-champion-mastery.md)): twenty levels of each champion, for playing it online: rounds and
+wins count, half as much against bots, nothing for a match one left. About 64 matches against players make the
+twentieth, which gives the champion's epithet as a **title** ("The Wildfire"). A title is gold and stands where its player
+is named: in the menu, a room, the loading screen, the score table, and over the champion while a round counts down, never
+during the fight. Levels give no strength.
 
 **Champion groups** keep every portrait visible. Each champion has one home in Melee, Ranged or Support.
 Support takes priority for hybrid kits. Control is a trait shared across groups. Random draws from the whole roster.

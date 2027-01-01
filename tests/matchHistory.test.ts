@@ -171,6 +171,19 @@ describe("the match history's database", () => {
     });
   });
 
+  it("sums what an account played of each champion, without the matches it left, for the server alone", async () => {
+    await record(duel(true));
+    await record(duel(false));
+    await record(match([{ name: "Ann", account: ANN, team: 0, champion: "pyra", won: true }, { name: "", bot: true, team: 1, champion: "krom", won: false }], { vs: "bots", score: [3, 0] }));
+    await record(match([{ name: "Ann", account: ANN, team: 0, champion: "pyra", won: false, left: true }, { name: "Bob", account: BOB, team: 1, champion: "grakk", won: true }], { finished: false, winner: 1, score: [1, 1] }));
+    const played = async (who: string) => (await as<{ p: object[] }>("service_role", "", "select public.champions_played($1) as p", [who]))[0]!.p;
+    expect(await played(ANN)).toHaveLength(2);
+    expect(await played(ANN)).toEqual(expect.arrayContaining([{ champion: "pyra", vs: "players", rounds: 9, wins: 1 }, { champion: "pyra", vs: "bots", rounds: 3, wins: 1 }]));
+    expect(await played(BOB)).toEqual([{ champion: "grakk", vs: "players", rounds: 11, wins: 2 }]);
+    expect(await played(CAT)).toEqual([]);
+    await expect(as("authenticated", ANN, "select public.champions_played($1)", [BOB])).rejects.toThrow(/permission denied/);
+  });
+
   it("players write nothing, and read nothing but their own profile", async () => {
     await record(duel(true));
     for (const role of ["anon", "authenticated"]) {

@@ -11,6 +11,7 @@ import { arenaName } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
 import { ARENA_THUMBS } from "./art.ts";
 import type { ChatLine } from "./chatLog.ts";
+import { Title } from "./Mastery.tsx";
 import { ArenaCard, ArenaChooser, DifficultyPips, PickFace, Seg, SizeSeg, Skull, difficultyLabels, pickColor, pickName, sizeLabel } from "./menuParts.tsx";
 import { BackButton } from "./Practice.tsx";
 import { roomTitle } from "./Rooms.tsx";
@@ -198,6 +199,7 @@ function SeatRow({ player, me, host, showReady }: { player: RoomPlayer; me: bool
           {tags && <small>· {tags}</small>}
         </b>
         <span>{pickName(player.champion)}</span>
+        <Title champion={player.champion} level={player.level} />
       </span>
       {typeof player.away === "number" ? (
         <span className="chip warn">{t("Away")}</span>

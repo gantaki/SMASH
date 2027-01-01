@@ -738,4 +738,11 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Add {{provider}}": "Добавить {{provider}}",
   "Sign in with {{provider}}": "Войти через {{provider}}",
   "Sign out": "Выйти",
+
+  // ui/Mastery.tsx
+  "Mastery {{level}}: the title {{title}} is yours": "Мастерство {{level}}: звание «{{title}}» получено",
+  "Mastery {{level}}: {{have}} of {{need}} to the next level. Level 20 gives the title {{title}}": "Мастерство {{level}}: {{have}} из {{need}} до следующего уровня. За 20 уровень даётся звание «{{title}}»",
+  "Mastery level {{level}}!": "Уровень мастерства {{level}}!",
+  "Title earned: {{title}}": "Получено звание: {{title}}",
+  "Mastery: {{have}} of {{need}}": "Мастерство: {{have}} из {{need}}",
 };

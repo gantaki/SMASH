@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, rules, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, hasTitle, masteryLevel, rules, getChampion, isChampionId, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type Champion, type ChampionId } from "@smash/content";
 import { RANDOM_PICK } from "@smash/protocol";
 import { account } from "../account/account.ts";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
@@ -12,6 +12,7 @@ import type { ChatLine } from "./chatLog.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
 import { KitSheet } from "./KitSheet.tsx";
 import { Lobby } from "./Lobby.tsx";
+import { MasteryRing } from "./Mastery.tsx";
 import { ArenaChip, ArenaChooser, RandomChampTile, SizeSeg, difficultyLabels, sizeLabel } from "./menuParts.tsx";
 import type { MenuPrefs } from "./menuPrefs.ts";
 import { BackButton, Practice } from "./Practice.tsx";
@@ -151,6 +152,9 @@ export function Menu(p: Props) {
     inspect.current = false;
     kit.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
   }, [showCombos]);
+  // The player's mastery of each champion (ADR 0070): shown once the server has said.
+  const mastery = p.online.lobby?.mastery?.xp ?? null;
+  const titled = (id: ChampionId) => !!mastery && hasTitle(masteryLevel(mastery[id] ?? 0).level);
   const showing = p.random ? RANDOM_PICK : c.id;
   const prev = usePrevious(showing);
   const base = c.abilities[slot] ?? c.abilities.primary;
@@ -198,7 +202,7 @@ export function Menu(p: Props) {
                           <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CHAMPION_EMBLEMS[ch.id] ?? "" }} />
                         )}
                       </span>
-                      {ch.name}
+                      {titled(ch.id) ? <span className="title-earned">{ch.name}</span> : ch.name}
                     </button>
                   );
                 })}
@@ -221,7 +225,10 @@ export function Menu(p: Props) {
             )}
             <div className="hero-info" inert={p.random} aria-hidden={p.random}>
               <div className="hero-head">
-                <div className="eyebrow">{book ? t(book.epithet) : championRole(c)}</div>
+                <div className={titled(p.champion) ? "eyebrow title-earned" : "eyebrow"}>
+                  {mastery && <MasteryRing champion={p.champion} xp={mastery[p.champion] ?? 0} />}
+                  <span>{book ? t(book.epithet) : championRole(c)}</span>
+                </div>
                 <h1 className="hero-name">{c.name}</h1>
                 {/* Always there, so its line keeps its height whatever is picked (the tiles above must not move). */}
                 <button className="kit-more" disabled={!canKit} aria-expanded={kitOpen && canKit} aria-controls="kit-sheet" title={t("Abilities in detail")} onClick={() => setKitOpen(!kitOpen)}>
@@ -320,7 +327,7 @@ export function Menu(p: Props) {
 
       {kitOpen && canKit && <KitSheet champion={c} onClose={() => setKitOpen(false)} />}
 
-      {profileOpen && account && <ProfilePanel account={account} name={p.online.lobby?.name ?? p.online.me.name} busy={!!p.online.lobby?.room || !!p.online.lobby?.queue} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && account && <ProfilePanel account={account} mastery={mastery} name={p.online.lobby?.name ?? p.online.me.name} busy={!!p.online.lobby?.room || !!p.online.lobby?.queue} onClose={() => setProfileOpen(false)} />}
       {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

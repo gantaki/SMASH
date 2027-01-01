@@ -1,6 +1,6 @@
 // What the server keeps of a match (ADR 0068): whose it was, who won, and who pays for leaving.
 import { describe, expect, it, vi } from "vitest";
-import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type RoomFormat, type ServerMessage } from "@smash/protocol";
+import { PROTOCOL_VERSION, RESUME_GRACE_MS, type ClientMessage, type MasteryXp, type RoomFormat, type ServerMessage } from "@smash/protocol";
 import { TICK_DT, createRng, type MatchState } from "@smash/sim";
 import { supabaseAccounts, supabaseFromEnv } from "./accounts.ts";
 import { GameServer, type PlayerConnection } from "./game.ts";
@@ -22,13 +22,16 @@ class Client {
   get room() {
     return this.got.filter((m) => m.t === "room").at(-1)!.room;
   }
+  last<T extends ServerMessage["t"]>(t: T) {
+    return this.got.filter((m) => m.t === t).at(-1) as Extract<ServerMessage, { t: T }> | undefined;
+  }
   get token() {
     return this.got.find((m) => m.t === "welcome")!.token;
   }
 }
 
 /** A server whose tokens are "token-<account>", and everyone seated in a room of `format`, in team order, fighting. */
-async function fight(format: RoomFormat, players: { name: string; account?: string; team?: 0 | 1 }[], fightOn = true) {
+async function fight(format: RoomFormat, players: { name: string; account?: string; team?: 0 | 1 }[], fightOn = true, had: Record<string, MasteryXp | null> = {}) {
   const rng = createRng(3);
   const kept: MatchResult[] = [];
   const timers: (() => void)[] = [];
@@ -41,7 +44,7 @@ async function fight(format: RoomFormat, players: { name: string; account?: stri
       if (ms === RESUME_GRACE_MS) timers.push(fn);
       return () => void timers.splice(timers.indexOf(fn) >>> 0, 1);
     },
-    accounts: { verify, record: async (r) => void kept.push(structuredClone(r)) },
+    accounts: { verify, mastery: async (account) => (account in had ? had[account]! : {}), record: async (r) => void kept.push(structuredClone(r)) },
   });
   const clients = players.map((p) => new Client(server, p.name, p.account));
   await settle();
@@ -183,6 +186,51 @@ describe("the match history", () => {
   });
 });
 
+describe("mastery (ADR 0070)", () => {
+  const two = [{ name: "A", account: "a" }, { name: "B", account: "b" }];
+
+  it("is told to its player, and its level on the picked champion to everyone in the room and the match", async () => {
+    const { clients } = await fight(DUEL, two, true, { a: { pyra: 999_999, lune: 50 } });
+    expect(clients[0]!.got.find((m) => m.t === "mastery")).toEqual({ t: "mastery", xp: { pyra: 999_999, lune: 50 } });
+    expect(clients[1]!.room.players.map((p) => p.level)).toEqual([20, 1]);
+    expect(clients[1]!.last("matchStart")!.levels).toEqual([20, 1]);
+  });
+
+  it("follows the pick, and a random pick shows none", async () => {
+    const { clients, end } = await fight(DUEL, two, true, { a: { lune: 50 } });
+    end(0, [3, 0]);
+    clients[0]!.say({ t: "pick", champion: "lune" });
+    expect(clients[1]!.room.players[0]!.level).toBe(2);
+    clients[0]!.say({ t: "pick", champion: "random" });
+    expect(clients[1]!.room.players[0]!.level).toBeUndefined();
+  });
+
+  it("grows by the match just played, more for the winner", async () => {
+    const { clients, end } = await fight(DUEL, two, true, { a: { pyra: 100 } });
+    end(0, [3, 1]);
+    expect(clients[0]!.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 160 }, gained: { matchId: 1, champion: "pyra", xp: 60 } });
+    expect(clients[1]!.last("mastery")).toEqual({ t: "mastery", xp: { grakk: 40 }, gained: { matchId: 1, champion: "grakk", xp: 40 } });
+    expect(clients[0]!.room.players[0]!.level).toBe(3);
+  });
+
+  it("gives half against bots, and nothing to whoever left", async () => {
+    const bots = await fight({ size: 1, vs: "bots" }, [two[0]!]);
+    bots.end(0, [3, 0]);
+    expect(bots.clients[0]!.last("mastery")!.gained!.xp).toBe(25);
+    const left = await fight(DUEL, two);
+    left.clients[0]!.say({ t: "leave" });
+    expect(left.clients[0]!.last("mastery")!.gained).toBeUndefined();
+    expect(left.clients[1]!.last("mastery")!.gained!.xp).toBe(20);
+  });
+
+  it("is not shown where it is not known: no account, or no answer", async () => {
+    const { clients, end } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B" }], true, { a: null });
+    expect(clients[0]!.last("matchStart")!.levels).toEqual([null, null]);
+    end(0, [3, 0]);
+    expect(clients.flatMap((c) => c.got.filter((m) => m.t === "mastery"))).toEqual([]);
+  });
+});
+
 describe("Supabase", () => {
   const ID = "11111111-2222-4333-8444-555555555555";
   const make = (answers: (Response | Error)[]) => {
@@ -216,6 +264,21 @@ describe("Supabase", () => {
     expect(await accounts.verify("t")).toBe(ID);
     expect(calls[0]!.init.headers).toMatchObject({ authorization: "Bearer t" });
     for (let i = 0; i < 3; i++) expect(await accounts.verify("t")).toBeNull();
+  });
+
+  it("works the experience out of what the account played, and passes over a champion that is gone", async () => {
+    const { accounts, calls, log } = make([
+      Response.json([
+        { champion: "pyra", vs: "players", rounds: 4, wins: 1 },
+        { champion: "pyra", vs: "bots", rounds: 4, wins: 1 },
+        { champion: "gone", vs: "players", rounds: 9, wins: 9 },
+      ]),
+      new Response("", { status: 500 }),
+    ]);
+    expect(await accounts.mastery(ID)).toEqual({ pyra: 90 });
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ account: ID });
+    expect(await accounts.mastery(ID)).toBeNull();
+    expect(log).toEqual(["mastery_failed"]);
   });
 
   it("sends a match again under the same id until it is taken", async () => {

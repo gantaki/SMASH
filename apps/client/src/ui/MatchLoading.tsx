@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { getChampion } from "@smash/content";
-import { MATCH_LOAD_FADE_S, matchLoadProgress, type Lineup } from "../game/matchLoading.ts";
+import { MATCH_LOAD_FADE_S, matchLoadProgress, type Fighter as Person, type Lineup } from "../game/matchLoading.ts";
 import { championRole } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
 import { PORTRAITS_SMALL } from "./art.ts";
 import { loadingTips } from "./loading.ts";
+import { Title } from "./Mastery.tsx";
 import { RichText } from "./RichText.tsx";
+import { earnedTitle } from "./titles.ts";
 
-function Fighter({ id, side }: { id: string; side: "ally" | "foe" }) {
+/** `person`: who plays it, online: their name over the champion's, and in place of its role the title they earned on it. */
+function Fighter({ id, side, person }: { id: string; side: "ally" | "foe"; person?: Person }) {
   const def = getChampion(id);
   // The small cutout: the frame is small, and every champion's is in since the title screen (ui/loading.ts).
   const portrait = PORTRAITS_SMALL[id];
@@ -15,8 +18,9 @@ function Fighter({ id, side }: { id: string; side: "ally" | "foe" }) {
     <figure className={`ml-fighter ${side}`}>
       <div className="ml-art">{portrait ? <img src={portrait} alt="" draggable={false} /> : <span aria-hidden="true">{def.name.slice(0, 1)}</span>}</div>
       <figcaption>
+        {person?.name && <span className="ml-player">{person.name}</span>}
         <b>{def.name}</b>
-        <small>{championRole(def)}</small>
+        <small>{earnedTitle(id, person?.level) ? <Title champion={id} level={person?.level} /> : championRole(def)}</small>
       </figcaption>
     </figure>
   );
@@ -27,8 +31,10 @@ function Fighter({ id, side }: { id: string; side: "ally" | "foe" }) {
  * loads under it (Game.ts: models, sounds, every shader compiled and every texture uploaded). The fight starts held
  * and goes the moment this screen starts to fade (`begun`); online, once both players have loaded.
  */
-export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, onGone }: {
+export function MatchLoading({ lineup, people, arena, mode, share, begun, waitingFor, onGone }: {
   lineup: Lineup | null;
+  /** Online: the players, in the line-up's order. */
+  people: { allies: Person[]; foes: Person[] } | null;
   arena: string;
   /** What is played, under the arena's name: "Duel", "2v2", "Training". */
   mode: string;
@@ -70,7 +76,7 @@ export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, on
         <div className="ml-sides">
           <div className="ml-side ally">
             {lineup.allies.map((id, i) => (
-              <Fighter key={i} id={id} side="ally" />
+              <Fighter key={i} id={id} side="ally" person={people?.allies[i]} />
             ))}
           </div>
           <div className="ml-vs" aria-label={t("versus")}>
@@ -78,7 +84,7 @@ export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, on
           </div>
           <div className="ml-side foe">
             {lineup.foes.map((id, i) => (
-              <Fighter key={i} id={id} side="foe" />
+              <Fighter key={i} id={id} side="foe" person={people?.foes[i]} />
             ))}
           </div>
         </div>

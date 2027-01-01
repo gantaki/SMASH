@@ -29,7 +29,7 @@ import { cleanName, loadName, saveName } from "./playerName.ts";
 import { EMPTY_REMATCH, fightersAfterRoom, isPlayableChampionId, type RematchState } from "./rematch.ts";
 import { SEAT_ALIVE_MS, forgetSeat, loadSeat, saveSeat } from "./reconnect.ts";
 import { runningTimeout } from "./runningTimeout.ts";
-import type { QueueState, ServerLobby } from "./serverLobby.ts";
+import type { PlayerMastery, QueueState, ServerLobby } from "./serverLobby.ts";
 import { SERVER_PEER_ID, ServerConnection, gameServerUrl } from "./serverLink.ts";
 import { codeFromUrl, type ChatListener, type OnlineRoomHandle, type OnlinePlayer, type OnlineStatus, type RoomError } from "./useOnlineRoom.ts";
 
@@ -130,6 +130,8 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
   const searchRef = useRef<QueueState | null>(null);
   // A search asked for while the connection opens: sent once it is up, unless cancelled meanwhile.
   const pendingSearchRef = useRef<QueueState | null>(null);
+  // Kept through a lost connection: the account is the same one.
+  const [mastery, setMastery] = useState<PlayerMastery | null>(null);
   const [foundUntil, setFoundUntil] = useState<number | null>(null);
 
   const connRef = useRef<ServerConnection | null>(null);
@@ -273,6 +275,8 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
           return setRooms(Array.isArray(msg.rooms) ? msg.rooms : []);
         case "lobby":
           return setStats(msg.stats);
+        case "mastery":
+          return setMastery({ xp: msg.xp, ...(msg.gained ? { gained: msg.gained } : {}) });
         case "queue":
           if (!msg.queued || !msg.size) return setQueue(null);
           identify(conn, true);
@@ -747,6 +751,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
     myId,
     queue,
     foundUntil,
+    mastery,
     name: me.name,
     setName,
     setBrowsing,

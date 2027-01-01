@@ -278,6 +278,15 @@ The dais and the shards ([`GAME_DESIGN.md`](GAME_DESIGN.md) "Objectives") have h
   (rooms in a shared store, or a code that names its region), a binary codec, lag compensation if it is needed.
 - The P2P rooms: two players behind strict NATs need a TURN relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)).
 
+### Mastery
+
+- **Unlocks for levels** ([ADR 0070](adr/0070-champion-mastery.md)): alternative abilities or new EX versions. They would
+  be the first thing in the game that one player has and another does not, against "no farming, no levels" in the
+  vision. If they come: another way to play and never a stronger one, early (levels 3–10, not 20), and perhaps open to
+  all in private rooms. Each is also a kit to balance and for an opponent to recognise at a glance.
+- The frame for the portrait at level 20: its drawing.
+- A rating of players on champions: put off. With few players, one rating a champion would be noise for a long time.
+
 ### Other
 
 - The game's final name.

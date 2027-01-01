@@ -4,12 +4,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { getChampion } from "@smash/content";
-import type { Opponents, TeamSize } from "@smash/protocol";
+import type { MasteryXp, Opponents, TeamSize } from "@smash/protocol";
 import type { Account, Provider, SignInOutcome } from "../account/account.ts";
 import { recordsAgainst, total, winRate, type PastMatch, type PastPlayer, type Profile, type Rival, type Tally } from "../account/profile.ts";
 import { arenaName } from "../i18n/content.ts";
 import { useLang } from "../i18n/locale.ts";
 import { t } from "../i18n/t.ts";
+import { MasteryRing } from "./Mastery.tsx";
 import { Seg, PickFace, sizeLabel } from "./menuParts.tsx";
 
 export function ProfileButton({ onClick }: { onClick(): void }) {
@@ -24,7 +25,7 @@ export function ProfileButton({ onClick }: { onClick(): void }) {
 }
 
 /** `busy`: the player is in a room or searching, and leaving the page to sign in would take them out of it. */
-export function ProfilePanel({ account, name, busy, onClose }: { account: Account; name: string; busy: boolean; onClose(): void }) {
+export function ProfilePanel({ account, mastery, name, busy, onClose }: { account: Account; mastery: MasteryXp | null; name: string; busy: boolean; onClose(): void }) {
   const id = useId();
   const close = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -86,7 +87,7 @@ export function ProfilePanel({ account, name, busy, onClose }: { account: Accoun
         ) : profile.recent.length === 0 ? (
           <p className="profile-note">{t("No matches yet. Quick matches and rooms are kept here; Practice is not.")}</p>
         ) : (
-          <History profile={profile} vs={vs} onVs={setVs} />
+          <History profile={profile} mastery={mastery} vs={vs} onVs={setVs} />
         )}
         <SignIn account={account} busy={busy} />
       </div>
@@ -162,7 +163,7 @@ function SignIn({ account, busy }: { account: Account; busy: boolean }) {
   );
 }
 
-function History({ profile, vs, onVs }: { profile: Profile; vs: Opponents; onVs(vs: Opponents): void }) {
+function History({ profile, mastery, vs, onVs }: { profile: Profile; mastery: MasteryXp | null; vs: Opponents; onVs(vs: Opponents): void }) {
   const records = recordsAgainst(profile, vs);
   const all = total(records);
   return (
@@ -191,6 +192,7 @@ function History({ profile, vs, onVs }: { profile: Profile; vs: Opponents; onVs(
                   <PickFace pick={r.champion} />
                 </i>
                 <b>{getChampion(r.champion).name}</b>
+                {mastery && <MasteryRing champion={r.champion} xp={mastery[r.champion] ?? 0} />}
                 <Score tally={r} />
               </li>
             ))}

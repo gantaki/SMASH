@@ -2,11 +2,15 @@
 // written down. Both are Supabase's HTTP API. Neither is ever waited for by a fight: a database that does not answer
 // costs the record of a match, never the match.
 
+import { isChampionId, masteryXp, type Played } from "@smash/content";
+import type { MasteryXp } from "@smash/protocol";
 import type { MatchResult } from "./results.ts";
 
 export interface Accounts {
   /** The account an access token belongs to, or null (a bad or expired token, or no answer). */
   verify(token: string): Promise<string | null>;
+  /** What the account has of each champion (ADR 0070), or null (no answer: it is then not shown). */
+  mastery(account: string): Promise<MasteryXp | null>;
   /** Writes the match down; tries again a few times, then logs that it is lost. */
   record(result: MatchResult): Promise<void>;
 }
@@ -48,6 +52,27 @@ export function supabaseAccounts(cfg: SupabaseConfig): Accounts {
         return typeof user.id === "string" && UUID.test(user.id) ? user.id : null;
       } catch (err) {
         cfg.log("account_check_failed", { error: String(err) });
+        return null;
+      }
+    },
+
+    async mastery(account) {
+      try {
+        const res = await request(`${cfg.url}/rest/v1/rpc/champions_played`, {
+          method: "POST",
+          headers: { apikey: cfg.secretKey, "content-type": "application/json" },
+          body: JSON.stringify({ account }),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const xp: Record<string, number> = {};
+        for (const row of (await res.json()) as (Played & { champion: string })[]) {
+          // A champion no longer in the game keeps its matches and has no level.
+          if (isChampionId(row.champion)) xp[row.champion] = (xp[row.champion] ?? 0) + masteryXp(row);
+        }
+        return xp;
+      } catch (err) {
+        cfg.log("mastery_failed", { error: String(err) });
         return null;
       }
     },

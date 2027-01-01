@@ -192,7 +192,9 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
 - **Accounts and the match history** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a player shows its account's
   token (`auth`), checked with Supabase while it plays (`accounts.ts`); a match that is over becomes a `MatchResult`
   (`results.ts`: who won, who left, each champion's count) and is written by `record_match`. No fight waits for either.
-  The client's side is `apps/client/src/account/` and `ui/Profile.tsx`; the schema is `supabase/migrations`. Off without
+  Each player's mastery ([ADR 0070](adr/0070-champion-mastery.md)) is asked for once its account is known
+  (`champions_played`), grown by each match and sent to the room.
+  The client's side is `apps/client/src/account/`, `ui/Profile.tsx` and `ui/Mastery.tsx`; the schema is `supabase/migrations`. Off without
   `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 - **Relay** (`relay.ts`) at `/nostr`; `/health` for the platform.
 - **Metrics** (`metrics.ts`): Prometheus at `/metrics` on `METRICS_PORT` (9091 on Fly), into Fly's Grafana; dashboard

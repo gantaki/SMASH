@@ -26,14 +26,14 @@ import {
   sanitizePlayerName,
   unpackInputs,
 } from "@smash/protocol";
-import type { ArenaId } from "@smash/content";
-import type { ChampionPick, ClientMessage, DropReport, LobbyStats, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
+import { isChampionId, masteryLevel, type ArenaId } from "@smash/content";
+import type { ChampionPick, ClientMessage, DropReport, LobbyStats, MasteryXp, PlayerId, ServerErrorCode, ServerMessage, TeamSize } from "@smash/protocol";
 import { isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode";
 import { ServerMatch, type MatchPlayerLink } from "./match.ts";
 import { RoomRegistry, type Room } from "./room.ts";
 import type { PeerSignals } from "./peer.ts";
 import type { Accounts } from "./accounts.ts";
-import { matchResult, type MatchSetting } from "./results.ts";
+import { masteryGain, matchResult, type MatchSetting } from "./results.ts";
 
 /** What the server needs of a player's WebSocket. */
 export interface PlayerSocket {
@@ -135,6 +135,8 @@ class Player implements MatchPlayerLink {
   greeted = false;
   /** Its account once the token it showed has been checked (ADR 0068); null: none, and its matches are nobody's. */
   account: string | null = null;
+  /** Its experience of each champion (ADR 0070); null while not known. */
+  mastery: MasteryXp | null = null;
   /** The last token it showed, and how many it has. */
   accessToken = "";
   tokensShown = 0;
@@ -152,6 +154,11 @@ class Player implements MatchPlayerLink {
   constructor(readonly id: PlayerId, readonly token: string, socket: PlayerSocket, private readonly traffic: Traffic, now: number) {
     this.socket = socket;
     this.connectedAt = this.lastHeardAt = now;
+  }
+
+  /** Its mastery of this champion, where there is one to show. */
+  levelOf(champion: string): number | null {
+    return this.mastery && isChampionId(champion) ? masteryLevel(this.mastery[champion] ?? 0).level : null;
   }
 
   send(msg: ServerMessage): void {
@@ -506,8 +513,22 @@ export class GameServer {
       if (player.accessToken !== token) return;
       // One that could not be checked may be shown again, and leaves an account already known as it was.
       if (account === null) player.accessToken = "";
-      else player.account = account;
+      else if (account !== player.account) {
+        player.account = account;
+        player.mastery = null;
+        void this.learnMastery(player, account);
+      }
     });
+  }
+
+  /** Asks what the player's account has played, and shows it: to the player, and to the room it is in. */
+  private async learnMastery(player: Player, account: string): Promise<void> {
+    const xp = await this.opts.accounts!.mastery(account);
+    if (!xp || player.account !== account) return;
+    player.mastery = xp;
+    player.send({ t: "mastery", xp });
+    const room = this.rooms.roomOf(player.id);
+    if (room) this.broadcast(room);
   }
 
   private openPeer(player: Player): void {
@@ -611,6 +632,9 @@ export class GameServer {
       this.found.delete(room);
     }
     const plan = room.startMatch(this.opts.random, seed);
+    const levels = plan.config.champions.map((): number | null => null);
+    for (const [id, slot] of plan.slots) levels[slot] = this.players.get(id)?.levelOf(plan.config.champions[slot]!) ?? null;
+    plan.config.levels = levels;
     const seats = new Map<string, { slot: number; link: MatchPlayerLink }>();
     // Kept past their leaving: a player gone by the end still has the result.
     const fighters: { slot: number; player: Player }[] = [];
@@ -628,7 +652,7 @@ export class GameServer {
       if (this.matches.get(room) !== match) return;
       this.matches.delete(room);
       if (match.decided) this.ended.set(room, match);
-      this.keep(match, { format, quick, arena: plan.config.arena, accounts: new Map(fighters.flatMap(({ slot, player }) => (player.account ? [[slot, player.account] as const] : []))) });
+      this.keep(match, { format, quick, arena: plan.config.arena }, fighters);
       this.finished[match.decided ? "played" : "abandoned"]++;
       this.finished.ticks += match.ticks;
       this.finished.droppedTicks += match.droppedTicks;
@@ -645,11 +669,20 @@ export class GameServer {
   }
 
   /** Writes the match down for the accounts that played it; one nobody has an account in is not kept. */
-  private keep(match: ServerMatch, setting: MatchSetting): void {
+  private keep(match: ServerMatch, setting: Omit<MatchSetting, "accounts">, fighters: readonly { slot: number; player: Player }[]): void {
     const { accounts } = this.opts;
     if (!accounts) return;
-    const result = matchResult(match, setting);
-    if (result?.players.some((p) => p.account !== null)) void accounts.record(result);
+    const result = matchResult(match, { ...setting, accounts: new Map(fighters.flatMap(({ slot, player }) => (player.account ? [[slot, player.account] as const] : []))) });
+    if (!result?.players.some((p) => p.account !== null)) return;
+    void accounts.record(result);
+    // Counted here as the database will count it: the player sees what the match gave at once, and nobody asks again.
+    for (const { slot, player } of fighters) {
+      const played = result.players[slot]!;
+      const xp = masteryGain(result, played);
+      if (!player.mastery || played.account === null || xp === 0) continue;
+      player.mastery = { ...player.mastery, [played.champion]: (player.mastery[played.champion] ?? 0) + xp };
+      player.send({ t: "mastery", xp: player.mastery, gained: { matchId: match.config.matchId, champion: played.champion, xp } });
+    }
   }
 
   /** Returns whether the player was in a room. */
@@ -751,6 +784,10 @@ export class GameServer {
 
   private broadcast(room: Room): void {
     const state = room.state(this.now());
+    for (const p of state.players) {
+      const level = this.players.get(p.id)?.levelOf(p.champion);
+      if (level != null) p.level = level;
+    }
     for (const p of room.players) this.players.get(p.id)?.send({ t: "room", room: state });
     // Throttled, and only while somebody looks: a room that went private must leave the list too.
     this.listChanged();

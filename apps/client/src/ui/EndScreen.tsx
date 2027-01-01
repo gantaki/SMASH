@@ -8,6 +8,7 @@ import { championRole } from "../i18n/content.ts";
 import { fixed, t, tKey } from "../i18n/t.ts";
 import { PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
+import { MasteryGain, Title } from "./Mastery.tsx";
 import { pickedChampion } from "../net/championPick.ts";
 import { PickFace, RandomChampTile, pickName } from "./menuParts.tsx";
 
@@ -65,6 +66,7 @@ export function EndScreen({
   const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? picked?.id;
   const portrait = played ? PORTRAITS[played] : undefined;
 
+  const mastery = online.lobby?.mastery;
   // A server room: everyone who played, from its seats (a 2v2 or a 3v3 has more than one other player).
   const room = online.lobby?.room ?? null;
   const myTeam = room?.players.find((p) => p.id === online.lobby?.myId)?.team ?? null;
@@ -95,6 +97,7 @@ export function EndScreen({
           }}
         />
         <p className="sub end-sub">{label}</p>
+        {mastery?.gained && mastery.gained.matchId === summary.matchId && <MasteryGain champion={mastery.gained.champion} xp={mastery.xp} gained={mastery.gained.xp} />}
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">{onlineCoop ? t("The team-mate left the room.") : t("The opponent left the room.")}</p>}
 
@@ -149,7 +152,7 @@ export function EndScreen({
         )}
         {/* Keep the comparison tab and highlighted slots while choosing a rematch champion. */}
         <div hidden={picking && canPick}>
-          <ScoreTable playerNames={summary.playerNames} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+          <ScoreTable playerNames={summary.playerNames} levels={summary.levels} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
         </div>
 
         <div className="end-actions">
@@ -334,7 +337,7 @@ function columns(view: View): Column[] {
   ];
 }
 
-function ScoreTable({ rows, viewerSlot, viewerTeam, playerNames }: Pick<MatchSummary, "viewerSlot" | "viewerTeam" | "playerNames"> & { rows: readonly SummaryRow[] }) {
+function ScoreTable({ rows, viewerSlot, viewerTeam, playerNames, levels }: Pick<MatchSummary, "viewerSlot" | "viewerTeam" | "playerNames" | "levels"> & { rows: readonly SummaryRow[] }) {
   const [selected, setView] = useState<View>("overview");
   const [marked, setMarked] = useState<number[]>([]);
   if (!rows.length) return null;
@@ -384,6 +387,7 @@ function ScoreTable({ rows, viewerSlot, viewerTeam, playerNames }: Pick<MatchSum
                         <span className="score-identity">
                           {name && <span title={name} dir="auto">{name}</span>}
                           <span>{ch.name}</span>
+                          <Title champion={ch.id} level={levels?.[r.slot]} />
                           {view === "ultimate" && <small>{ch.abilities.ultimate?.name}</small>}
                         </span>
                         {r.slot === viewerSlot && <i>{t("you")}</i>}
