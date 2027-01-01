@@ -4,7 +4,7 @@
 import { flight, lend } from "./testKinds.ts";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { ABILITY_SLOTS, crane, fold, playableChampions, pyra, rules, type Ability, type AbilitySlot } from "@smash/content";
-import { TICK_DT, bloodMax, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, gateOf, hasStatus, immaterialPhase, isImmaterial, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type CompanionUnit, type Gate, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { botInput } from "./bot.ts";
 import { applyOnHit, hurt } from "./combat.ts";
 import { applyStatus, statusSpeedFactor } from "./status.ts";
@@ -254,8 +254,6 @@ describe("the Crane's gate pair", () => {
       place(ally, cross ? -5.8 : -7, 4.5);
       place(s.b, 6, 4.5);
       ally.energy = rules.energy.max;
-      // (With the blood to pay for it, where a kit pays in blood: what is short of it costs health.)
-      ally.blood = { charges: bloodMax(c.id), time: 8 };
       const ex = a !== c.abilities[slot];
       const hp = { senba: s.a.hp, ally: ally.hp, enemy: s.b.hp };
       s.press(2, slot, -1, 4.5, ex);

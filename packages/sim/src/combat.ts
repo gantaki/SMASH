@@ -12,6 +12,7 @@ import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { drawBlood } from "./blood.ts";
 import { endLunge } from "./possess.ts";
+import { drip } from "./vein.ts";
 import { breakJar, jarCommand } from "./jar.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { dropEssence } from "./objectives.ts";
@@ -382,6 +383,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // An open wound (status `wound`): whoever struck it drinks a share of the health the blow took.
   const wound = !dot && credit && credit.team !== target.team ? statusStrength(target, "wound") : 0;
   if (wound > 0) heal(ctx, credit!, taken * wound, credit!);
+  // And whoever struck feeds the one its vein holds (VeinAbility).
+  if (!dot && credit?.vein && credit.team !== target.team) drip(ctx, credit);
   // A delayed blast can have its centre exactly on the victim. Preserve its identity without
   // retriggering the voice and hit sounds attached to abilityId, or promoting DoT ticks.
   const impactId = opts.impactId ?? opts.metric
@@ -543,6 +546,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.dash = null;
   u.scurry = null;
   u.possess = null;
+  u.vein = null;
   u.blood = { charges: 0, time: 0 };
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
@@ -998,6 +1002,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     if (onHit.pin && d > 1e-6 && solidWithin(ctx.state, orb, dx / d, dz / d, onHit.pin.reach)) shoveOrb(ctx, dx / d, dz / d, onHit.pin.reach * rules.orbPush.distanceFactor, source);
     const drawer = onHit.drawsBlood ? creditOf(ctx.state, source ?? undefined) : undefined;
     if (drawer) drawBlood(ctx, drawer, onHit.drawsBlood!);
+    // And feeds the one its dealer's vein holds, as a hit on a champion does.
+    const feeder = onHit.damage > 0 ? creditOf(ctx.state, source ?? undefined) : undefined;
+    if (feeder?.vein) drip(ctx, feeder);
     if (onHit.healsCaster && !onHit.heroesOnlyDrain) {
       const dealer = creditOf(ctx.state, source ?? undefined);
       if (dealer) heal(ctx, dealer, onHit.healsCaster, dealer);

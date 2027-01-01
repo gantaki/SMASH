@@ -23,7 +23,10 @@ champion inside another who did not swallow it, an enemy for a host, and health 
    shield, a fake, `unstoppable` (then she only strikes). Her way out of either is her key again, a second press like every
    other (`secondPressOf`), and the stun she brought ends as she leaves: staying is the hold, leaving is the dash. Where
    she would come out (`possessExit`) is shown to her side alone.
-5. **Blood is a count on the champion** (`Champion.blood`, `ChampionUnit.blood`, `blood.ts`), drawn by `OnHit.drawsBlood`
+5. **Her own bat is a host she plays** (`intoCompanion`). Her champion stays inside, as in any body, and her input moves the
+   bat (`mode: "ridden"`, `bat.ts`): `move` walks it, the basic attack's press bites. Nobody is turned into a bat, so a stun on it is
+   the bat's, its death is not hers, and no other kit had to learn that a champion can change shape.
+6. **Blood is a count on the champion** (`Champion.blood`, `ChampionUnit.blood`, `blood.ts`), drawn by `OnHit.drawsBlood`
    off an enemy champion or the orb. What is `paysBlood` spends all of it and takes health for what is short. That
    health is **not damage**: no shield takes it, nobody is paid for it, and it never kills. The heal cap follows it down, as it
    follows every loss, so paying is not free healing room.

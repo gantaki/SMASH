@@ -6,7 +6,7 @@
 import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type Ability, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, worksWithNames } from "../ui/abilityText.ts";
-import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, bloodMax, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, bloodMax, possessedBy, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -76,8 +76,8 @@ interface Frame {
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** A button that draws blood (OnHit.drawsBlood) or is paid for with it (ProjectileAbility.paysBlood): it shows the charges held. */
-const drawsOrPays = (a: Ability): boolean => (a.kind === "cone" && !!a.onHit.drawsBlood) || (a.kind === "projectile" && !!a.paysBlood);
+/** A button that draws blood (OnHit.drawsBlood) or is paid for with it (VeinAbility.paysBlood): it shows the charges held. */
+const drawsOrPays = (a: Ability): boolean => (a.kind === "projectile" && !!a.onHit.drawsBlood) || (a.kind === "vein" && !!a.paysBlood);
 
 export class Hud {
   private readonly frames: Frame[] = [];
@@ -502,8 +502,8 @@ export class Hud {
         // (The next status that forbids it sets its own colour again.)
         view.blocker = null;
       }
-      // While it is full the basic attack's button spits: lit like a button that is being cast.
-      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp"));
+      // While it is full the basic attack's button spits, and inside her own bat it bites: lit like a button being cast.
+      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp") || possessedBy(state, me)?.kind === "companion");
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;

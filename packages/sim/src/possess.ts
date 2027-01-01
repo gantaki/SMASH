@@ -4,6 +4,7 @@
 // field lets it out where the host was, so nothing else has to know that somebody is in there.
 
 import { type Ability, type AbilitySlot } from "@smash/content";
+import { biteRidden, dismountBat, mountBat } from "./bat.ts";
 import { applyOnHit, hittables, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { resolveSolid } from "./geometry.ts";
@@ -51,6 +52,8 @@ function enter(ctx: Ctx, u: ChampionUnit, host: Unit, time: number): void {
   u.x = host.x;
   u.z = host.z;
   u.buffer = [];
+  const into = abilityIn(u)?.intoCompanion;
+  if (host.kind === "companion" && into) mountBat(host, into);
   ctx.events.push({ t: "possessIn", unit: u.id, host: host.id, x: host.x, z: host.z });
 }
 
@@ -79,6 +82,8 @@ export function possessExit(state: MatchState, u: ChampionUnit): { x: number; z:
 function burstOut(ctx: Ctx, u: ChampionUnit, a: Possess, x: number, z: number, slide: boolean): void {
   const host = u.inside;
   u.inside = -1;
+  const ridden = unitById(ctx.state, host);
+  if (ridden?.kind === "companion" && a.intoCompanion) dismountBat(ctx, ridden, u, a.intoCompanion);
   const way = wayFrom(ctx.state, u, a, x, z);
   u.x = way.x;
   u.z = way.z;
@@ -109,13 +114,14 @@ function quit(ctx: Ctx, u: ChampionUnit, a: Possess, host: Unit): void {
 }
 
 /**
- * A press while it is inside (tryCast asks it first): its own key lets it out at once, whoever the host is; anything
- * else does nothing. Null when the champion is not inside anybody by itself.
+ * A press while it is inside (tryCast asks it first): its own key lets it out at once, whoever the host is; in its bat
+ * the basic attack's button bites; anything else does nothing. Null when the champion is not inside anybody by itself.
  */
 export function possessPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean | null {
   if (u.possess?.phase !== "in") return null;
   const a = abilityIn(u);
   const host = possessedBy(ctx.state, u);
+  if (a?.intoCompanion && host?.kind === "companion" && slot === "primary") return biteRidden(ctx, host, u, a.intoCompanion, a.id);
   if (!a || !host || slot !== u.possess.slot || ctx.state.phase !== "fight") return false;
   quit(ctx, u, a, host);
   return true;
@@ -148,9 +154,9 @@ function meet(ctx: Ctx, u: ChampionUnit, a: Possess): boolean {
   const { state } = ctx;
   const touches = (x: number, z: number, r: number): boolean => Math.hypot(x - u.x, z - u.z) < u.radius + r;
   const pet = a.intoCompanion ? companionOf(state, u) : undefined;
-  const friend = state.units.find((t) => t.team === u.team && t !== u && onField(t) && (t.kind === "champion" ? !isImmaterial(t) : t === pet) && touches(t.x, t.z, t.radius));
+  const friend = state.units.find((t) => t.team === u.team && t !== u && onField(t) && (t.kind === "champion" ? !isImmaterial(t) && touches(t.x, t.z, t.radius) : t === pet && touches(t.x, t.z, t.radius + a.intoCompanion!.touch)));
   if (friend) {
-    enter(ctx, u, friend, a.ally.time);
+    enter(ctx, u, friend, friend.kind === "companion" ? a.intoCompanion!.time : a.ally.time);
     return true;
   }
   for (const t of hittables(ctx, u.team)) {
@@ -184,6 +190,7 @@ function ride(ctx: Ctx, u: ChampionUnit, a: Possess): void {
   const host = unitById(ctx.state, u.inside);
   // Dead, swallowed, a bat flown home: out where they were.
   if (!host || !onField(host)) return burstOut(ctx, u, a, host?.x ?? u.x, host?.z ?? u.z, false);
+  // (In its bat it is the one who steers: bat.ts flyRidden.)
   u.x = host.x;
   u.z = host.z;
   u.face = host.face;

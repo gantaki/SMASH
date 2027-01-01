@@ -597,6 +597,8 @@ export const bat: CompanionDef = {
   flying: true,
   follow: { angleDeg: 90, distance: 0.8 },
   attack: { kind: "none" },
-  command: { kind: "bat", maxRange: 11, seek: 3.5, wait: 2, hunt: 4, chaseSpeed: 11, interval: 0.7, bites: 3, bite: { damage: 5 }, heal: 6 },
+  // (Its bites drip into her Vein: nothing in the data says so.)
+  links: ["secondary"],
+  command: { kind: "bat", maxRange: 11, patrol: { radius: 4.5, orbit: 3, speed: 9, time: 5 }, hunt: 4, chaseSpeed: 11, interval: 0.7, bites: 3, bite: { damage: 5 }, heal: 6 },
   color: "#d84a62",
 };

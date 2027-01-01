@@ -7,6 +7,7 @@ import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompan
 import { flingOf, updateYank } from "./fling.ts";
 import { hidden, scurryIntoJar } from "./jar.ts";
 import { updateBlood } from "./blood.ts";
+import { updateVein } from "./vein.ts";
 import { lunging, updatePossess } from "./possess.ts";
 import { updateMelody } from "./melody.ts";
 import { carried, mouthMoveFactor, unloadRiders, updateMouth } from "./mouth.ts";
@@ -719,6 +720,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (!u.dead && state.phase === "fight") updateMelody(ctx, u);
   if (!u.dead && state.phase === "fight") updateBlood(ctx, u);
+  updateVein(ctx, u);
   if (u.dead) {
     u.burst = null;
     u.weapon.chain = 0;

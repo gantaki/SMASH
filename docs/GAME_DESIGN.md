@@ -571,7 +571,7 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
-| Varga | Shift + RMB | **Blood Rite** | Siphon for no blood and no health, through up to three enemies; the blood of each flies back and heals 18 in place of 12 |
+| Varga | Shift + RMB | **Twin Vein** | Vein for no blood and no health, holding her as well as the ally, and each of her hits heals them 7 in place of 5 |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -755,7 +755,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
 | Zari | Sealed Lips | a delayed circle plants one needle, pushes enemies 2.5 m away from it and silences them for 1 s |
-| Varga | Open Wound | a barb: a 3 m tug toward her, and a `wound` 3 s her side heals from |
+| Varga | Open Wound | a shot: knockback 4 m up close, 1.5 m from 8 m, and a `wound` 3 s her side heals from |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -812,7 +812,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
-| Bat (flies) | [Varga](champions/varga.md) | bites the enemy nearest the point three times, then carries the blood to one of her side; shot down on the way, it brings nothing. She can lunge into it |
+| Bat (flies) | [Varga](champions/varga.md) | patrols a 4.5 m circle for 5 s, bites the first enemy there three times, then carries the blood to one of her side; shot down on the way, it brings nothing. Possession takes her into it: 3.5 s as a fast melee fighter |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.
@@ -839,7 +839,7 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
 | **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
-| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe, out sooner at its key ([ADR 0072](adr/0072-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
+| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe, 3.5 s in her Bat, out sooner at its key ([ADR 0072](adr/0072-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
 | **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
 
 - **A jump is a defence, whatever button it is on.** Its price is the cooldown. On a button that also strikes (Fault Line:
@@ -960,7 +960,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
 | Efua | Spirit sorceress · controller | Spirit | First draft: portrait and select tile, line icons, animated model (Tripo) with swinging braids | [efua](champions/efua.md) |
-| Varga | Blood priestess · melee support | Bat | First draft to try the kit: code placeholder, line icons, no portrait | [varga](champions/varga.md) |
+| Varga | Blood priestess · support | Bat | First draft to try the kit: code placeholder, line icons, no portrait | [varga](champions/varga.md) |
 
 ---
 

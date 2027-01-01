@@ -57,6 +57,15 @@ const OUT_AWAY = 5;
 /** A heal paid for in blood is made with this many charges short at most, unless a friend is below this share of health. */
 const BLOOD_SHORT = 1;
 const BLOOD_DIRE = 0.35;
+/** An enemy this near can be hit while a vein holds; and the bot ties itself when it is owed this many times what its friend is. */
+const VEIN_ENEMY = 10;
+const VEIN_SELF = 0.6;
+/** How deep inside a slow circle round itself the enemy has to stand, as a share of its radius. */
+const RITE_INSIDE = 0.55;
+/** It goes into its bat with the enemy this near the bat; in it: how near the enemy it flies, and it gets out when the bat has less than this share of its health. */
+const BAT_NEAR = 6;
+const BAT_CLOSE = 1.2;
+const BAT_SPENT = 0.25;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -927,6 +936,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (b.possess?.phase === "in") {
     const out = { x: b.x - nx * OUT_AWAY, z: b.z - nz * OUT_AWAY };
     const host = possessedBy(state, b);
+    if (host?.kind === "companion") {
+      // In its bat: at the enemy's throat, and out before the bat falls.
+      if (host.hp < host.maxHp * BAT_SPENT) return press(b.possess.slot, out);
+      const near = d < p.radius + host.radius + BAT_CLOSE;
+      return { ...input, aim: { x: p.x, z: p.z }, move: near ? { x: 0, z: 0 } : { x: nx, z: nz }, holdPrimary: true };
+    }
     const leaves = host?.team === b.team
       ? d > b.radius * 6
       : b.hp < b.maxHp * LUNGE_HURT && champions(state).some((t) => t.team !== b.team && t !== host && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < b.radius * 6);
@@ -1865,13 +1880,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (best) return press(slot, best, true);
           break;
         }
+        case "vein": {
+          // Free of its price, and for the two of them: when it is owed and there is somebody to hit.
+          if (sleeper || d > VEIN_ENEMY || b.energy >= EX_ENERGY_CAP || b.healCap - b.hp < a.heal) break;
+          const friend = champions(state).find((t) => t.team === b.team && t !== b && onField(t) && t.healCap - t.hp >= a.heal && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5);
+          if (rng.next() < dt * (friend ? 4 : 1) * rate) return press(slot, friend ? { x: friend.x, z: friend.z } : p, true);
+          break;
+        }
         case "projectile": {
-          if (a.siphon) {
-            // Blood that heals her side on its way back (Varga's Blood Rite), free of its price: when it is owed.
-            if (block || sleeper || d > a.range - 1 || b.energy >= EX_ENERGY_CAP || b.healCap - b.hp < a.siphon.heal) break;
-            if (rng.next() < dt * 1.5 * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
-            break;
-          }
           if (a.jump?.chain) {
             // A chord that goes on jumping (Trill's Arpeggio), in place of the plain one while the bar is not being kept:
             // when the first jump finds a friend with health to take back near the enemy, the readier the fuller its tune.
@@ -2148,6 +2164,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (aim) return press(slot, aim);
           break;
         }
+        if (a.spheres) {
+          // Round itself, and slow to go off (Varga's Blood Rite): with the enemy well inside, the readier when they are held.
+          if (targetIsEnemy && d < a.radius * RITE_INSIDE && rng.next() < dt * (controlled ? 6 : 1) * urge) return press(slot, p);
+          break;
+        }
         if (!targetIsEnemy || d > a.maxRange - (slot === "ultimate" ? 0.5 : 0)) break;
         // Another sleep on one still asleep is wasted.
         if (hasStatus(p, "sleep") && a.onHit.status?.some((st) => st.id === "sleep")) break;
@@ -2197,17 +2218,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
           if (friend && rng.next() < dt * 4 * rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
           if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * (0.6 + 0.4 * tonesOf(b)) * rate) return press(slot, lead(td));
-        } else if (a.siphon) {
-          // Paid for in blood: thrown with the charges to pay for it, or nearly, unless a friend is about to fall; the
-          // readier the more there is to heal.
-          const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
-          const dire = champions(state).some((t) => t.team === b.team && t !== b && onField(t) && t.hp < t.maxHp * BLOOD_DIRE);
-          if (short > BLOOD_SHORT && !dire) break;
-          const owed = champions(state).some((t) => t.team === b.team && onField(t) && t.healCap - t.hp >= a.siphon!.heal * LANDED_HEAL_SHARE);
-          if (targetIsEnemy && clear && td < a.range - 0.5 && rng.next() < dt * (owed ? 4 : 0.8) * rate) return press(slot, lead(td));
-        } else if (a.onHit.knockback?.toward && a.onHit.status?.some((st) => st.id === "wound")) {
-          // A barb that tugs (Open Wound): at one who keeps out of the bot's reach, or now and then for the wound.
-          if (targetIsEnemy && clear && td < a.range - 0.5 && rng.next() < dt * (d > profile.keepRange.max + 1 ? 3 : 0.6) * rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A hook that would run into the bot's own companion on the way drags the bot there instead: not thrown then,
           // unless the bot stands at it already. Then the hook flies on over it and the catch is dragged into it: thrown
@@ -2507,6 +2517,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "possess": {
+        // Into its own bat close to the enemy, to fight as it.
+        const bat = a.intoCompanion ? companionOf(state, b) : undefined;
+        if (bat && !bat.dead && targetIsEnemy && Math.hypot(bat.x - b.x, bat.z - b.z) < a.range - LUNGE_SHORT && Math.hypot(bat.x - p.x, bat.z - p.z) < BAT_NEAR && clearLine(state, b, bat) && rng.next() < dt * 2 * rate) return press(slot, { x: bat.x, z: bat.z });
         // At an enemy winding something up or just near; hurt, into a friend close by.
         const friend = b.hp < b.maxHp * LUNGE_HURT ? champions(state).find((t) => t.team === b.team && t !== b && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.range - LUNGE_SHORT) : undefined;
         if (friend && clearLine(state, b, friend) && rng.next() < dt * 3 * rate) return press(slot, { x: friend.x, z: friend.z });
@@ -2514,8 +2527,18 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (rng.next() < dt * (p.cast && p.cast.slot !== "primary" ? 3 : 0.5) * rate) return press(slot, leadAim(b, ai, D, p, (a.castTime ?? 0) + d / (a.range / a.duration)));
         break;
       }
-      case "tide": {
-        if (targetIsEnemy && d < a.radius - 1.5 && rng.next() < dt * 1.5 * urge) return press(slot, p);
+      case "vein": {
+        // To the friend in line who is owed the most, or on itself: with the blood to pay for it, or nearly, unless somebody
+        // is about to fall, and with an enemy near enough to be hit while it lasts.
+        const hits = targetIsEnemy && d < VEIN_ENEMY;
+        const owed = (t: ChampionUnit) => t.healCap - t.hp;
+        const friends = champions(state).filter((t) => t.team === b.team && t !== b && onField(t) && owed(t) >= a.heal * LANDED_HEAL_SHARE && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5);
+        const friend = friends.sort((x, y) => owed(y) - owed(x) || x.id - y.id)[0];
+        const to = friend && owed(friend) >= owed(b) * VEIN_SELF ? friend : owed(b) >= a.heal ? b : undefined;
+        const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
+        if (!to || (to.hp >= to.maxHp * BLOOD_DIRE ? !hits || short > BLOOD_SHORT : to === b && short > BLOOD_SHORT)) break;
+        // (On itself: thrown where no friend stands.)
+        if (rng.next() < dt * 4 * rate) return press(slot, to === b ? { x: b.x - nx, z: b.z - nz } : { x: to.x, z: to.z });
         break;
       }
       case "slowDome": {

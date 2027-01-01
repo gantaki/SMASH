@@ -17,7 +17,7 @@ import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statu
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 import { countStreak, streakOf } from "./streak.ts";
-import { startHunt, updateBat } from "./bat.ts";
+import { flyRidden, startHunt, updateBat } from "./bat.ts";
 import { settleSpirit, updateSpirit } from "./spirit.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -1090,6 +1090,14 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     const cmd = def.command;
     if (cmd.kind !== "bat") return leave(ctx, c);
     updateBat(ctx, c, owner, cmd);
+    finish();
+    return;
+  }
+  // Its owner inside it, playing it (PossessAbility.intoCompanion).
+  if (c.mode === "ridden") {
+    const a = getChampion(owner.champion).abilities.mobility;
+    if (a?.kind !== "possess" || !a.intoCompanion || owner.inside !== c.id) return leave(ctx, c);
+    flyRidden(ctx, c, owner, a.intoCompanion);
     finish();
     return;
   }

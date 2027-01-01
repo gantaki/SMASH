@@ -55,6 +55,7 @@ export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, 
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
 export { bloodMax } from "./blood.ts";
 export { possessExit, possessedBy } from "./possess.ts";
+export { veinCatch } from "./vein.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
 export { melodySpec, tonesOf } from "./melody.ts";
 export { rideHost, riderOf } from "./companions.ts";

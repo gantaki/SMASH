@@ -836,7 +836,7 @@ export class GameView {
       if (u.kind === "champion" && !u.dead) this.motion.set(u.id, { vx: u.vx, vz: u.vz });
     }
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
-    for (const s of state.siphons) this.prev.set(s.id, { x: s.x, z: s.z, face: 0 });
+    for (const s of state.spheres) this.prev.set(s.id, { x: s.x, z: s.z, face: 0 });
     for (const o of state.obstacles) if (o.kind === "crate") this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
 
@@ -923,7 +923,7 @@ export class GameView {
       after.projectiles,
       (a, b) => a.owner === b.owner && a.abilityId === b.abilityId,
     );
-    glideList(before.siphons, after.siphons, (a, b) => a.owner === b.owner);
+    glideList(before.spheres, after.spheres, (a, b) => a.to === b.to);
   }
 
   private decayDrift(realDt: number): void {
@@ -2105,27 +2105,36 @@ export class GameView {
           this.sound("sun_heal", e.x, e.z, 0.7, e.to, focus(e.to));
           break;
         }
-        case "siphon": {
-          // Blood torn out of whoever was struck: it sets out for her.
+        case "vein":
+        case "veinDrip": {
+          // The vein takes hold, or a hit runs down it: drops from her to whoever it holds, and the green of a heal is theirs.
+          const from = unit(e.unit), to = unit(e.to);
+          if (!from || !to || this.unseen(state, to)) break;
+          const d = Math.hypot(to.x - from.x, to.z - from.z);
+          if (d > 0.5) p.emit(from.x, 1.2, from.z, { n: e.t === "vein" ? 16 : 10, spd: d / 0.25, dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.06, col: rgb("#ffb0b8"), col2: rgb("#d84a62"), life: 0.25, size: 0.34 });
+          p.emit(to.x, 1.3, to.z, { n: 8, spd: 1.6, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.45, size: 0.28, jit: 0.3 });
+          if (e.t === "vein") this.sound(abilityById(e.abilityId)?.sfx?.hit, to.x, to.z, 0.8, to.id, focus(to.id));
+          break;
+        }
+        case "batBite": {
+          // A snap ahead of it: a fan of red, and a strike's sound when it met somebody.
+          const c = unit(e.unit);
+          if (!c || this.unseen(state, c)) break;
+          p.emit(e.x, 1.5, e.z, { n: e.hit ? 20 : 10, spd: e.range * 5, dx: Math.sin(e.face), dz: Math.cos(e.face), cone: 0.75, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.2, size: 0.36 });
+          this.sound(e.hit ? "hunt_bleed" : "gaff_sweep", e.x, e.z, e.hit ? 0.9 : 0.5, e.owner, focus(e.owner));
+          break;
+        }
+        case "spheres": {
+          // Blood torn out of whoever the rite struck: it sets out for her side.
           if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
-          p.emit(e.x, 1.2, e.z, { n: 18, spd: 3.2, vy: 1, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.4, size: 0.3 });
+          p.emit(e.x, 1.2, e.z, { n: 26, spd: 4, vy: 1.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.45, size: 0.34 });
           break;
         }
-        case "siphonHome": {
-          const u = unit(e.owner);
+        case "sphereHome": {
+          const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
-          p.emit(e.x, 1.3, e.z, { n: 14, spd: 1.8, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
-          this.sound("sun_heal", e.x, e.z, 0.7, u.id, focus(u.id));
-          break;
-        }
-        case "tide": {
-          // Out, and back in: the front as it strikes, then the ring closing on the middle.
-          const a = abilityById(e.abilityId);
-          if (a?.kind !== "tide") break;
-          if (e.back) fx.ebb(e.x, e.z, e.radius, a.color, 0.35);
-          else fx.wave(e.x, e.z, e.radius, a.color, a.duration, true);
-          p.emit(e.x, 0.6, e.z, { n: 34, spd: e.back ? 3 : 12, vy: 1, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.5, size: 0.4, jit: e.back ? 3 : 0.4 });
-          if (e.back) this.sound(a.sfx?.hit, e.x, e.z, 1, undefined, focus(e.owner));
+          p.emit(e.x, 1.3, e.z, { n: 10, spd: 1.8, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
+          this.sound("sun_heal", e.x, e.z, 0.5, u.id, focus(u.id));
           break;
         }
         case "companionToss":

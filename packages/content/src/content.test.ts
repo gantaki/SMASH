@@ -101,9 +101,7 @@ const onHits = (a: Ability): OnHit[] => {
       return a.status ? [{ damage: 0, status: a.status }] : [];
     case "possess":
       // What its host takes: held while she is inside, struck as she bursts out.
-      return [{ ...a.enemy.onHit, status: [{ id: "stun", duration: a.enemy.hold }] }];
-    case "tide":
-      return [a.onHit, a.ebb.onHit];
+      return [{ ...a.enemy.onHit, status: [{ id: "stun", duration: a.enemy.hold }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];
     default:
       return [];
   }
@@ -142,7 +140,7 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
-        expect(["projectile", "cone", "faultLine", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
+        expect(["projectile", "cone", "faultLine", "groundAoe", "encore", "vein"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt", "possess"], mobility!.id).toContain(mobility!.kind);

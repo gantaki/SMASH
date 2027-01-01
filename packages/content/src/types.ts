@@ -555,14 +555,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /** Every shot is a fan (or a ring) of projectiles instead of one. */
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
-  /** As it is fired the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
-  paysBlood?: boolean;
-  /**
-   * Off each enemy champion it strikes (or the orb) blood flies back to the caster wherever they are, at `speed`, through walls:
-   * every allied champion it passes within `radius` heals `heal`, once each, and so does the caster as it arrives.
-   * The caster gone from the fight, it is lost.
-   */
-  siphon?: { heal: number; speed: number; radius: number };
+  /** A hit on the enemy its caster's bat hangs on makes the bat bite at once (the `bat` command). */
+  hurriesCompanion?: boolean;
   /**
    * The shot passes through an allied champion (never its own caster) and puts these statuses on it, once a shot (once
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
@@ -682,6 +676,12 @@ export interface GroundAoeAbility extends AbilityCommon {
   cloud?: { duration: number };
   /** Bonus when the blast hits the enemy carrying the caster's Spirit: cuts `slots` cooldowns and grants energy. */
   spiritResonance?: { slots: readonly AbilitySlot[]; cutCooldown: number; energy?: number };
+  /**
+   * As it goes off, `count` spheres of blood fly out of each enemy champion it struck, each at `speed` to an allied champion
+   * drawn by lot among those within `radius` of that enemy, the caster too, who heals `heal` as it arrives. Nobody that near, or the
+   * one it flies to fallen: it is lost.
+   */
+  spheres?: { count: number; heal: number; radius: number; speed: number };
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -713,8 +713,6 @@ export interface ConeAbility extends AbilityCommon {
    * there for the time it had left.
    */
   blowsCompanion?: number;
-  /** A hit on the enemy its caster's bat hangs on makes the bat bite at once (the `bat` command). */
-  hurriesCompanion?: boolean;
   /**
    * The caster's own companion standing as cover in the cone (the `jar` command) is thrown over the caster, the way
    * the caster faces turned round: its command's `toss`.
@@ -1560,7 +1558,12 @@ export interface SlowDomeAbility extends AbilityCommon {
  * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
  * - An enemy: stunned while the caster is inside, `enemy.hold` at most. As the caster bursts out the host takes
  *   `enemy.onHit`. One that cannot be held (unstoppable) takes that at once and is not entered.
- * - Its own side: inside for up to `ally.time`; an allied champion has `ally.status` meanwhile.
+ * - An allied champion: inside for up to `ally.time`, and it has `ally.status` meanwhile.
+ * - Its own bat (`intoCompanion`), which hangs still from its patrol while its owner winds up and lunges with the cursor within
+ *   `call` meters of it, caught within `touch` meters more than a body: inside for up to `time`, and the bat is
+ *   its to play as a fighter. It has `hp` more health, walks where its champion's keys say at `speed`, and the basic attack's
+ *   button is its `bite`, a swing ahead every `interval` seconds. Control, slows and shoves take hold of it as of a
+ *   champion. Left, it carries home what it drank (the `bat` command).
  * The same key again lets the caster out of either at once. Out, it slides up to `out.distance` toward the cursor in `out.duration`, past bodies, not through walls. Its host gone
  * from the field (dead, swallowed), it is out where the host was.
  * The orb is no host: it takes `enemy.onHit` and ends the lunge.
@@ -1572,23 +1575,27 @@ export interface PossessAbility extends AbilityCommon {
   enemy: { hold: number; onHit: OnHit };
   ally: { time: number; status: readonly StatusSpec[] };
   out: { distance: number; duration: number };
-  /** It can go into the caster's own companion (a `bat`). */
-  intoCompanion?: boolean;
+  intoCompanion?: { time: number; hp: number; speed: number; call: number; touch: number; bite: { range: number; halfAngleDeg: number; interval: number; onHit: OnHit } };
 }
 
 /**
- * A wave out and back. A front runs out from where the caster stands to `radius` in `duration` seconds and strikes each
- * enemy once as it reaches them (`onHit`). `ebb.after` seconds after it got there it flows back: every enemy struck who
- * is still within reach takes `ebb.onHit` (a tug toward the middle), and every allied champion inside, the caster
- * too, heals `ebb.heal` and `ebb.perEnemy` more for each enemy champion struck.
+ * A vein: a tie of blood to a friend. At the end of the wind-up it takes hold of the first allied champion within
+ * `radius` of the line to the cursor, up to `range`, nothing tall in between; meeting nobody, of the caster. Whoever it holds
+ * heals `heal` at once and `drip` for every hit of the caster's (or of its bat's) on an enemy champion or the orb, for
+ * `time` seconds. It breaks when the two are more than `leash` apart, or one of them leaves the field.
  */
-export interface TideAbility extends AbilityCommon {
-  kind: "tide";
+export interface VeinAbility extends AbilityCommon {
+  kind: "vein";
+  range: number;
   radius: number;
-  duration: number;
-  onHit: OnHit;
-  cratePush?: number;
-  ebb: { after: number; onHit: OnHit; heal: number; perEnemy: number };
+  heal: number;
+  drip: number;
+  time: number;
+  leash: number;
+  /** It holds the caster as well as the friend it meets. */
+  both?: boolean;
+  /** As it goes off the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
+  paysBlood?: boolean;
 }
 
 /**
@@ -1680,7 +1687,7 @@ export type Ability =
   | EncoreAbility
   | SlowDomeAbility
   | PossessAbility
-  | TideAbility
+  | VeinAbility
   | RewindAbility
   | HeaveAbility;
 
@@ -1927,13 +1934,14 @@ export type CompanionCommand =
    */
   | { kind: "sanctuary"; maxRange: number; duration: number; radius: number; share: number }
   /**
-   * A bat. It flies to the point and goes for the enemy champion nearest it within `seek` meters whom its side sees; with
-   * nobody there it hangs and waits for one, `wait` seconds at most. It keeps to its prey at `chaseSpeed`, `hunt` seconds at
-   * most, and bites it every `interval` seconds (`bite`), `bites` times in all. Then it carries the blood to the
-   * allied champion nearest its owner's cursor at that moment (the owner among them), who heals `heal` for each bite, and is gone.
-   * Killed on the way, the blood is lost. Nothing shoves it and nothing holds it, but it can be struck.
+   * A bat. It flies to the point and patrols it: round and round at `patrol.speed`, `patrol.orbit` meters from the
+   * point, for `patrol.time` seconds. The first enemy champion within `patrol.radius` of the point whom its side sees is its
+   * prey: it keeps to them at `chaseSpeed`, `hunt` seconds at most, and bites them every `interval` seconds (`bite`),
+   * `bites` times in all. Then it carries the blood to the allied champion nearest its owner's cursor at that moment (the owner
+   * among them), who heals `heal` for each bite, and is gone. Killed on the way, the blood is lost. Nothing shoves it and
+   * nothing holds it, but it can be struck. Its owner can go into it and play it (PossessAbility.intoCompanion).
    */
-  | { kind: "bat"; maxRange: number; seek: number; wait: number; hunt: number; chaseSpeed: number; interval: number; bites: number; bite: OnHit; heal: number }
+  | { kind: "bat"; maxRange: number; patrol: { radius: number; orbit: number; speed: number; time: number }; hunt: number; chaseSpeed: number; interval: number; bites: number; bite: OnHit; heal: number }
   /**
    * A spirit that hangs or sits (Efua's Spirit). It flies to the point. Where it arrives it sits on the champion
    * nearest that point within `sit.radius` of it (friend, foe or its owner), and otherwise hangs there; hanging, it
@@ -2042,7 +2050,7 @@ export interface BarbsSpec {
 
 /**
  * Blood (Varga; after Bloodline Champions' Blood Priest). A hit that draws it (OnHit.drawsBlood) gives its dealer charges, `max`
- * at most; they are all gone `lasts` seconds after the last one came. What is paid for in blood (ProjectileAbility.paysBlood)
+ * at most; they are all gone `lasts` seconds after the last one came. What is paid for in blood (VeinAbility.paysBlood)
  * spends them all, and takes `price` health for each one short of `max`: never the last of it. Everyone sees them.
  */
 export interface BloodSpec {

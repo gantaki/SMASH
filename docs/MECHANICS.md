@@ -67,7 +67,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
 | `possess` | A lunge into a body ("Into a body" below): up to `range` toward the cursor; the first champion in the way, or its caster's own `bat` (`intoCompanion`), is its host. An enemy is stunned while the caster is inside, `enemy.hold` at most, and takes `enemy.onHit` as the caster bursts out; a friend has `ally.status` for up to `ally.time`. A mobility. | The path, to the cursor | `range`, `duration`, `enemy`, `ally`, `out` | Possession |
-| `tide` | A wave out to `radius` in `duration`, striking each enemy once as it reaches them; `ebb.after` later it flows back: those struck and still inside take `ebb.onHit` (a tug to the middle), and its side inside heals `ebb.heal` and `ebb.perEnemy` more for each enemy champion struck. It stays where it was cast. | Its circle round the caster | `radius`, `duration`, `ebb` | Red Tide |
+| `vein` | A tie of blood: the first allied champion within `radius` of the line to the cursor, nothing tall between, or the caster when there is none (`both`: the two of them). Whoever it holds heals `heal` at once and `drip` for every hit of the caster's or of its bat's on an enemy champion or the orb, for `time` seconds. It breaks past `leash` metres, or when one of the two leaves the field (`ChampionUnit.vein`, `packages/sim/src/vein.ts`). | The line, to its range | `heal`, `drip`, `time`, `leash`, `both`, `paysBlood` | Vein |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
 | `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
 | `heave` | The nearest movable enemy champion in the cone is held overhead for `hold`, helpless, while the carrier is unstoppable. Then it is thrown along the carrier's aim as it is then (`onHit`'s knockback, a slam like any shove). The sweep bats the orb and crates; a miss still costs the energy. | The cone, then the throw's path, filling as the hold runs out | `range`, `halfAngleDeg`, `moveMultiplier` | Heave-Ho |
@@ -112,7 +112,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
-| `drawsBlood` | Off an enemy champion or the orb, gives its dealer this many charges of blood ("Blood" below). | Sickle |
+| `drawsBlood` | Off an enemy champion or the orb, gives its dealer this many charges of blood ("Blood" below). | Blood Orb |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Tongue, Fang |
 | `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust |
@@ -126,8 +126,8 @@ What a designer adds to a kind, rather than a kind of its own.
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
 | `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
-| `paysBlood` (`ProjectileAbility`) | Paid for in blood as it is fired: every charge its caster holds, and `Champion.blood.price` health for each one short of `max` ("Blood" below). | Siphon |
-| `siphon` (`ProjectileAbility`) | Off each enemy champion it strikes, or the orb, blood flies back to the caster wherever they are, through walls, at `speed`: each allied champion it passes within `radius` heals `heal`, and so does the caster as it arrives, inside a body too (`MatchState.siphons`, `packages/sim/src/siphon.ts`). Lost when the caster falls. | Siphon |
+| `paysBlood` (`VeinAbility`) | Paid for in blood as it goes off: every charge its caster holds, and `Champion.blood.price` health for each one short of `max` ("Blood" below). | Vein |
+| `spheres` (`GroundAoeAbility`) | As it goes off, `count` spheres fly out of each enemy champion it struck, each to an allied champion drawn by lot among those within `radius` of that enemy, the caster too, who heals `heal` (`MatchState.spheres`, `packages/sim/src/spheres.ts`). Off the orb and an enemy's R, nothing. | Blood Rite |
 | `spendsLight` (`GroundAoeAbility`) | At impact, consume all charges from the caster’s hanging lantern overlapping the circle. Each charge adds this much damage to the blast. The lantern remains at base light. | Moonburst |
 | `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
@@ -187,6 +187,12 @@ the host was. An enemy who cannot be held (`unstoppable`) is only struck; what s
 lunge. The same key lets it out of anybody at once, an enemy included (`secondPressOf`): the stun it came with ends there.
 Out, it slides toward the cursor past bodies, never through a wall. Its own side sees the way out as an arrow from the
 first moment (`possessExit`); the enemy sees only the ring round the host.
+
+Into its own `bat` (`intoCompanion`) it is the one who steers. The bat is then a fighter with its champion's keys: it walks
+where they say at its own speed, has more health, and the basic attack's button bites ahead of it. Control, slows and shoves
+take hold of it as they do of a champion, and killed, it drops its champion where it was. The blows are its champion's own: they
+draw blood and feed the vein. Left, it carries home what it drank. From its patrol it stops and waits while its champion winds
+the lunge up with the cursor by it.
 
 ### A spirit that hangs or sits
 

@@ -36,10 +36,9 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
-import { hurryBat } from "./bat.ts";
 import { payBlood } from "./blood.ts";
 import { lunge, possessPress } from "./possess.ts";
-import { startTide } from "./tide.ts";
+import { throwVein } from "./vein.ts";
 import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
@@ -412,7 +411,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
   const hidden = jarPress(ctx, u, slot);
   if (hidden !== null) return hidden;
-  // Inside a body it lunged into: its key again lets it out of a friend (possess.ts).
+  // Inside a body it lunged into: its key again lets it out, and in its bat the basic attack bites (possess.ts).
   const possessing = possessPress(ctx, u, slot);
   if (possessing !== null) return possessing;
   // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
@@ -677,7 +676,6 @@ function blinkPuff(ctx: Ctx, u: ChampionUnit, a: BlinkAbility, puff: NonNullable
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
-    if (a.paysBlood) payBlood(ctx, u);
     // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
     if (a.tongue) return lash(ctx, u, a);
     // Its own spirit, if one is out, flies in the shot's place from where it is (ProjectileAbility.companionCharge).
@@ -768,7 +766,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // (The event calls the finisher empowered too: it is drawn and heard as the heavier blow.)
     const empowered = strike.empowered || finisher;
     let hitChampion = false;
-    const struck: number[] = [];
     const half = a.halfAngleDeg * DEG;
     // Her own lantern in the gust is blown on along the aim.
     const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
@@ -798,13 +795,11 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (d > a.range + pos.radius) continue;
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(pos.radius, d)) continue;
       if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") {
-        struck.push(t.id);
         ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
         if (t.kind === "champion" && !isDouble(ctx.state, t)) hitChampion = true;
       }
     }
     cutCooldown(ctx, u, onHit, hitChampion);
-    if (a.hurriesCompanion) hurryBat(ctx.state, u, struck);
     for (const o of ctx.state.obstacles) {
       if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
       const ox = o.x - u.x;
@@ -1387,8 +1382,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     lunge(u, a, slot);
   },
 
-  tide(ctx, u, a) {
-    startTide(ctx, u, a);
+  vein(ctx, u, a, slot) {
+    if (a.paysBlood) payBlood(ctx, u);
+    throwVein(ctx, u, a, slot);
   },
 
   slowDome(ctx, u, a) {

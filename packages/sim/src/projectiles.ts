@@ -16,7 +16,8 @@ import { mouthProjectile } from "./mouth.ts";
 import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
-import { startSiphon } from "./siphon.ts";
+import { hurryBat } from "./bat.ts";
+import { spillSpheres } from "./spheres.ts";
 import { feedSpirit, spiritEnemyHost, spiritHolds } from "./spirit.ts";
 import { applyStatuses, dragFactor, hasStatus, inBlockArc, statusOf } from "./status.ts";
 import { abilityOf, champions, companionOf, lanternCharges, creditOf, enemiesOf, isAirborne, liesAsCover, offGround, onField, passesShots, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Firewall, type GravityWell, type HazardZone, type Cloud, type GroundEffect, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
@@ -885,8 +886,8 @@ export function updateProjectiles(ctx: Ctx): void {
       if (landed && t !== "orb" && credit?.kind === "champion") countStreak(ctx, credit, t, streakOfAbility(p.abilityId));
       // It keeps its champion's spirit out longer (the `spirit` command's `feed`).
       if (landed && credit?.kind === "champion") feedSpirit(state, credit, t, p.abilityId);
-      // Blood flies back off it (ProjectileAbility.siphon).
-      if (landed && credit?.kind === "champion") startSiphon(ctx, credit, t, p.abilityId);
+      // The bat hanging on it bites at once (ProjectileAbility.hurriesCompanion).
+      if (landed && credit?.kind === "champion") hurryBat(state, credit, t, p.abilityId);
       // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
       if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
         owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);
@@ -1298,7 +1299,10 @@ export function updateGrounds(ctx: Ctx): void {
       if (Math.hypot(pos.x - g.x, pos.z - g.z) >= g.radius + pos.radius * rules.areaBodyFactor) continue;
       // Exactly on the epicentre there is no radial vector. Throw along the cast instead.
       const origin = (spendsLight || (pinCount && hit.knockback)) && owner && pos.x === g.x && pos.z === g.z ? owner : g;
-      if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) touched.push(targetKey(t));
+      if (applyOnHit(ctx, t, hit, owner, origin.x, origin.z, { ground: true, metric: g.abilityId, release: g.release })) {
+        touched.push(targetKey(t));
+        if (owner?.kind === "champion" && t !== "orb" && t.kind === "champion") spillSpheres(ctx, owner, t, g.abilityId);
+      }
     }
     let resonant = false;
     if (ability?.kind === "groundAoe" && ability.spiritResonance && owner?.kind === "champion" && state.phase === "fight") {
