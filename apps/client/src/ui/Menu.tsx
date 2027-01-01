@@ -132,7 +132,8 @@ export function Menu(p: Props) {
   // As in a fight: with Shift held, a button that has an EX version shows that version.
   const shift = useShiftHeld();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  // Back from signing in, the profile opens to say how it went.
+  const [profileOpen, setProfileOpen] = useState(() => account?.outcome != null);
   const modal = settingsOpen || profileOpen;
   // A sheet over the stage: the portrait steps aside for it.
   const sheet = p.view === "rooms";
@@ -319,7 +320,7 @@ export function Menu(p: Props) {
 
       {kitOpen && canKit && <KitSheet champion={c} onClose={() => setKitOpen(false)} />}
 
-      {profileOpen && account && <ProfilePanel account={account} name={p.online.lobby?.name ?? p.online.me.name} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && account && <ProfilePanel account={account} name={p.online.lobby?.name ?? p.online.me.name} busy={!!p.online.lobby?.room || !!p.online.lobby?.queue} onClose={() => setProfileOpen(false)} />}
       {settingsOpen && <SettingsPanel online={p.online} onClose={() => setSettingsOpen(false)} />}
     </div>
   );

@@ -680,6 +680,7 @@ export function useServerRoom(initialChampion: ChampionPick, _arena: ArenaId = "
   const setName = useCallback((raw: string) => {
     const name = cleanName(raw);
     saveName(name);
+    void account?.rememberName(name);
     setMe({ ...meRef.current, name });
     connRef.current?.rename(name);
   }, []);

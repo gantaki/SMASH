@@ -4596,6 +4596,20 @@ input.tp-value {
 .profile .matches li.lost {
   box-shadow: inset 4px 0 0 var(--foe);
 }
+.profile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.profile-foot .row {
+  flex: none;
+  margin-top: 0;
+}
+.profile-foot .pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .match-what {
   flex: 1;
   display: grid;
@@ -4620,6 +4634,10 @@ input.tp-value {
   .profile-body {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  .profile-foot {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

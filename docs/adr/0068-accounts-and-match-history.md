@@ -12,8 +12,8 @@ in under 15 seconds and no farming (`docs/GAME_DESIGN.md` §1), so neither a sig
 
 1. **An account makes itself.** The first time a browser goes into a room or a quick match, it gets an anonymous account
    (Supabase Auth, `signInAnonymously`), kept in its storage. No form. A visitor who only looks at the menu or practises
-   gets none. Linking it to a sign-in (Google, Discord), so it survives the browser, is the next step; the library
-   has it (`linkIdentity`) and the account's id stays the same.
+   gets none. A sign-in keeps it beyond the browser
+   ([ADR 0069](0069-signing-in.md)).
 2. **Supabase, a project of its own** (SMASH, Frankfurt, beside the game server): accounts and Postgres in one, and the
    sign-ins to come without code of ours.
 3. **The game server writes, never the client.** It alone knows the result. The client shows its access token (`auth`,
@@ -34,7 +34,7 @@ in under 15 seconds and no farming (`docs/GAME_DESIGN.md` §1), so neither a sig
 
 ## Consequences
 
-- An account nobody linked is lost with the browser's data, and is another one on another device. The profile says so.
+- An account without a sign-in is lost with the browser's data, and is another one on another device. The profile says so.
 - A short drop can be used against a player: an opponent who leaves during the pause is given the win. The other way
   round, closing the tab would be a way out of every lost match.
 - A match running when the server restarts is not kept.

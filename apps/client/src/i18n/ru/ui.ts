@@ -730,4 +730,12 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Called off": "Прерван",
   "left the match": "вышел из матча",
   "Loading…": "Загрузка…",
+  "That account already belongs to another profile.": "Этот аккаунт уже привязан к другому профилю.",
+  "Could not sign in. Try again.": "Не удалось войти. Попробуйте ещё раз.",
+  "Leave the room or stop searching first": "Сначала выйдите из комнаты или остановите поиск",
+  "Signed in with {{providers}}: this profile is yours in any browser.": "Вы вошли через {{providers}}: профиль доступен в любом браузере.",
+  "This profile lives in this browser. Sign in to keep it and to play from anywhere.": "Профиль хранится только в этом браузере. Войдите, чтобы не потерять его и играть с любого устройства.",
+  "Add {{provider}}": "Добавить {{provider}}",
+  "Sign in with {{provider}}": "Войти через {{provider}}",
+  "Sign out": "Выйти",
 };

@@ -3,13 +3,13 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const MIGRATIONS = join(import.meta.dirname, "..", "supabase", "migrations");
 const SUPABASE = `
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, is_anonymous boolean not null default false);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
@@ -49,10 +49,15 @@ describe("the match history's database", () => {
   const record = (m: object, mid = id(next++)) => as("service_role", "", "select public.record_match($1, $2)", [mid, m]);
   const profile = async (who: string) => (await as<{ p: Profile }>("authenticated", who, "select public.my_profile() as p"))[0]!.p;
 
-  beforeEach(async () => {
+  // One database for the file (starting one takes a second), emptied before each test.
+  beforeAll(async () => {
     db = new PGlite();
     await db.exec(SUPABASE);
     for (const file of readdirSync(MIGRATIONS).sort()) await db.exec(readFileSync(join(MIGRATIONS, file), "utf8"));
+  });
+
+  beforeEach(async () => {
+    await db.exec("truncate auth.users, public.matches cascade");
     await db.query("insert into auth.users values ($1), ($2), ($3)", [ANN, BOB, CAT]);
   });
 
@@ -126,6 +131,44 @@ describe("the match history's database", () => {
     const ann = await profile(ANN);
     expect(ann.recent.map((m) => m.players.length)).toEqual([2, 2]);
     expect(ann.rivals).toEqual([]);
+  });
+
+  describe("signing in to an account one already has", () => {
+    const offer = async (who: string) => (await as<{ c: string }>("authenticated", who, "select public.offer_history() as c"))[0]!.c;
+    const take = async (who: string, code: string) => (await as<{ t: boolean }>("authenticated", who, "select public.take_history($1) as t", [code]))[0]!.t;
+    beforeEach(() => db.query("update auth.users set is_anonymous = true where id = $1", [ANN]));
+
+    it("brings the guest's matches, once, and the guest goes", async () => {
+      await record(duel(true));
+      const code = await offer(ANN);
+      expect(await take(CAT, code)).toBe(true);
+      expect((await profile(CAT)).champions).toEqual([{ champion: "pyra", vs: "players", won: 1, lost: 0 }]);
+      expect((await profile(BOB)).rivals).toHaveLength(1);
+      expect((await db.query("select 1 from auth.users where id = $1", [ANN])).rows).toEqual([]);
+      expect(await take(BOB, code)).toBe(false);
+    });
+
+    it("keeps one seat in a match the two played in together", async () => {
+      await record(duel(true));
+      await take(BOB, await offer(ANN));
+      const bob = await profile(BOB);
+      expect(bob.champions).toEqual([{ champion: "grakk", vs: "players", won: 0, lost: 1 }]);
+      expect(bob.rivals).toEqual([]);
+    });
+
+    it("only a guest gives its history away, and only by its last code, for a while", async () => {
+      await record(duel(true));
+      await expect(offer(BOB)).rejects.toThrow(/only an anonymous account/);
+      const old = await offer(ANN);
+      const code = await offer(ANN);
+      expect(await take(CAT, old)).toBe(false);
+      expect(await take(ANN, code)).toBe(false);
+      await db.exec("update public.history_offers set made_at = now() - interval '16 minutes'");
+      expect(await take(CAT, code)).toBe(false);
+      expect((await profile(ANN)).recent).toHaveLength(1);
+      await expect(as("authenticated", CAT, "select * from public.history_offers")).rejects.toThrow(/permission denied/);
+      await expect(as("anon", "", "select public.take_history($1)", [code])).rejects.toThrow(/permission denied/);
+    });
   });
 
   it("players write nothing, and read nothing but their own profile", async () => {

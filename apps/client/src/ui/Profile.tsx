@@ -1,11 +1,11 @@
 // The player's profile (ADR 0068): the record against players or bots by champion, the record with and against each
-// other account, the last matches. Read afresh from the database at each opening; the button is there only in a build
-// with accounts.
+// other account, the last matches, and signing in to keep it (ADR 0069). Read afresh from the database at each opening;
+// the button is there only in a build with accounts.
 
 import { useEffect, useId, useRef, useState } from "react";
 import { getChampion } from "@smash/content";
 import type { Opponents, TeamSize } from "@smash/protocol";
-import type { Account } from "../account/account.ts";
+import type { Account, Provider, SignInOutcome } from "../account/account.ts";
 import { recordsAgainst, total, winRate, type PastMatch, type PastPlayer, type Profile, type Rival, type Tally } from "../account/profile.ts";
 import { arenaName } from "../i18n/content.ts";
 import { useLang } from "../i18n/locale.ts";
@@ -23,7 +23,8 @@ export function ProfileButton({ onClick }: { onClick(): void }) {
   );
 }
 
-export function ProfilePanel({ account, name, onClose }: { account: Account; name: string; onClose(): void }) {
+/** `busy`: the player is in a room or searching, and leaving the page to sign in would take them out of it. */
+export function ProfilePanel({ account, name, busy, onClose }: { account: Account; name: string; busy: boolean; onClose(): void }) {
   const id = useId();
   const close = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -87,7 +88,75 @@ export function ProfilePanel({ account, name, onClose }: { account: Account; nam
         ) : (
           <History profile={profile} vs={vs} onVs={setVs} />
         )}
-        <p className="settings-note">{t("This profile lives in this browser: clear its data and the profile is lost.")}</p>
+        <SignIn account={account} busy={busy} />
+      </div>
+    </div>
+  );
+}
+
+const PROVIDER_NAMES: Record<Provider, string> = { google: "Google", discord: "Discord" };
+
+/** What went wrong; a sign-in that worked is said by the line beside it. */
+const problemText = (outcome: SignInOutcome | null): string | null =>
+  outcome === "taken" ? t("That account already belongs to another profile.") : outcome === "failed" ? t("Could not sign in. Try again.") : null;
+
+/** The foot of the profile: whose it is, and the ways to keep it beyond this browser. */
+function SignIn({ account, busy }: { account: Account; busy: boolean }) {
+  const [on, setOn] = useState<{ providers: Provider[]; signedIn: Provider[] } | null>(null);
+  const [outcome, setOutcome] = useState(account.outcome);
+  const [going, setGoing] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    // Said once: the next opening has nothing to report.
+    account.outcome = null;
+    void Promise.all([account.providers(), account.identity()]).then(([providers, { signedIn }]) => !gone && setOn({ providers, signedIn }));
+    return () => {
+      gone = true;
+    };
+  }, [account]);
+
+  const go = (provider: Provider) => {
+    setGoing(true);
+    setOutcome(null);
+    account.signIn(provider).catch(() => {
+      setGoing(false);
+      setOutcome("failed");
+    });
+  };
+  const signOut = () => {
+    setGoing(true);
+    // The page starts afresh: the server must not go on counting this connection's matches to the account.
+    account.signOut().then(
+      () => location.assign("/"),
+      () => setGoing(false),
+    );
+  };
+
+  const problem = problemText(outcome);
+  const signedIn = on?.signedIn ?? [];
+  const open = (on?.providers ?? []).filter((p) => !signedIn.includes(p));
+  const why = busy ? t("Leave the room or stop searching first") : undefined;
+  return (
+    <div className="profile-foot">
+      <p className="settings-note" role="status">
+        {problem && <b className="warn">{problem} </b>}
+        {signedIn.length > 0
+          ? t("Signed in with {{providers}}: this profile is yours in any browser.", { providers: signedIn.map((p) => PROVIDER_NAMES[p]).join(", ") })
+          : open.length > 0
+            ? t("This profile lives in this browser. Sign in to keep it and to play from anywhere.")
+            : on && t("This profile lives in this browser: clear its data and the profile is lost.")}
+      </p>
+      <div className="row">
+        {open.map((p) => (
+          <button key={p} className="pill" disabled={busy || going} title={why} onClick={() => go(p)}>
+            {signedIn.length > 0 ? t("Add {{provider}}", { provider: PROVIDER_NAMES[p] }) : t("Sign in with {{provider}}", { provider: PROVIDER_NAMES[p] })}
+          </button>
+        ))}
+        {signedIn.length > 0 && (
+          <button className="pill" disabled={busy || going} title={why} onClick={signOut}>
+            {t("Sign out")}
+          </button>
+        )}
       </div>
     </div>
   );

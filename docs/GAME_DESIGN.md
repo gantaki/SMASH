@@ -179,8 +179,9 @@ authoritative server ([ADR 0051](adr/0051-authoritative-server.md); [`ARCHITECTU
 "Server").
 
 **Profile** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a button in the menu's corner. A player has an account
-without signing up: it is made the first time they go into a room or a quick match and lives in their browser. It shows
-the record by champion, against players and against bots apart; the record with and against each other player; the last
+without signing up: it is made the first time they go into a room or a quick match and lives in their browser. Signing in with
+Google or Discord ([ADR 0069](adr/0069-signing-in.md)) keeps it and opens it in any browser; it is offered in the profile
+and never asked for. It shows the record by champion, against players and against bots apart; the record with and against each other player; the last
 matches. Online matches count, Practice does not. Leaving a fight is losing it, for the leaver alone: team-mates left
 behind neither win nor lose. Whatever is built on this history only shows what somebody has played: it never makes a
 champion stronger, and every champion is open to everyone from the start ("Skill over stats").
