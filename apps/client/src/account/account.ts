@@ -17,11 +17,11 @@ export interface AccountService {
   key: string;
 }
 
-/** The account service of the production build: the Supabase project SMASH. Null until it exists. */
-const HOSTED: AccountService | null = null;
+/** The account service of the production build: the Supabase project SMASH. */
+const HOSTED: AccountService = { url: "https://jphbepptgznpozeqddho.supabase.co", key: "sb_publishable_YGffu4XSi6-dLaL9NRu1Zw_2869bANJ" };
 
 /** VITE_SUPABASE_URL and VITE_SUPABASE_KEY win; else the hosted one in a production build, none in development. */
-export function accountService(env: { url?: string; key?: string; production: boolean }, hosted = HOSTED): AccountService | null {
+export function accountService(env: { url?: string; key?: string; production: boolean }, hosted: AccountService | null = HOSTED): AccountService | null {
   if (env.url && env.key) return { url: env.url.replace(/\/+$/, ""), key: env.key };
   return env.production ? hosted : null;
 }

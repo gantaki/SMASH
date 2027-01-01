@@ -15,6 +15,9 @@ primary_region = "fra"
   # looked up, because the app also keeps a shared IPv4 that UDP does not reach. Change it if the IP is reallocated.
   PUBLIC_IP = "137.66.26.185"
   METRICS_PORT = "9091"
+  # Accounts and the match history (ADR 0068). The secret beside it, SUPABASE_SECRET_KEY, is set with `fly secrets set`;
+  # without it no match is kept.
+  SUPABASE_URL = "https://jphbepptgznpozeqddho.supabase.co"
 
 [http_service]
   internal_port = 8080
