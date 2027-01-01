@@ -58,6 +58,32 @@ clip for each button. The Wax Seal's and the Melt's are held for the stance and 
 stance, a shield or a melt; a model whose counter has no held clip plays its attack motion), and the Melt's `rise` is played as
 she comes up.
 
+**Grakk, Gochu and Phalena's four-view rebuilds.** The selected Smart Mesh triangles are 16,355, 15,941 and
+16,731 respectively; the Tripo originals were textured from the four view references at 4K with PBR. The game's toon
+rendering uses only the colour maps, and retains the full geometry (except eight degenerate triangles in Phalena).
+Grakk's mixamo rig carries a 1,954-triangle axe and 1,894-triangle shield on separate bones; the body and both
+props share one atlas. His walk/run/idle/hit are retargeted from his previous build, with both hands gripping their
+separate props, and seven ability clips are keyed in `grakk_clips.py`. Run `grakk_skin.py` on the animated unpacked GLB to remove torso weights from the distal arms. Extract the projectile by Axe, not the hand.
+Gochu's rig is bespoke: 32 bones with independent lower arms, two pincers and jaws. His full 13-clip set is keyed
+on that rig, including alternating claws and three-hit double pinch.
+Phalena (content id `hush`) is now a legless flying moth: 21 bones including abdomen, antennae, two wings and a
+pivot for the original lantern. Motion is flight instead of humanoid gait and all eleven clips are keyed on that
+skeleton. There are no leg joints, and the lantern hangs while the right claw gestures. Gochu and Phalena deliberately
+do not pass through Mixamo. Their reproducible build inputs live under the corresponding `art-source/characters/<id>/tripo`:
+
+```sh
+# Gochu
+p=art-source/characters/gochu/tripo
+blender -b --factory-startup --python tools/blender/gochu_rig.py -- "$p/gochu_tripo.glb" /tmp/gochu-rig.glb --mirror --joints "$p/gochu_joints.json"
+blender -b --factory-startup --python tools/blender/gochu_clips.py -- /tmp/gochu-rig.glb assets/characters/gochu.glb --joints "$p/gochu_joints.json"
+pnpm models:pack gochu
+# Phalena
+p=art-source/characters/hush/tripo
+blender -b --factory-startup --python tools/blender/phalena_rig.py -- "$p/hush_tripo.glb" "$p/lantern_tripo.glb" /tmp/hush-rig.glb "$p/phalena_landmarks.json"
+blender -b --factory-startup --python tools/blender/phalena_clips.py -- /tmp/hush-rig.glb assets/characters/hush.glb
+pnpm models:pack hush
+```
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of

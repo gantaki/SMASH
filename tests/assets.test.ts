@@ -69,6 +69,53 @@ describe("models", () => {
     ]);
   });
 
+  it("Grakk keeps a single skinned atlas, independently rigid shield and axe, and all ability clips", () => {
+    const json = glbJson(join(ROOT, "assets/characters/grakk.glb"));
+    expect(json.materials).toHaveLength(1);
+    expect(json.skins).toHaveLength(1);
+    for (const [bone, parent] of [["Axe", "RightHand"], ["Shield", "LeftHand"]]) {
+      const index = json.nodes!.findIndex(n => n.name === bone);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(json.nodes!.find(n => n.name === parent)?.children).toContain(index);
+      expect(json.skins![0]!.joints).toContain(index);
+    }
+    expect(json.meshes.flatMap(m => m.primitives).reduce((n, p) =>
+      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(16_355 + 1_954 + 1_894);
+    expect(json.animations!.map(a => a.name).sort()).toEqual([
+      "attack", "cast", "guard", "hit", "idle", "leap", "plant", "run", "shove", "spin", "walk",
+    ]);
+  });
+
+  it("Gochu has two claw jaws, independent lower arms, and the full hand-keyed kit", () => {
+    const json = glbJson(join(ROOT, "assets/characters/gochu.glb"));
+    expect(json.materials).toHaveLength(1);
+    expect(json.skins).toHaveLength(1);
+    const names = json.skins![0]!.joints.map(i => json.nodes![i]!.name);
+    expect(names).toEqual(expect.arrayContaining([
+      "LowerLeftArm", "LowerLeftForeArm", "LowerLeftHand", "LowerRightArm", "LowerRightForeArm", "LowerRightHand",
+      "ClawJawL", "ClawJawR",
+    ]));
+    expect(json.meshes.flatMap(m => m.primitives).reduce((n, p) =>
+      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(15_941);
+    expect(json.animations!.map(a => a.name).sort()).toEqual([
+      "attack", "attack_left", "cast", "duck", "heavy", "hit", "idle", "pot", "run", "sidestep", "throw", "toss", "walk",
+    ]);
+  });
+
+  it("Phalena is a legless flying model with articulated wings and lantern", () => {
+    const json = glbJson(join(ROOT, "assets/characters/hush.glb"));
+    expect(json.materials).toHaveLength(1);
+    expect(json.skins).toHaveLength(1);
+    const names = json.skins![0]!.joints.map(i => json.nodes![i]!.name);
+    expect(names).toEqual(expect.arrayContaining(["Hips", "WingL", "WingR", "Abdomen", "LanternPivot"]));
+    expect(names.some(n => /UpLeg|ToeBase|Foot|^(Left|Right)Leg$/.test(n ?? ""))).toBe(false);
+    expect(json.meshes.flatMap(m => m.primitives).reduce((n, p) =>
+      n + json.accessors![p.indices!]!.count / 3, 0)).toBe(16_723 + 1_936);
+    expect(json.animations!.map(a => a.name)).toEqual(expect.arrayContaining([
+      "idle", "walk", "run", "hit", "dust", "lull", "flit", "beat", "pollen", "moth", "vigil",
+    ]));
+  });
+
   it.each(files)("%s is packed with meshopt (pnpm models:pack)", (file) => {
     const json = glbJson(join(ROOT, file));
     expect(json.extensionsUsed ?? []).toContain("EXT_meshopt_compression");

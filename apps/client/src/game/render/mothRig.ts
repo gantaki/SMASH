@@ -3,6 +3,8 @@
 import * as THREE from "three";
 
 export function rigMoth(root: THREE.Object3D): void {
+  // The new legless flight build already owns these three joints. Leave its skin untouched.
+  if (root.getObjectByName("WingL") && root.getObjectByName("WingR") && root.getObjectByName("LanternPivot")) return;
   const mesh = root.getObjectByProperty("isSkinnedMesh", true) as THREE.SkinnedMesh | undefined;
   const spine = root.getObjectByName("Spine"), hand = root.getObjectByName("RightHand");
   if (!mesh || !spine || !hand || !mesh.geometry.index) return;
@@ -67,16 +69,26 @@ export function mothMotion(root: THREE.Object3D) {
   if (!left || !right || !lamp) return;
   const l = left.quaternion.clone(), r = right.quaternion.clone(), base = lamp.quaternion.clone();
   const rotation = new THREE.Quaternion(), axis = new THREE.Vector3(0, 1, 0), tilt = new THREE.Vector3(0, 0, 1);
+  const flying = !!root.getObjectByName("Abdomen");
+  // On the flight rig the arm is now free to cast at any angle; counter its turn so the lantern hangs down.
+  const modelTurn = new THREE.Quaternion(), parentTurn = new THREE.Quaternion();
+  const restLamp = root.getWorldQuaternion(modelTurn).invert().multiply(lamp.getWorldQuaternion(new THREE.Quaternion())).clone();
   let clock = 0, spread = 0, swing = 0, speed = 0;
   return (dt: number, moving: boolean, clip: string | null, progress: number, pulse: number, gustTime: number) => {
-    clock += dt * (moving ? 12 : 4);
+    clock += dt * (flying ? (moving ? 17 : 11.5) : (moving ? 12 : 4));
     const flap = Math.sin(clock);
     const beat = clip === "beat" || clip === "flit";
     const sweep = clip === "pollen" || clip === "moth" || clip === "dust";
-    const accent = beat ? -0.55 * Math.sin(progress * 2 * Math.PI) : 0;
+    // An upright flyer folds back (positive yaw) to dart and opens towards the sides (negative yaw) to blast wind.
+    const bump = (at: number, width: number) => Math.exp(-(((progress - at) / width) ** 2));
+    const accent = flying ? (clip === "beat"
+      ? 0.40 * bump(0.23, 0.13) - 0.48 * bump(0.46, 0.16)
+      : clip === "flit" ? 0.46 * bump(0.34, 0.17) - 0.28 * bump(0.58, 0.13) : 0)
+      : beat ? -0.55 * Math.sin(progress * 2 * Math.PI) : 0;
     const stroke = gustTime > 0 ? 0.41 * Math.sin(gustTime * Math.PI * 8) : (moving ? 0.25 : 0.12) * flap;
-    const target = -0.19 + stroke + accent - pulse * 0.43;
-    spread = THREE.MathUtils.damp(spread, target, beat || gustTime > 0 ? 35 : 16, dt);
+    const wanted = -0.19 + stroke + accent - pulse * 0.43;
+    const target = flying ? THREE.MathUtils.clamp(wanted, -0.65, 0.55) : wanted;
+    spread = THREE.MathUtils.damp(spread, target, flying ? (beat || gustTime > 0 ? 46 : 26) : (beat || gustTime > 0 ? 35 : 16), dt);
     left.quaternion.copy(l).multiply(rotation.setFromAxisAngle(axis, spread));
     right.quaternion.copy(r).multiply(rotation.setFromAxisAngle(axis, -spread));
     // Lag the hand on the outward sweep, overshoot once, then settle on the handle.
@@ -84,6 +96,10 @@ export function mothMotion(root: THREE.Object3D) {
     const step = Math.min(dt, 0.04);
     speed += ((lean - swing) * 200 - speed * 15) * step;
     swing += speed * step;
-    lamp.quaternion.copy(base).multiply(rotation.setFromAxisAngle(tilt, swing));
+    if (flying && lamp.parent) {
+      lamp.parent.getWorldQuaternion(parentTurn).invert();
+      root.getWorldQuaternion(modelTurn);
+      lamp.quaternion.copy(parentTurn).multiply(modelTurn).multiply(restLamp).multiply(rotation.setFromAxisAngle(tilt, swing * 0.7));
+    } else lamp.quaternion.copy(base).multiply(rotation.setFromAxisAngle(tilt, swing));
   };
 }

@@ -42,6 +42,25 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "grakk": {
+        # Keep the 16,355 Smart Mesh triangles, including the face and legion armour.
+        "height": 2.40, "texture": 1024,
+        "limbs": {
+            "clavicle": (0.085, 0.16), "upper_arm": (0.105, 0.175),
+            "forearm": (0.087, 0.15), "hand": (0.10, 0.145),
+            "thigh": (0.16, 0.36), "shin": (0.10, 0.155), "foot": (0.11, 0.17),
+        },
+        "head": {"up": 0.18, "ahead": 0.012, "radii": (0.22, 0.39, 0.22), "blend": 0.05},
+        "fingers": True, "pass_on": True, "claim": ["ForeArm", "Hand"],
+        "props": [
+            {"src": "axe_tripo.glb", "bone": "Axe", "parent": "RightHand",
+             "place": {"upright": True, "length": 1.17, "grip": (0.0, 0.36, 0.0),
+                       "tilt": 85, "top": "back", "palm": 0.021, "back": 0.008}, "atlas": 256},
+            {"src": "shield_tripo.glb", "bone": "Shield", "parent": "LeftHand",
+             "place": {"upright": True, "length": 1.10, "grip": (0.0, 0.50, -0.065),
+                       "tilt": 85, "top": "back", "palm": 0.020, "back": 0.008}, "atlas": 384},
+        ],
+    },
     "pyra": {
         # Keep all 16,427 body triangles: decimating the lips and gold trim was the problem with her old build.
         "height": 2.32, "texture": 1024,
@@ -816,6 +835,66 @@ for v in body.data.vertices:
         if x / s > 1e-3:
             group(n).add([v.index], x / s, "REPLACE")
 print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head, {claimed} claimed")
+
+if champion == "grakk":
+    # Breastplate under the armpit is trunk, not biceps; auto-rig assigned isolated vertices
+    # to the upper arm. Smooth the boundary over mesh edges and remove hip influence at knees.
+    # This is intentionally local: hands, face, crest and greaves keep their original weights.
+    import numpy as np
+    ns = list(by_name)
+    ids = {n: i for i, n in enumerate(ns)}
+    weights = np.zeros((len(body.data.vertices), len(ns)))
+    for v in body.data.vertices:
+        for g in v.groups:
+            if groups[g.group] in ids:
+                weights[v.index, ids[groups[g.group]]] = g.weight
+    near = [[] for _ in body.data.vertices]
+    for e in body.data.edges:
+        i, j = e.vertices
+        near[i].append(j)
+        near[j].append(i)
+    strength = np.zeros(len(body.data.vertices))
+    for v in body.data.vertices:
+        x, y, z = v.co
+        s = "Left" if x > 0 else "Right"
+        a = abs(x)
+        row = weights[v.index]
+        chest = smooth((.35 - a) / .10) * smooth((1.70 - z) / .14) * smooth((z - 1.36) / .08)
+        if chest > 0:
+            limb_ids = [ids[n] for n in ns if limb_of(n) in (s + "Arm", s + "ForeArm", s + "Hand")]
+            removed = sum(row[i] * chest for i in limb_ids)
+            for i in limb_ids:
+                row[i] *= 1 - chest
+            t = smooth((z - 1.41) / .30)
+            row[ids["Spine"]] += removed * t
+            row[ids["Spine1"]] += removed * (1-t)
+        knee = smooth((.90-z)/.17) * smooth((z-.44)/.12) * smooth((a-.12)/.06)
+        if knee > 0:
+            hids = [ids[n] for n in ns if n in ("Hips", "Spine", "Spine1", "Spine2")]
+            removed = sum(row[i] * knee for i in hids)
+            for i in hids: row[i] *= 1-knee
+            q = smooth((.78-z)/.19)
+            row[ids[s+"Leg"]] += removed*q
+            row[ids[s+"UpLeg"]] += removed*(1-q)
+        shoulder = smooth((z-1.36)/.12)*smooth((1.95-z)/.12)*smooth((a-.15)/.06)*smooth((.49-a)/.10)
+        knee_blend = smooth((z-.49)/.14)*smooth((.88-z)/.13)*smooth((a-.10)/.08)
+        strength[v.index] = .72 * max(shoulder, knee_blend)
+    for _ in range(10):
+        nxt = weights.copy()
+        for i,k in enumerate(strength):
+            if k > .001 and near[i]:
+                nxt[i] = (1-k)*weights[i]+k*np.mean(weights[near[i]],axis=0)
+        weights=nxt
+    for v in body.data.vertices:
+        for g in list(v.groups):
+            body.vertex_groups[g.group].remove([v.index])
+        row=weights[v.index]
+        top=np.argsort(row)[-4:]
+        total=sum(row[i] for i in top)
+        for i in top:
+            if row[i]>1e-5:
+                group(ns[i]).add([v.index],float(row[i]/total),"REPLACE")
+    print("[tripo] Grakk: chest/shoulder and knee weights repaired and smoothed")
 
 if champion == "pyra":
     # The long red curls are fused into the shoulder surface. Keep the red hair off the arm
@@ -1776,7 +1855,7 @@ uv = me.uv_layers.active.data
 for prop_mat_name, prop_img, size in PROP_FACES:
     slots = [m.name if m else None for m in me.materials]
     pi = slots.index(prop_mat_name)
-    bi = next(i for i, n in enumerate(slots) if n != prop_mat_name)
+    bi = next(i for i, n in enumerate(slots) if n not in {x[0] for x in PROP_FACES})
     tex = lambda m: next(n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
     body_img = tex(me.materials[bi])
     W, H = body_img.size
@@ -1796,6 +1875,8 @@ for prop_mat_name, prop_img, size in PROP_FACES:
         if n.type == "TEX_IMAGE":
             n.image = big
     for p in me.polygons:
+        if p.material_index not in (pi, bi):
+            continue  # a later prop retains its own UVs/material until its strip is added
         is_prop = p.material_index == pi
         for li in p.loop_indices:
             u_, v_ = uv[li].uv

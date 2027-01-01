@@ -119,14 +119,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.52, run: 8.53, runPhase: -0.07 },
+      gait: { walk: 2.31, run: 6.48, runPhase: 0 },
       abilities: {
-        // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
-        // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
-        // 11.5 of 20.
-        // The chain's third blow, of both claws, is the whole heavy gesture (the toss is cut from it: it lets go at
-        // 0.47 of it).
-        "gochu.searClaw": { clip: "attack", strike: 0.48, last: { clip: "heavy", strike: 0.47 } },
+        // Four independent arms and two claw jaws; key the big/small pincer alternation and the third double pinch.
+        "gochu.searClaw": { clip: "attack", alternate: "attack_left", strike: 0.48, last: { clip: "heavy", strike: 0.5 } },
         "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
         "gochu.pinchToss": { clip: "toss", strike: 0.45 },
         "gochu.kimchiJar": "pot",
@@ -158,13 +154,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.28, run: 7.87, runPhase: -0.07 },
+      gait: { walk: 2.04, run: 7.50, runPhase: -0.07 },
       abilities: {
-        // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
-        "grakk.cleave": { clip: "attack", strike: 0.57 },
-        // Cut and measured with clip_review.py: the over-shoulder throw's release comes halfway.
-        "grakk.axeThrow": { clip: "cast", strike: 0.52 },
-        "grakk.shieldBash": { clip: "shove", strike: 0.5 },
+        // Separate axe and shield, hand-keyed silhouettes (grakk_clips.py). Strike on frame 12 / 21.
+        "grakk.cleave": { clip: "attack", strike: 12 / 21 },
+        // The throw releases at frame 13 / 25.
+        "grakk.axeThrow": { clip: "cast", strike: 13 / 25 },
+        "grakk.shieldBash": { clip: "shove", strike: 8 / 16 },
         "grakk.shieldWall": { clip: "guard", hold: true, min: 0.1 },
         "grakk.standard": "plant",
         "grakk.leap": "leap",
@@ -384,15 +380,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
   hush: {
     swingAxis: "x",
     anim: {
-      // The lantern hangs from her right hand, kept hanging through every clip (anim_import.py "staff" from the rest
-      // pose); the wind-up glow sits on it.
+      // Custom legless moth flight skeleton (phalena_rig.py); the lantern hangs on a true pivot in her right claw.
       weapon: "RightHand",
-      gait: { walk: 2.49, run: 8.2, runPhase: -0.07 },
+      // Legless hover/flight cycles have no planted stride. Wing motion stays alive at low speed.
+      gait: { walk: 2.5, run: 6.6, minScale: 0.7 },
       abilities: {
-        // Measured with clip_review.py. Mothdust: the lantern hand flicked out ahead at frame 12 of
-        // 32. Lullaby: the lantern thrust toward the circle, ahead by frame 9 of 34, then held. Flit: the feet leave
-        // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
-        // hands meet ahead at frame 11 of 24.
+        // Custom keyed flight gestures (phalena_clips.py). Keep the wind-up release fractions unchanged.
+        // Flit tucks the wings into a dart and unfolds airborne; Wingbeat surges out of a compact anticipation.
         "hush.mothdust": { clip: "dust", strike: 0.36 },
         "hush.lullaby": { clip: "lull", strike: 0.27 },
         // Sweep across the field for pollen. Keep the straight thrust for sleep.
