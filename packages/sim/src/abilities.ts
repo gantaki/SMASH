@@ -1,7 +1,6 @@
 // Ability pipeline: tryCast → (wind-up) → fire → behaviour for the ability's kind.
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
-import { blowGlass, domeOf, throwFlask, under } from "./glass.ts";
 import { closeSeam, startThreads, stepTarget, pinBlink, plantPins } from "./stitch.ts";
 import {
   ABILITY_SLOTS,
@@ -761,7 +760,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // (The event calls the finisher empowered too: it is drawn and heard as the heavier blow.)
     const empowered = strike.empowered || finisher;
     let hitChampion = false;
-    const struck: number[] = [];
     const half = a.halfAngleDeg * DEG;
     // Her own lantern in the gust is blown on along the aim.
     const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
@@ -790,14 +788,12 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const d = Math.hypot(dx, dz);
       if (d > a.range + pos.radius) continue;
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(pos.radius, d)) continue;
-      struck.push(t === "orb" ? -1 : t.id);
       if (applyOnHit(ctx, t, onHit, u, u.x, u.z, { directed: true, ability: a.id }) && t !== "orb") {
         ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
         if (t.kind === "champion" && !isDouble(ctx.state, t)) hitChampion = true;
       }
     }
     cutCooldown(ctx, u, onHit, hitChampion);
-    if (a.blowsGlass) blowGlass(ctx, u, a, struck);
     for (const o of ctx.state.obstacles) {
       if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
       const ox = o.x - u.x;
@@ -856,9 +852,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
-    // Under his own dome, part of the wait is given back (BlinkAbility.intoGlass).
-    const dome = a.intoGlass ? domeOf(ctx.state, u) : undefined;
-    if (a.intoGlass && dome && under(dome, u.x, u.z)) u.cooldowns[slot] *= 1 - a.intoGlass.refund;
     if (p.swapped) {
       const hung = hangingSpirit(ctx.state, u);
       if (hung) {
@@ -1377,16 +1370,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: a.onEnemy?.onHit ?? TOUCH, visual: a.visual };
     const encore = { slot, emptyCooldown: a.emptyCooldown, ...(a.onEnemy ? { enemyCooldown: a.onEnemy.cooldown } : {}) };
     spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore });
-  },
-
-  flask(ctx, u, a) {
-    throwFlask(ctx, u, a, reach(ctx.state, u, u.aim, a.maxRange));
-  },
-
-  glasshouse(ctx, u, a) {
-    const p = reach(ctx.state, u, u.aim, a.maxRange);
-    const id = ctx.state.nextId++;
-    ctx.state.glass.push({ id, owner: u.id, team: u.team, x: p.x, z: p.z, radius: a.radius, time: a.duration, duration: a.duration, tick: 0, abilityId: a.id });
   },
 
   slowDome(ctx, u, a) {

@@ -582,22 +582,3 @@ export const spirit: CompanionDef = {
   vfx: { code: "efua_spirit" },
   color: "#19d3da",
 };
-
-/**
- * Muran's Cloche: a glass dome blown over a point. The thing itself is the knob of hot glass in its middle that holds
- * it up: shots from outside break on the glass and wear it down, whoever walks in can strike it from up close. About
- * four seconds of one shooter's basic attack break it, a little less than it stands.
- */
-export const cloche: CompanionDef = {
-  id: "cloche",
-  name: "Cloche",
-  hp: 60,
-  radius: 0.45,
-  moveSpeed: 0,
-  commandSpeed: 20,
-  flying: false,
-  follow: { angleDeg: 0, distance: 0.8 },
-  attack: { kind: "none" },
-  command: { kind: "dome", maxRange: 9, duration: 5, radius: 3.5 },
-  color: "#b9f0dc",
-};

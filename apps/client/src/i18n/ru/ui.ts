@@ -6,10 +6,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // Champion selection
   "The Dread Masquerade": "Зловещий маскарад",
   "The Scarlet Seamstress": "Алая швея",
-  "The Glasswright": "Мастер стекла",
-  "Area strikes and anyone who walks in pass through his dome.": "Удары по площади и тот, кто вошёл сам, проходят сквозь купол.",
-  "Throw the Flask by a foe, then break it with a shard to hurt them and heal your side.": "Брось колбу рядом с врагом и разбей её осколком: врага ранит, своих вылечит.",
-  "Shoot out through the Cloche, and blow out whoever walks in.": "Стреляй из-под купола наружу и выдувай тех, кто вошёл.",
   "The Unsetting Sun": "Незаходящее солнце",
   "The Fluxcore": "Магнитное ядро",
   "The Wild Hunt": "Дикая охота",

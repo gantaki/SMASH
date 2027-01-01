@@ -220,18 +220,6 @@ export type SimEvent =
   | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
   /** A trap is gone: `sprung` on someone (an onHit follows), or worn out, or replaced by a newer one. */
   | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean; abilityId: string }
-  /** An enemy shot ended on a glass dome of `owner`'s at (x, z), its middle at (cx, cz) (glass.ts). */
-  | { t: "glassHit"; owner: number; x: number; z: number; cx: number; cz: number; heavy: boolean }
-  /** His breath blew out whoever was under his dome (ConeAbility.blowsGlass). */
-  | { t: "glassBlow"; unit: number; x: number; z: number; radius: number; abilityId: string }
-  /** A Glasshouse burst (GlasshouseAbility.blast). */
-  | { t: "glassBurst"; owner: number; x: number; z: number; radius: number; abilityId: string }
-  /** A shield broke into shards round its bearer (StatusSpec.shatter). */
-  | { t: "shatter"; unit: number; x: number; z: number; radius: number }
-  /** A flask was thrown (FlaskAbility): it lands at (x, z). */
-  | { t: "flaskSet"; id: number; owner: number; x: number; z: number; abilityId: string }
-  /** A flask is gone: `drunk` by `unit`, `broken` by its thrower's shot, `spilled` by the enemy `unit`, or `worn` out (or replaced). */
-  | { t: "flaskEnd"; id: number; owner: number; how: "drunk" | "broken" | "spilled" | "worn"; unit: number; x: number; z: number; abilityId: string }
   /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
   | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }
   /** A hit left moonlight on a unit (OnHit.light): `stacks` of `source`'s now on it. */

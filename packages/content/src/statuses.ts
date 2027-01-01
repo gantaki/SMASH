@@ -443,11 +443,6 @@ export interface StatusSpec {
   /** A rope (`StatusDef.tether`, a `tied`) only: what its bearer gets when it snaps. */
   snap?: StatusSpec;
   /**
-   * A `shield` only: broken by damage (not when its time runs out), it hurts every enemy within `radius` of its bearer,
-   * as a ground strike, credited to whoever put it on.
-   */
-  shatter?: { radius: number; onHit: { damage: number } };
-  /**
    * Put on only a target that already bears this status when the hit lands: control earned by a condition (the E
    * button's rule 4; Grakk's Shield Bash stuns only one his Hound has `revealed`). Without it, nothing of this spec.
    */

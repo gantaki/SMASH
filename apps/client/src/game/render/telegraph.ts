@@ -129,7 +129,7 @@ export function privateCast(a: Ability | undefined): boolean {
  * wall's footprint, a hall, an effigy's spot, a fold. The only telegraphs the other side is shown.
  */
 const GROUND_AREA_KINDS: ReadonlySet<Ability["kind"]> = new Set<Ability["kind"]>([
-  "groundAoe", "trap", "slowDome", "smash", "rewind", "gust", "nova", "buff", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver", "glasshouse",
+  "groundAoe", "trap", "slowDome", "smash", "rewind", "gust", "nova", "buff", "ring", "firewall", "faultLine", "wall", "mirrors", "effigy", "foldOver",
 ]);
 
 /**

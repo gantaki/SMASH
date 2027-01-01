@@ -28,7 +28,6 @@ const styles = {
   solara: gesture(18,0.61,  -9,   0,  0, 14), // sun
   nagi:   gesture(19,0.72,  -6, -12,  8,  6), // thread
   efua:   gesture(20,0.59,  -8,  -7,  4, 11), // cowrie
-  muran:  gesture(21,0.63,  -9,  -8,  3,  6), // a bubble of glass
 } satisfies Record<Exclude<ChampionId, "dummy">, ReturnType<typeof gesture>>;
 
 type Source = "left" | "right" | "both" | "mouth" | "quills";

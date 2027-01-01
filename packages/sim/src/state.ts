@@ -170,8 +170,6 @@ export interface StatusState {
   /** A frog: how much slower its bearer walks (StatusSpec.slow), steady. */
   slow?: number;
   damageTakenBonus?: number;
-  /** A shield that breaks into shards (StatusSpec.shatter). */
-  shatter?: StatusSpec["shatter"];
   /** A raised shield that stores what it stops (BlockAbility.stores): the damage stopped so far. */
   stopped?: number;
   /** A lento that leaves the basic attack's cooldown alone (StatusSpec.sparesBasic). */
@@ -484,7 +482,6 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `gate`: hanging at (`tx`, `tz`) over its gate (the `gate` command), `modeTime` the seconds it has left there.
  * `stand`: a fork (the `fork` command) standing where it landed, `modeTime` the seconds it has left, `attackTimer` the
  * seconds to the next time its hum is put on.
- * `dome`: a glass dome (the `dome` command) open round where it landed, `modeTime` the seconds it has left. Nothing moves it.
  */
 /** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
 /**
@@ -497,7 +494,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`); or winding up a yank on its enemy host
  * (`travel` wind-up left, `rollX`/`rollZ` direction). `modeTime` is the seconds it has left there.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "dome" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
 
 export interface PadFlight {
   x: number;
@@ -632,36 +629,6 @@ export interface Trap {
   abilityId: string;
 }
 
-/** A flask lying where it was thrown (FlaskAbility), in the air until its `land` is over. */
-export interface Flask {
-  id: number;
-  owner: number;
-  team: Team;
-  x: number;
-  z: number;
-  /** Where it was thrown from. */
-  fromX: number;
-  fromZ: number;
-  /** Seconds since it was thrown. */
-  age: number;
-  abilityId: string;
-}
-
-/** A Glasshouse standing (GlasshouseAbility). */
-export interface GlassDome {
-  id: number;
-  owner: number;
-  team: Team;
-  x: number;
-  z: number;
-  radius: number;
-  time: number;
-  duration: number;
-  /** Seconds to the next time it puts its status on its side. */
-  tick: number;
-  abilityId: string;
-}
-
 export interface Projectile {
   /** Tick of the original release, shared by every shot of a fan or burst. */
   release?: number;
@@ -736,8 +703,6 @@ export interface Projectile {
   kindled: boolean;
   /** Boosted by its owner's firewall it crossed (FirewallAbility.shotBoost), or null: added to every hit it lands. */
   boost?: ShotBoost | null;
-  /** It flew through its owner's glass and was boosted (ProjectileAbility.throughGlass). */
-  glazed?: boolean;
   /** The radius it bursts in where it stops on something it hits (ProjectileSpec.splash); 0: it does not. */
   splash: number;
   /**
@@ -1267,9 +1232,6 @@ export interface MatchState {
   gates: Gate[];
   folds: FoldLine[];
   domes: SlowDome[];
-  /** Glasshouses standing, and flasks lying (glass.ts). */
-  glass: GlassDome[];
-  flasks: Flask[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -1587,8 +1549,6 @@ export function createMatch(config: MatchConfig): MatchState {
     gates: [],
     folds: [],
     domes: [],
-    glass: [],
-    flasks: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyAttacks: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1651,8 +1611,6 @@ export function startRound(state: MatchState): void {
   state.gates = [];
   state.folds = [];
   state.domes = [];
-  state.glass = [];
-  state.flasks = [];
   for (const o of state.obstacles) {
     delete o.padFlight;
     o.alive = true;

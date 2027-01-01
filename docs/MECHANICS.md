@@ -66,8 +66,6 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `gulp` | Everything in the cone is inside the caster for up to `hold`: champions friend and foe, crates, barrels, the orb. He swells, is unstoppable, and of his buttons only those in `usable` work. Each tick enemies inside take `enemyTick`, allies get `allyTick`; a lit barrel burns on and, burnt down, blows up where he stands and lets everything out. The button again, or the time, spits everything out ahead, each its own way at random in the cone (one slice of it each): enemies thrown (`release`), allies landing in it (`allyRelease`), crates flying, the orb set down; `cough` damage taken lets everything out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval`, `usable` | Big Gulp |
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
-| `flask` | A flask lobbed to a point (`land` seconds), lying for `duration`, seen by both sides. The first allied champion with health to get back to touch it (within `radius`), the caster too, heals `heal`. The caster's own shot that touches it breaks it and is spent: allies within `burst.radius` heal `burst.heal`, enemies and the orb take `burst.onHit`, as a ground strike. An enemy champion who steps on it spills it, for nothing. One more than `maxActive` takes the oldest away. | The burst's circle, its caster's aim | `maxRange`, `radius`, `duration`, `maxActive`, `heal`, `burst` | Flask |
-| `glasshouse` | A glass dome over a point that nothing breaks ("Glass" below): `status` every `tickInterval` on its side under it; its time up, enemies within `blast.radius` of its middle take `blast.onHit`. It stands and bursts without its caster. | Its circle | `maxRange`, `radius`, `duration`, `blast` | Glasshouse |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
 | `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
 | `heave` | The nearest movable enemy champion in the cone is held overhead for `hold`, helpless, while the carrier is unstoppable. Then it is thrown along the carrier's aim as it is then (`onHit`'s knockback, a slam like any shove). The sweep bats the orb and crates; a miss still costs the energy. | The cone, then the throw's path, filling as the hold runs out | `range`, `halfAngleDeg`, `moveMultiplier` | Heave-Ho |
@@ -93,7 +91,6 @@ What a designer adds to a kind, rather than a kind of its own.
 | `allyCooldown` | Passes through an allied champion and moves its running cooldowns on RMB, Space, Q and E forward this many seconds. | Note |
 | `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Aria |
 | `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
-| `throughGlass` | Flying through its caster's own glass, out or in, it deals `damage` more and goes `range` further, once. | Glass Shard |
 | `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. The orb is an enemy to it both ways: jumped off, and jumped to when it is the nearest. Nobody within it: no jump (the `shotJump` event). `chain`: it goes on jumping, `hits` landings in all and `time` seconds apart, `damageLoss` and `healLoss` weaker each time: to a champion of the other side (one not struck yet first), else to the orb, a companion or one more of the same side, once each. | Aria, Arpeggio |
 | `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
@@ -169,22 +166,6 @@ takes him in when it ends at the standing jar; inside he heals on a clock, and h
 after `minTime` (read by `secondPressOf`), which climbs out and plays his `outSlot` at once for free (`playFree`). The
 jar's own end lets him out: its time, his side's break (no stun), an enemy's break (stunned `brokenStun`).
 
-### Glass
-
-A glass dome (the `dome` command: Muran's Cloche; the `glasshouse` kind; `packages/sim/src/glass.ts`,
-[ADR 0068](adr/0068-glass-stops-shots-alone.md)) **stops enemy shots that come in from outside**, and nothing else.
-
-- **Stopped**: every enemy projectile that crosses the glass inward, a piercing one, a hook and a companion's too. It bursts
-  there if it bursts where it stops. A shooter who stands against the glass is outside it.
-- **Not stopped**: bodies, blows, ground strikes and areas, sight; its own side's shots either way; an enemy's shot fired
-  from under it, out as well; a shot put down inside by a gate; a shot in the middle of a jump; a thrown weapon
-  flying back to its owner.
-- **The Cloche has health**: what it stops is taken off it, and its body (the knob in the middle) can be struck. Nothing
-  shoves it. A Glasshouse has none.
-- **Its owner's buttons**: a shot through it (`throughGlass`), a blink that ends under it (`BlinkAbility.intoGlass`: a
-  share of the cooldown back), a cone that touches it (`ConeAbility.blowsGlass`: every enemy under it takes the cone's blow, thrown from
-  its middle).
-
 ### A spirit that hangs or sits
 
 Efua's Spirit (the `spirit` command, `packages/sim/src/spirit.ts`;
@@ -257,10 +238,10 @@ knockback, a pull) is not a status: it is a movement with a direction, on `OnHit
 | `regen` | REGEN (1) | buff | most | Heals `amount` a second in ticks, up to the heal cap. Champions only | the Lantern Moth's light, Vigil, Big Gulp, Blubber |
 | `surge` | SURGE (2) | buff | most | Fills the energy bar by `amount` a second, on top of what the dais gives. Champions only | Efua's Spirit on her or an ally |
 | `tempo` | TEMPO (1) | buff | strongest | Every cooldown runs `amount` faster, the basic attack's and the command's too. Champions only | the Fork's hum, Aria |
-| `shield` | none (0) | buff | strongest | A smaller one never takes the place of what is left of a bigger one. Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp, what Shield Wall stored; Tempered Glass, which hurts enemies round its bearer when damage breaks it (`StatusSpec.shatter`) |
+| `shield` | none (0) | buff | strongest | A smaller one never takes the place of what is left of a bigger one. Absorbs `amount` damage. Not held back by the heal cap. Champions only | Flame Shield, Stoneskin, Wingbeat, Allegro, Spit Out, Big Gulp, what Shield Wall stored |
 | `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull; damage lands | Big Gulp, Heave-Ho; Stoneskin, Whirlwind and Landslide |
 | `invulnerable` | IMMUNE (3) | buff | longest | It stands there and hits land on it (a shot is spent), but do nothing: no damage, no control, no debuffs. Not a dodge: a champion in a jump or a teleport is out of reach, with no status ("Out of reach") | Melt; a brace counts as it, but for Stoneskin |
-| `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring, Glasshouse |
+| `guard` | GUARD (3) | buff | strongest | Every hit takes `amount` less off. Not control: a shove still shoves, a slam still stuns | Tumble, Blubber, the Standard's ring |
 | `frenzy` | FRENZY (3) | buff | longest | Move speed × (1 + `amount`); no button of its own but the basic attack; powers every basic attack; sees every enemy champion through fog, grass and veil, while its own screen is a blood haze. Champions only | Frenzy |
 | `counter` | COUNTER (3) | stance | replace | The next direct hit is negated and punished; a directed shove breaks it (below) | Backflip |
 | `veil` | HIDDEN (2) | stance | replace | Unseen by enemies, however close; ends on control that shuts abilities | Broth Steam, Fake Out's step |

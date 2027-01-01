@@ -3387,40 +3387,6 @@ export class GameView {
           this.sound("orb_spawn", e.x, e.z, 0.5, undefined, focus(state.domes.find(d => d.id === e.id)?.owner));
           break;
         }
-        case "glassHit": {
-          fx.glassHit(e.x, e.z, e.cx, e.cz);
-          p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 8, spd: 3, vy: 1, col: rgb("#f4fffb"), col2: rgb("#b9f0dc"), life: 0.3, size: 0.2 });
-          this.sound("porcelain", e.x, e.z, e.heavy ? 1 : 0.7, undefined, focus(e.owner));
-          break;
-        }
-        case "glassBlow":
-        case "glassBurst": {
-          const a = abilityById(e.abilityId);
-          const by = e.t === "glassBlow" ? e.unit : e.owner;
-          fx.wave(e.x, e.z, e.radius, a?.color ?? "#b9f0dc", 0.35, true);
-          if (e.t === "glassBurst") {
-            p.emit(e.x, 1, e.z, { n: 40, spd: 9, vy: 2, col: rgb("#f4fffb"), col2: rgb("#b9f0dc"), life: 0.5, size: 0.28, jit: 2 });
-            this.sound(a?.sfx?.hit, e.x, e.z, 1, undefined, focus(by));
-          }
-          break;
-        }
-        case "shatter": {
-          const u = unit(e.unit);
-          if (!u || this.unseen(state, u)) break;
-          fx.wave(e.x, e.z, e.radius, "#b9f0dc", 0.3);
-          p.emit(e.x, 1.1, e.z, { n: 18, spd: 6, vy: 1.2, col: rgb("#f4fffb"), col2: rgb("#b9f0dc"), life: 0.35, size: 0.22 });
-          this.sound("porcelain", e.x, e.z, 1, u.id, focus(u.id));
-          break;
-        }
-        case "flaskEnd": {
-          const a = abilityById(e.abilityId);
-          if (a?.kind !== "flask" || e.how === "worn") break;
-          const col = rgb(a.color);
-          if (e.how === "broken") fx.wave(e.x, e.z, a.burst.radius, a.color, 0.35, true);
-          p.emit(e.x, 0.5, e.z, { n: e.how === "broken" ? 22 : 10, spd: e.how === "broken" ? 5 : 2, vy: 1.6, col, col2: rgb("#f4fffb"), life: 0.45, size: 0.28 });
-          this.sound(e.how === "drunk" ? "health_take" : a.sfx?.hit, e.x, e.z, e.how === "spilled" ? 0.6 : 1, undefined, focus(e.how === "drunk" ? e.unit : e.owner));
-          break;
-        }
         case "companionStand": {
           // The Fork lands and starts to hum: a ring out to how far the hum reaches. Not where the viewer cannot see it.
           const c = unit(e.unit);
@@ -3430,7 +3396,7 @@ export class GameView {
           p.emit(e.x, 0.3, e.z, { n: 10, spd: 2.2, up: 0.7, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.3 });
           p.emit(e.x, 1.3, e.z, { n: 8, spd: 1.2, vy: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.26 });
           const owner = c.kind === "companion" ? unit(c.owner) : undefined;
-          const cue = owner?.kind === "champion" && owner.champion === "solara" ? "sun_touch" : owner?.kind === "champion" && owner.champion === "muran" ? "crane_open" : "fork_ring";
+          const cue = owner?.kind === "champion" && owner.champion === "solara" ? "sun_touch" : "fork_ring";
           this.sound(cue, e.x, e.z, 0.6, owner?.id, focus(owner?.id));
           break;
         }

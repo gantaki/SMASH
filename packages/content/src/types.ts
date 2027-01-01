@@ -554,11 +554,6 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
   /**
-   * Flying through its caster's own glass, out of it or into it (the `dome` command's, a GlasshouseAbility's), it is
-   * boosted once for the rest of its flight: `damage` more on every hit, `range` meters further.
-   */
-  throughGlass?: { damage: number; range: number };
-  /**
    * The shot passes through an allied champion (never its own caster) and puts these statuses on it, once a shot (once
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
    */
@@ -713,11 +708,6 @@ export interface ConeAbility extends AbilityCommon {
    * the caster faces turned round: its command's `toss`.
    */
   tossesCompanion?: boolean;
-  /**
-   * The caster's own glass dome (the `dome` command) that the cone reaches is blown out from inside: every enemy under
-   * it that the cone itself did not strike takes `onHit` too, thrown away from the dome's middle, and crates under it are sent off.
-   */
-  blowsGlass?: boolean;
 }
 
 export interface BlinkAbility extends AbilityCommon {
@@ -743,8 +733,6 @@ export interface BlinkAbility extends AbilityCommon {
    * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
    */
   toCompanion?: { range: number };
-  /** Landing under the caster's own glass dome (the `dome` command) takes this share off the button's cooldown. */
-  intoGlass?: { refund: number };
   /**
    * Aimed within `snap` meters of the caster's Spirit within `range` meters, the blink goes to it: hanging, the two swap
    * places; sitting on another fighter, the caster lands beside its host, on the side it came from.
@@ -1555,39 +1543,6 @@ export interface SlowDomeAbility extends AbilityCommon {
 }
 
 /**
- * A flask thrown to the aim point (up to `maxRange` away). It lands after `land` seconds and lies for `duration`. The
- * first allied champion to touch it (the caster too; not one with no health to get back) drinks it for `heal`. Its
- * caster's own shot that touches it bursts it: allied champions within `burst.radius`, the caster too, get `burst.heal`
- * and enemies there take `burst.onHit`, as a ground strike; the shot is spent. An enemy champion who steps on it spills
- * it: nothing for anybody. `radius`: how near a body or a shot touches it. One past `maxActive` takes the oldest away.
- */
-export interface FlaskAbility extends AbilityCommon {
-  kind: "flask";
-  maxRange: number;
-  radius: number;
-  land: number;
-  duration: number;
-  maxActive: number;
-  heal: number;
-  burst: { radius: number; heal: number; onHit: OnHit };
-}
-
-/**
- * A great glass dome over the aim point for `duration` (ADR 0068): no enemy shot gets in from outside, and nothing breaks it.
- * Bodies walk through. Every `tickInterval` seconds it puts `status` on the allied champions under it. When its time is
- * up it bursts: enemies within `blast.radius` of its middle take `blast.onHit`, thrown away from it.
- */
-export interface GlasshouseAbility extends AbilityCommon {
-  kind: "glasshouse";
-  maxRange: number;
-  radius: number;
-  duration: number;
-  tickInterval: number;
-  status: readonly StatusSpec[];
-  blast: { radius: number; onHit: OnHit; cratePush?: number };
-}
-
-/**
  * An undo. The caster and every living allied champion within `radius` go back to where they stood `seconds` ago
  * (the nearest free place, if that spot is taken now) and to the health they had then, if it was more than they have
  * now, with their heal cap (rules.healCap) as it was; control and debuffs fall off them. The dead stay dead; energy
@@ -1675,8 +1630,6 @@ export type Ability =
   | FoldOverAbility
   | EncoreAbility
   | SlowDomeAbility
-  | FlaskAbility
-  | GlasshouseAbility
   | RewindAbility
   | HeaveAbility;
 
@@ -1922,13 +1875,6 @@ export type CompanionCommand =
    * heals reach it (GroundAoeAbility.allies.companion, ScurryAbility.through.companion); a shield does not.
    */
   | { kind: "sanctuary"; maxRange: number; duration: number; radius: number; share: number }
-  /**
-   * A glass dome (ADR 0068). Thrown to the point over whatever stands between, it opens there for `duration`, `radius`
-   * meters round the companion, which stands in its middle and holds it up. An enemy shot that would cross the glass
-   * from outside ends on it, and the companion's health takes the shot's damage. Everything else passes: bodies, ground
-   * strikes, blows, its own side's shots, and an enemy's shot fired from under it. It stays where it landed: nothing shoves it.
-   */
-  | { kind: "dome"; maxRange: number; duration: number; radius: number }
   /**
    * A spirit that hangs or sits (Efua's Spirit). It flies to the point. Where it arrives it sits on the champion
    * nearest that point within `sit.radius` of it (friend, foe or its owner), and otherwise hangs there; hanging, it

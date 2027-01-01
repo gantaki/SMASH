@@ -146,13 +146,6 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
     pair: ["e", "secondary", tKey("Slow the enemy in the circle, then follow up with Spirit Rush.")],
     advanced: ["primary", "q", tKey("Hit the Spirit’s host, then use Dread for a longer fear.")],
   },
-  muran: {
-    epithet: tKey("The Glasswright"),
-    group: "support",
-    weakness: tKey("Area strikes and anyone who walks in pass through his dome."),
-    pair: ["secondary", "primary", tKey("Throw the Flask by a foe, then break it with a shard to hurt them and heal your side.")],
-    advanced: ["primary", "e", tKey("Shoot out through the Cloche, and blow out whoever walks in.")],
-  },
   nagi: {
     epithet: tKey("The Scarlet Seamstress"),
     group: "ranged",

@@ -47,15 +47,6 @@ const PASS_BEYOND = 1.4;
 /** A disc that takes a share of its side's hurt is set this far ahead of the bot (meters), once the enemy is this near. */
 const SUN_AHEAD = 1.5;
 const SUN_NEAR = 7;
-/** A glass dome goes up over a bot whose enemy is between these (meters): nearer, they are under it too, so it keeps nothing out. */
-const DOME_NEAR = 4.5;
-const DOME_FAR = 13;
-/** A flask is thrown this far short of the enemy, on the line of the bot's next shot (out of their step, inside its burst). */
-const FLASK_SHORT = 1.9;
-/** One pressed this near to a friend (meters) was meant for them. */
-const FLASK_FOR = 1.2;
-/** A Glasshouse goes up with the enemy this near (meters): inside the reach of its burst. */
-const GLASSHOUSE_NEAR = 6.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -1525,21 +1516,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = !friend || friend === b ? { ...b.aim } : leadPoint(D, friend, timeToHit(a, 0, 0, speedScale) + castTimeLeft(b));
       return input;
     }
-    if (a?.kind === "flask") {
-      // A flask pressed at a friend (or at the bot's own feet) stays on them; one laid short of the enemy, where it was pressed.
-      const on = champions(state)
-        .filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.castAt.x, t.z - b.castAt.z) < FLASK_FOR)
-        .sort((t, o) => Math.hypot(t.x - b.castAt.x, t.z - b.castAt.z) - Math.hypot(o.x - b.castAt.x, o.z - b.castAt.z))[0];
-      input.aim = !on ? { ...b.castAt } : on === b ? { x: b.x, z: b.z } : leadPoint(D, on, castTimeLeft(b) + a.land);
-      // Under its own feet: it waits for it to land.
-      if (on === b) input.move = { x: 0, z: 0 };
-      return input;
-    }
-    if (a?.kind === "glasshouse") {
-      // Over the spot between the two that was picked at the press.
-      input.aim = { ...b.castAt };
-      return input;
-    }
     if (a?.kind === "leap" && a.toAlly) {
       // A flight to a friend is theirs, or the bot's own, whichever it was pressed at: the choice is made at take-off.
       const on = champions(state)
@@ -1710,12 +1686,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(cmdSlot, { x: b.x - nz * ai.strafe * 3, z: b.z + nx * ai.strafe * 3 });
       }
       if (cmd.kind === "sanctuary" && d < SUN_NEAR && b.energy < rules.energy.max) return press(cmdSlot, { x: b.x + nx * Math.min(SUN_AHEAD, d / 2), z: b.z + nz * Math.min(SUN_AHEAD, d / 2) });
-      // A glass dome goes over the bot itself (or a friend close by with an enemy's shots on them), its edge between them
-      // and a shooter.
-      if (cmd.kind === "dome" && d > DOME_NEAR && d < DOME_FAR) {
-        const hit = champions(state).find((t) => t.team === b.team && t !== b && onField(t) && state.roundTime - t.lastHurtAt < RIDE_AFTER_HIT && Math.hypot(t.x - b.x, t.z - b.z) < cmd.maxRange);
-        return press(cmdSlot, hit ? { x: hit.x, z: hit.z } : { x: b.x + nx * SUN_AHEAD, z: b.z + nz * SUN_AHEAD });
-      }
       // A spirit is sent onto the enemy (it sits on it and weakens it), where the enemy will be when it gets there.
       if (cmd.kind === "spirit" && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       if (cmd.kind === "fork" && d < 12) {
@@ -2054,14 +2024,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "buff": {
-          // A shield on everyone near in place of one friend's: below the cap, with an enemy on a hurt one of them, and
-          // worth more the more of them it reaches.
-          const shields = a.status.some((st) => st.id === "shield");
-          if (shields && b.energy < EX_ENERGY_CAP) {
-            const near = champions(state).filter((t) => t.team === b.team && onField(t) && (t === b || Math.hypot(t.x - b.x, t.z - b.z) < a.radius));
-            const pressed = near.some((t) => t.hp < t.maxHp * SHIELD_HURT && champions(state).some((e) => e.team !== b.team && onField(e) && Math.hypot(e.x - t.x, e.z - t.z) < SHIELD_THREAT));
-            if (pressed && rng.next() < dt * near.length * rate) return press(slot, p, true);
-          }
           // A buff that also runs its side's cooldowns faster (tempo): below the cap, when those in its reach are
           // waiting on enough buttons for it to matter.
           if (!a.status.some((st) => STATUSES[st.id].modifies?.cooldownRate === "more") || b.energy >= EX_ENERGY_CAP) break;
@@ -2504,21 +2466,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // With nobody to give to, one that hits enemies too is a shot at the enemy (EncoreAbility.onEnemy).
         if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * rate) return press(slot, lead(td));
         break;
-      }
-      case "flask": {
-        // To a friend with health to get back (its own feet last of all), else short of the enemy, to be shot there.
-        const needs = champions(state)
-          .filter((t) => t.team === b.team && onField(t) && t.healCap - t.hp >= a.heal * LANDED_HEAL_SHARE && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange)
-          .sort((t, o) => t.hp / t.maxHp - o.hp / o.maxHp)[0];
-        if (needs && rng.next() < dt * 4 * rate) return press(slot, { x: needs.x, z: needs.z });
-        if (!needs && targetIsEnemy && clear && d > FLASK_SHORT + 2 && d - FLASK_SHORT < a.maxRange && rng.next() < dt * 0.6 * rate)
-          return press(slot, { x: p.x - nx * FLASK_SHORT, z: p.z - nz * FLASK_SHORT });
-        break;
-      }
-      case "glasshouse": {
-        // Over the two of them: the enemy near enough for the burst.
-        if (!targetIsEnemy || d > GLASSHOUSE_NEAR || rng.next() > dt * 1.5 * urge) break;
-        return press(slot, { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 });
       }
       case "slowDome": {
         // Over a ranged enemy's line of fire (its shots crawl through it), or over an enemy close enough to stand

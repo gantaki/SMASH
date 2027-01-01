@@ -32,9 +32,6 @@ export const COMPANION_LINK_FIELDS = [
   "byCompanion",
   "companionCharge",
   "companionBurst",
-  "throughGlass",
-  "intoGlass",
-  "blowsGlass",
 ] as const;
 
 /** Whether `v` holds a link field with a value that is on (not false, 0 or absent), at any depth. */

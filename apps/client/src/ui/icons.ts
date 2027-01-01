@@ -231,19 +231,9 @@ export const ABILITY_ICONS: Record<string, string> = {
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
   // A body held up on two arms, and the way it is about to go.
   heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
-  // Muran (line icons of a first draft): a splinter, a flask, a glint, a bubble round a body, a breath, a bell of glass, a great house of it.
-  glassShard: '<path d="M4 20 9 9l11-5-5 11z"/><path d="M9 9l6 6M4 20l7-7"/>',
-  flask: '<path d="M9 3h6M10 3v6l-5 8a3 3 0 0 0 3 4h8a3 3 0 0 0 3-4l-5-8V3"/><path d="M7 15h10"/>',
-  glint: '<path d="M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/>',
-  temper: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="2"/><path d="M8 17c0-3 2-4 4-4s4 1 4 4"/><path d="M5 8c1-2 3-3 4-4"/>',
-  exhale: '<path d="M2 12h7"/><path d="M9 9l12-5M9 12h13M9 15l12 5"/><path d="M16 8v8"/>',
-  cloche: '<path d="M4 19c0-9 3-13 8-13s8 4 8 13z"/><path d="M2 21h20"/><circle cx="12" cy="4" r="1.6"/><path d="M8 14c0-2 1-4 2-5"/>',
-  glasshouse: '<path d="M2 20V12L12 3l10 9v8z"/><path d="M2 12h20M8 20V7M16 20V7M12 3v17"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
-  // A bell of glass over its knob, and the blowpipe across it (a first draft).
-  muran: '<path d="M8 38c0-16 7-26 16-26s16 10 16 26z"/><path d="M4 42h40"/><path d="M24 12v26M14 20c2 5 2 12 1 18M34 20c-2 5-2 12-1 18"/><circle cx="24" cy="8" r="3"/><path d="M16 27c1-4 3-7 5-9"/>',
   // An oval mask with two slits under a sunburst of stakes (a first draft).
   efua: '<ellipse cx="24" cy="29" rx="10" ry="14"/><path d="M18 27h4M26 27h4"/><path d="M24 11V3M16 13l-4-7M32 13l4-7M10 19l-7-4M38 19l7-4"/>',
   nagi: '<path d="M24 4C9 4 4 16 8 26q4 10 16 18 12-8 16-18C44 16 39 4 24 4ZM12 16l9 9q-8 0-9-9Zm24 0-9 9q8 0 9-9ZM16 30l4 4m0-4-4 4m6-4 4 4m0-4-4 4m6-4 4 4m0-4-4 4"/>',

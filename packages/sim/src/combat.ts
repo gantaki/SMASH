@@ -113,11 +113,11 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
 
 /**
  * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
- * overhead by somebody. An effigy is never moved, nor a glass dome.
+ * overhead by somebody. An effigy is never moved.
  */
 export const movable = (u: Unit): boolean => movableOffPerch(u) && !hasStatus(u, "perch");
 /** `movable` but for the perch: what its own line, which lets go of the perch, can still move (perch.ts reel). */
-export const movableOffPerch = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !(u.kind === "companion" && u.mode === "dome") && u.forced?.kind !== "carry";
+export const movableOffPerch = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && u.forced?.kind !== "carry";
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
@@ -329,7 +329,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const bubbleAbsorbed = absorbed;
   const shield = statusOf(target, "shield");
   const shieldOwner = shield?.source;
-  let shards: NonNullable<StatusSpec["shatter"]> | undefined;
   if (shield && shield.amount > 0) {
     const took = Math.min(shield.amount, damage);
     absorbed += took;
@@ -338,7 +337,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (shield.amount <= 0) {
       const giver = shield.slot && shieldOwner === target.id ? abilityOf(target, shield.slot) : undefined;
       removeStatus(ctx, target, "shield", "broken");
-      shards = shield.shatter;
       if (giver?.kind === "brace" && giver.empowerOnBreak) {
         target.weapon.power = "primary";
         target.weapon.charge = 0;
@@ -386,22 +384,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     target.hp = 0;
     die(ctx, target);
   } else if (target.mouth) mouthHurt(ctx, target, damage + absorbed);
-  // Last, the blow over: the shards may strike whoever dealt it.
-  if (shards) shatter(ctx, target, shards, unitById(state, shieldOwner ?? -1) ?? null);
   return true;
-}
-
-/** A shield broken by damage flies apart (StatusSpec.shatter): every enemy of its bearer's near it is hurt, credited to who gave it. */
-function shatter(ctx: Ctx, u: ChampionUnit, spec: NonNullable<StatusSpec["shatter"]>, giver: Unit | null): void {
-  const { x, z } = u;
-  ctx.events.push({ t: "shatter", unit: u.id, x, z, radius: spec.radius });
-  // What it is counted under: the button that gave the shield.
-  const from = giver?.kind === "champion" ? Object.values(getChampion(giver.champion).abilities).find((a) => a?.kind === "buff" && a.status.some((s) => s.shatter)) : undefined;
-  for (const t of hittables(ctx, u.team)) {
-    const pos = targetPos(ctx, t);
-    if (Math.hypot(pos.x - x, pos.z - z) < spec.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, spec.onHit, giver, x, z, { ground: true, ...(from ? { metric: from.id } : {}) });
-  }
-  damageStructuresInArea(ctx, x, z, spec.radius, spec.onHit.damage, giver);
 }
 
 /** Revealing a champion leaves the weapon charged. */
