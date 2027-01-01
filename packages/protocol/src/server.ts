@@ -173,8 +173,11 @@ export type ClientMessage =
    * has `accounts`. Never answered: a player without an account, or with a token that does not hold, plays all the same.
    */
   | { t: "auth"; token: string }
-  /** WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. */
-  | { t: "rtc"; sdp?: string; candidate?: string; mid?: string };
+  /**
+   * WebRTC setup: the answer to the server's offer, or one of the player's ICE candidates. `packed`, with the answer: the
+   * page can unpack, so the snapshots on the data channel are to come as raw deflate (ADR 0072).
+   */
+  | { t: "rtc"; sdp?: string; packed?: boolean; candidate?: string; mid?: string };
 
 /** `resume_failed`: no seat is held for that token (the wait is over, or the server restarted). */
 /**

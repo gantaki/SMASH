@@ -62,9 +62,10 @@ export interface PlayerConnection {
 /** What the server needs of a player's WebRTC connection (peer.ts). */
 export interface PlayerPeer {
   readonly isOpen: boolean;
-  signal(msg: { sdp?: unknown; candidate?: unknown; mid?: unknown }): void;
+  signal(msg: { sdp?: unknown; packed?: unknown; candidate?: unknown; mid?: unknown }): void;
   canSendSnap(): boolean;
-  sendSnap(json: string): boolean;
+  /** The bytes it went out as, 0 when it could not go. */
+  sendSnap(json: string): number;
   sendInputChannel(json: string): boolean;
   /** Round trip on the data path in milliseconds, once measured. */
   rtt?(): number | null;
@@ -177,7 +178,8 @@ class Player implements MatchPlayerLink {
   sendSnapshot(snap: GameSnapshot): void {
     if (!this.socket) return;
     const json = snapshotJson(snap);
-    if (!isFinalSnapshot(snap) && this.peer?.isOpen && this.peer.sendSnap(json)) return this.count("udp", json.length);
+    const bytes = !isFinalSnapshot(snap) && this.peer?.isOpen ? this.peer.sendSnap(json) : 0;
+    if (bytes > 0) return this.count("udp", bytes);
     this.count("tcp", json.length);
     // The snapshot is serialized once on either path: here it is wrapped as the `snap` message as it is.
     try {
