@@ -5,12 +5,12 @@ import { abilityById, immaterialTime, parseRich, playableChampions, rules, STATU
 // the specific ability variant, or at its hero for a companion, replacement or another button.
 // A repeated number (range = damage, for example) must still match the right field and unit.
 const claims: Record<string, string> = {
-  "varga.orb": "range:m onHit.damage:damage hero.blood.max hero.blood.lasts:s",
-  "varga.transfusion": "maxRange:m radius:m allies.most:health allies.heal:health hero.blood.price:health hero.blood.max",
-  "varga.transfusion.ex": "delay:s onHit.damage:damage",
-  "varga.possession": "castTime:s range:m enemy.hold:s enemy.onHit.damage:damage out.distance:m ally.time:s ally.status.0.amount:%",
+  "varga.sickle": "range:m onHit.damage:damage hero.blood.max hero.blood.lasts:s",
+  "varga.siphon": "range:m allyHeal:health onHit.damage:damage siphon.heal:health",
+  "varga.siphon.ex": "hero.blood.max siphon.heal:health",
+  "varga.possession": "castTime:s range:m enemy.hold:s enemy.onHit.damage:damage ally.time:s ally.status.0.amount:% out.distance:m",
   "varga.pact": "target.range:m status.0.duration:s status.0.amount:%",
-  "varga.wound": "range:m onHit.damage:damage onHit.status.0.duration:s onHit.status.0.amount:% onHit.knockback.distance:m onHit.knockback.falloff.min:m onHit.knockback.falloff.to:m",
+  "varga.wound": "range:m onHit.damage:damage onHit.knockback.distance:m onHit.status.0.duration:s onHit.status.0.amount:%",
   "varga.bat": "hero.companion.command.maxRange:m hero.companion.command.bites hero.companion.command.bite.damage:damage hero.companion.command.heal:health",
   "varga.tide": "castTime:s radius:m onHit.damage:damage ebb.onHit.knockback.distance:m ebb.heal:health ebb.perEnemy",
   "pyra.fireBolt": "castTime:s range:m onHit.damage:damage onHit.prolongs.seconds:s",

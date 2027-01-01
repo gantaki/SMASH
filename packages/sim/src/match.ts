@@ -15,6 +15,7 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateEcho } from "./echo.ts";
 import { updateGusts } from "./gust.ts";
 import { updateStitches } from "./stitch.ts";
+import { updateSiphons } from "./siphon.ts";
 import { updateTides } from "./tide.ts";
 import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
@@ -285,6 +286,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   updateZones(ctx);
   updateDomes(ctx);
   updateTides(ctx);
+  updateSiphons(ctx);
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);

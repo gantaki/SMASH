@@ -21,6 +21,7 @@ import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLeng
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { shoveImpacts } from "./solids.ts";
+import { possessedBy } from "./possess.ts";
 import { powerReady, abilityBlocked, blocked, doomOf, hasStatus, inBlockArc, isMobility, litDistance, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { inJar } from "./jar.ts";
@@ -795,7 +796,7 @@ function carryGulp(ctx: Ctx, b: ChampionUnit, input: PlayerInput): PlayerInput |
 function healAim(ctx: Ctx, b: ChampionUnit, a: Extract<Ability, { kind: "groundAoe" }>, difficulty: BotDifficultyConfig): Vec2 | null {
   if (!a.allies) return null;
   // At once and over time (a regen it leaves).
-  const whole = (a.allies.most ?? a.allies.heal) + (a.allies.status ?? []).reduce((sum, st) => sum + (st.id === "regen" ? (st.amount ?? 0) * st.duration : 0), 0);
+  const whole = a.allies.heal + (a.allies.status ?? []).reduce((sum, st) => sum + (st.id === "regen" ? (st.amount ?? 0) * st.duration : 0), 0);
   const worth = champions(ctx.state)
     .filter((t) => t.team === b.team && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < a.maxRange && t.healCap - t.hp >= whole * LANDED_HEAL_SHARE)
     .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
@@ -921,10 +922,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // Hidden in its jar: out again once it has healed a while, or at once when the enemy comes up to the jar (to meet
   // them out of the steam), never sooner than the jar allows (jar.ts).
-  // Inside a body it lunged into: out away from the enemy; from a friend at once when the enemy is out of reach of them.
+  // Inside a body it lunged into: out away from the enemy. From a friend at once when the enemy is out of reach of them;
+  // from an enemy before its time only when it is hurt and a second one stands at hand (the hold is worth all of its time).
   if (b.possess?.phase === "in") {
     const out = { x: b.x - nx * OUT_AWAY, z: b.z - nz * OUT_AWAY };
-    return b.possess.friend && d > b.radius * 6 && rng.next() < dt * 4 ? press(b.possess.slot, out) : { ...input, aim: out };
+    const host = possessedBy(state, b);
+    const leaves = host?.team === b.team
+      ? d > b.radius * 6
+      : b.hp < b.maxHp * LUNGE_HURT && champions(state).some((t) => t.team !== b.team && t !== host && onField(t) && Math.hypot(t.x - b.x, t.z - b.z) < b.radius * 6);
+    return leaves && rng.next() < dt * 4 ? press(b.possess.slot, out) : { ...input, aim: out };
   }
   if (b.hide) {
     const stay = b.hide.time >= JAR_STAY || (d < JAR_MEET && b.hide.time >= JAR_STAY / 3);
@@ -1833,12 +1839,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "groundAoe": {
-          if (a.allies?.most !== undefined) {
-            // A heal that hurts as well (Varga's Blood Rite): with the two of them in one circle, and health to get back.
-            const near = d < a.radius * 1.6 && b.healCap - b.hp >= a.allies.most * LANDED_HEAL_SHARE;
-            if (near && b.energy < EX_ENERGY_CAP && rng.next() < dt * 2 * rate) return press(slot, { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 }, true);
-            break;
-          }
           const kb = a.onHit.knockback;
           if (!a.spendsLight || !kb || d > a.maxRange + a.radius / 2 || rng.next() >= dt * 6 * rate) break;
           // Spend the shared healing cooldown on a wall angle or a finishing blow. Prefer a charged
@@ -1866,6 +1866,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           break;
         }
         case "projectile": {
+          if (a.siphon) {
+            // Blood that heals her side on its way back (Varga's Blood Rite), free of its price: when it is owed.
+            if (block || sleeper || d > a.range - 1 || b.energy >= EX_ENERGY_CAP || b.healCap - b.hp < a.siphon.heal) break;
+            if (rng.next() < dt * 1.5 * rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           if (a.jump?.chain) {
             // A chord that goes on jumping (Trill's Arpeggio), in place of the plain one while the bar is not being kept:
             // when the first jump finds a friend with health to take back near the enemy, the readier the fuller its tune.
@@ -2138,9 +2144,6 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       case "groundAoe": {
         if (a.allies) {
-          // One paid for in blood waits for the charges, unless somebody is about to fall.
-          const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
-          if (short > BLOOD_SHORT && !champions(state).some((t) => t.team === b.team && t !== b && onField(t) && t.hp < t.maxHp * BLOOD_DIRE)) break;
           const aim = healAim(ctx, b, a, D);
           if (aim) return press(slot, aim);
           break;
@@ -2194,6 +2197,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
             .sort((x, y) => (y.healCap - y.hp) - (x.healCap - x.hp))[0];
           if (friend && rng.next() < dt * 4 * rate) return press(slot, leadPoint(D, friend, timeToHit(a, Math.hypot(friend.x - b.x, friend.z - b.z), castScale, speedScale)));
           if (targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * (0.6 + 0.4 * tonesOf(b)) * rate) return press(slot, lead(td));
+        } else if (a.siphon) {
+          // Paid for in blood: thrown with the charges to pay for it, or nearly, unless a friend is about to fall; the
+          // readier the more there is to heal.
+          const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
+          const dire = champions(state).some((t) => t.team === b.team && t !== b && onField(t) && t.hp < t.maxHp * BLOOD_DIRE);
+          if (short > BLOOD_SHORT && !dire) break;
+          const owed = champions(state).some((t) => t.team === b.team && onField(t) && t.healCap - t.hp >= a.siphon!.heal * LANDED_HEAL_SHARE);
+          if (targetIsEnemy && clear && td < a.range - 0.5 && rng.next() < dt * (owed ? 4 : 0.8) * rate) return press(slot, lead(td));
+        } else if (a.onHit.knockback?.toward && a.onHit.status?.some((st) => st.id === "wound")) {
+          // A barb that tugs (Open Wound): at one who keeps out of the bot's reach, or now and then for the wound.
+          if (targetIsEnemy && clear && td < a.range - 0.5 && rng.next() < dt * (d > profile.keepRange.max + 1 ? 3 : 0.6) * rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A hook that would run into the bot's own companion on the way drags the bot there instead: not thrown then,
           // unless the bot stands at it already. Then the hook flies on over it and the catch is dragged into it: thrown

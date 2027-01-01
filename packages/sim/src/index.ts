@@ -54,7 +54,7 @@ export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
 export { bloodMax } from "./blood.ts";
-export { possessedBy } from "./possess.ts";
+export { possessExit, possessedBy } from "./possess.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
 export { melodySpec, tonesOf } from "./melody.ts";
 export { rideHost, riderOf } from "./companions.ts";

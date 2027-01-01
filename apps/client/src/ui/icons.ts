@@ -231,10 +231,10 @@ export const ABILITY_ICONS: Record<string, string> = {
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
   // A body held up on two arms, and the way it is about to go.
   heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
-  // Varga (line icons of a first draft): an orb with a drop in it, blood from one to another, a body in a body, a linked
+  // Varga (line icons of a first draft): a sickle with a drop, a drop thrown and drawn back, a body in a body, a linked
   // ring of drops, a gash, a bat, a wave drawn back.
-  bloodOrb: '<circle cx="12" cy="12" r="9"/><path d="M12 6c2.500 3.500 4 5.500 4 7.500a4 4 0 0 1-8 0c0-2 1.500-4 4-7.500z"/>',
-  transfusion: '<path d="M7 3c2 3 3 4.500 3 6a3 3 0 0 1-6 0c0-1.500 1-3 3-6z"/><path d="M10 13c2 6 5 7 9 4"/><path d="M19 13v4h-4"/><path d="M17 4v6M14 7h6"/>',
+  sickle: '<path d="M5 21l4-5"/><path d="M9 16C4 9 9 3 17 3c-5 2-7 7-3 11 2 2 5 2 7 1-3 4-8 4-12 1z"/><path d="M19 17c1.500 2 2 2.800 2 3.500a1.800 1.800 0 0 1-3.600 0c0-.7.6-1.500 1.600-3.500z"/>',
+  siphon: '<path d="M12 7c2.500 3.300 3.800 5 3.800 7a3.800 3.800 0 0 1-7.600 0c0-2 1.300-3.700 3.800-7z"/><path d="M4 8c2-4 6-5.500 10-4.500M14 3.500L11.500 1.500M14 3.500l-2 2.500"/><path d="M20 16c-2 4-6 5.500-10 4.500M10 20.500l2.500 2M10 20.500l2-2.500"/>',
   possession: '<circle cx="12" cy="5" r="3"/><path d="M5 21c0-7 3-11 7-11s7 4 7 11"/><circle cx="12" cy="14" r="1.500"/><path d="M9 21c0-3 1-5 3-5s3 2 3 5"/>',
   bloodPact: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M15 9l-5 0 2-2M9 14l5 0-2 2"/>',
   openWound: '<path d="M4 20C8 12 14 7 21 4 17 11 12 16 4 20z"/><path d="M8 7v3M5 10v3M17 15v3M20 12v3"/>',

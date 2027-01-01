@@ -1,4 +1,4 @@
-// A lunge into a body (PossessAbility: Varga's Possession, ADR 0068). Three phases on one field, ChampionUnit.possess: the `lunge` (on
+// A lunge into a body (PossessAbility: Varga's Possession, ADR 0071). Three phases on one field, ChampionUnit.possess: the `lunge` (on
 // the field, in everybody's way, to be struck and stopped), `in` (inside its host: UnitBase.inside, off the field for
 // everything, as in a mouth or a jar) and `out` (sliding away from it, past bodies). Whatever takes the host off the
 // field lets it out where the host was, so nothing else has to know that somebody is in there.
@@ -10,7 +10,7 @@ import { resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt } from "./solids.ts";
 import { abilityOf, companionOf, isDouble, onField, unitById, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
-import { applyStatuses, hasStatus } from "./status.ts";
+import { applyStatuses, hasStatus, removeStatus, statusOf } from "./status.ts";
 
 type Possess = Extract<Ability, { kind: "possess" }>;
 
@@ -46,7 +46,7 @@ export function lunge(u: ChampionUnit, a: Possess, slot: AbilitySlot): void {
 
 /** Into `host`: whatever it was still doing of its own is over already (a lunge is all it does). */
 function enter(ctx: Ctx, u: ChampionUnit, host: Unit, time: number): void {
-  u.possess = { slot: u.possess!.slot, phase: "in", vx: 0, vz: 0, time, total: time, ...(host.team === u.team ? { friend: true } : {}) };
+  u.possess = { slot: u.possess!.slot, phase: "in", vx: 0, vz: 0, time, total: time };
   u.inside = host.id;
   u.x = host.x;
   u.z = host.z;
@@ -54,21 +54,36 @@ function enter(ctx: Ctx, u: ChampionUnit, host: Unit, time: number): void {
   ctx.events.push({ t: "possessIn", unit: u.id, host: host.id, x: host.x, z: host.z });
 }
 
+/** The way out from (x, z) toward the cursor: where it starts (beside what is solid), which way, and how far it is clear. */
+function wayFrom(state: MatchState, u: ChampionUnit, a: Possess, x: number, z: number): { x: number; z: number; nx: number; nz: number; run: number } {
+  const p = resolveSolid(state, x, z, u.radius, { skipUnitId: u.id });
+  const { nx, nz, d } = toAim(u, p.x, p.z);
+  const want = Math.min(a.out.distance, d);
+  let run = 0;
+  while (run < want) {
+    const next = Math.min(want, run + LOOK);
+    if (contactAt(state, p.x + nx * next, p.z + nz * next, u.radius, { skipUnitId: u.id })) break;
+    run = next;
+  }
+  return { x: p.x, z: p.z, nx, nz, run };
+}
+
+/** Where it would come out if it left its host now (the arrow its player sees), or undefined when it is inside nobody. Read-only. */
+export function possessExit(state: MatchState, u: ChampionUnit): { x: number; z: number; nx: number; nz: number; run: number } | undefined {
+  const a = abilityIn(u);
+  const host = possessedBy(state, u);
+  return a && host ? wayFrom(state, u, a, host.x, host.z) : undefined;
+}
+
 /** Out of its host at (x, z); `slide`: on toward the cursor, as far as the way is clear. */
 function burstOut(ctx: Ctx, u: ChampionUnit, a: Possess, x: number, z: number, slide: boolean): void {
   const host = u.inside;
   u.inside = -1;
-  const p = resolveSolid(ctx.state, x, z, u.radius, { skipUnitId: u.id });
-  u.x = p.x;
-  u.z = p.z;
-  const { nx, nz, d } = toAim(u, u.x, u.z);
-  const want = slide ? Math.min(a.out.distance, d) : 0;
-  let run = 0;
-  while (run < want) {
-    const next = Math.min(want, run + LOOK);
-    if (contactAt(ctx.state, u.x + nx * next, u.z + nz * next, u.radius, { skipUnitId: u.id })) break;
-    run = next;
-  }
+  const way = wayFrom(ctx.state, u, a, x, z);
+  u.x = way.x;
+  u.z = way.z;
+  const { nx, nz } = way;
+  const run = slide ? way.run : 0;
   ctx.events.push({ t: "possessOut", unit: u.id, host, x: u.x, z: u.z });
   if (run <= 0) {
     u.possess = null;
@@ -80,15 +95,29 @@ function burstOut(ctx: Ctx, u: ChampionUnit, a: Possess, x: number, z: number, s
 }
 
 /**
- * A press while it is inside (tryCast asks it first): its own key lets it out of a friend or the bat; anything else, or
- * an enemy for a host, does nothing. Null when the champion is not inside anybody by itself.
+ * It leaves its host, by its key or because its time is up. An enemy is let go (the hold it came with ends there) and
+ * takes the blow of it.
+ */
+function quit(ctx: Ctx, u: ChampionUnit, a: Possess, host: Unit): void {
+  const left = u.possess!.time;
+  burstOut(ctx, u, a, host.x, host.z, true);
+  if (host.team === u.team || ctx.state.phase !== "fight") return;
+  // Only its own hold: a longer one of somebody else's stays.
+  const held = statusOf(host, "stun");
+  if (held && held.source === u.id && held.time <= left + 2 * ctx.dt) removeStatus(ctx, host, "stun", "expired");
+  applyOnHit(ctx, host, a.enemy.onHit, u, u.x, u.z, { impactId: a.id });
+}
+
+/**
+ * A press while it is inside (tryCast asks it first): its own key lets it out at once, whoever the host is; anything
+ * else does nothing. Null when the champion is not inside anybody by itself.
  */
 export function possessPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean | null {
   if (u.possess?.phase !== "in") return null;
   const a = abilityIn(u);
   const host = possessedBy(ctx.state, u);
-  if (!a || !host || host.team !== u.team || slot !== u.possess.slot || ctx.state.phase !== "fight") return false;
-  burstOut(ctx, u, a, host.x, host.z, true);
+  if (!a || !host || slot !== u.possess.slot || ctx.state.phase !== "fight") return false;
+  quit(ctx, u, a, host);
   return true;
 }
 
@@ -160,9 +189,7 @@ function ride(ctx: Ctx, u: ChampionUnit, a: Possess): void {
   u.face = host.face;
   P.time -= ctx.dt;
   if (ctx.state.phase === "fight" && host.team === u.team && host.kind === "champion") applyStatuses(ctx, host, a.ally.status, { source: u });
-  if (P.time > 1e-9) return;
-  burstOut(ctx, u, a, host.x, host.z, true);
-  if (host.team !== u.team && ctx.state.phase === "fight") applyOnHit(ctx, host, a.enemy.onHit, u, u.x, u.z, { impactId: a.id });
+  if (P.time <= 1e-9) quit(ctx, u, a, host);
 }
 
 /** What ends a lunge or a slide out from outside (a shove, a stun, being put somewhere else). Inside nobody reaches it. */

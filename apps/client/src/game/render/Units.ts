@@ -1269,8 +1269,8 @@ function buildEfua(body: THREE.Object3D, mats: Mats): Rig {
 
 /**
  * Varga, a placeholder built in code until she has a concept and a model: a tall narrow figure in a garnet robe that
- * flares to the floor, a high collar open at the back, white hair to the waist, and a bowl of blood held out in her
- * right hand, which is what swings and glows. From above: the white hair, the collar's two points, the red bowl.
+ * flares to the floor, a high collar open at the back, white hair to the waist, and a big silver sickle with a red edge in
+ * her right hand, which is what swings. From above: the white hair, the collar's two points, the hook of the sickle.
  */
 function buildVarga(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
@@ -1297,9 +1297,13 @@ function buildVarga(body: THREE.Object3D, mats: Mats): Rig {
   body.add(arm);
   limb(arm, robe, V(0, 0, 0), V(0.14, -0.34, 0.18), 0.085, 0.12);
   limb(arm, skin, V(0.14, -0.34, 0.18), V(0.1, -0.24, 0.5), 0.05, 0.04);
-  const focus = V(0.1, -0.1, 0.6);
-  add(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), silver, focus.x, focus.y, focus.z, [0.17, 0.13, 0.17], arm);
-  add(G.sphere, basic(0xe0304c), focus.x, focus.y, focus.z, [0.14, 0.05, 0.14], arm);
+  // The sickle: a short haft out of the fist, and a hook lying flat ahead of her, its inner edge wet.
+  const focus = V(0.1, -0.24, 1.15);
+  limb(arm, lining, V(0.1, -0.24, 0.36), V(0.1, -0.24, 0.86), 0.035, 0.035);
+  for (const [r, tube, mat] of [[0.36, 0.045, silver], [0.315, 0.02, basic(0xe0304c)]] as const) {
+    const hook = add(new THREE.TorusGeometry(r, tube, 6, 20, Math.PI * 1.15), mat, -0.24, -0.24, 0.98, [1, 1, 0.5], arm);
+    hook.rotation.set(Math.PI / 2, 0, -0.35);
+  }
   return { arm, focus, swingAxis: "x" };
 }
 

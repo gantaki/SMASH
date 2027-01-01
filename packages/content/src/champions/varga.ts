@@ -1,5 +1,5 @@
 import { bat } from "../companions.ts";
-import type { Champion, GroundAoeAbility } from "../types.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 // Placeholders until she has a palette of her own (docs/champions/varga.md "Look").
@@ -7,97 +7,99 @@ const GARNET = "#d84a62";
 const PALLOR = "#ffd9d4";
 
 /**
- * A blood priestess: a support who takes blood off the enemy and gives it to her side. Every heal is paid for in the charges her hits
- * draw, and in her own health for what she is short of: kept in the fight she heals for nothing, out of it she heals
- * at her own cost. She slips into bodies, a foe's to shut it for a moment and a friend's to ride into the fight.
- * After Bloodline Champions' Blood Priest and Battlerite's Pestilus. Weak to whoever steps aside from her orbs, waits
- * her pact out and catches her after a lunge that met nobody.
+ * A blood priestess with a sickle: a melee support who takes blood off the enemy and gives it to her side. What she heals with is paid for in
+ * the charges her blows draw, and in her own health for what she is short of. She throws her blood at the enemy and
+ * theirs comes back through her friends; she slips into bodies, a foe's to shut it for a moment and a friend's to ride
+ * into the fight. After Bloodline Champions' Blood Priest and Battlerite's Pestilus. Weak to whoever keeps out of her reach,
+ * waits her pact out and catches her after a lunge that met nobody.
  */
 export const varga: Champion = {
   id: "varga",
   name: "Varga",
-  role: "Blood priestess · support",
-  blurb: "Draws blood from enemies and heals allies with it. Short of it, she pays with her own.",
+  role: "Blood priestess · melee support",
+  blurb: "Cuts blood from enemies and heals allies with it. Short of it, she pays with her own.",
   playable: true,
-  stats: { hp: 180, radius: 0.7 },
+  stats: { hp: 195, radius: 0.7 },
   color: GARNET,
   particles: [GARNET, PALLOR],
   companion: bat,
-  // Three hits make a heal free; one made with nothing costs her 15, more than most scratches are worth.
+  // Three blows make a Siphon free; one thrown with nothing costs her 15.
   blood: { max: 3, lasts: 8, price: 5 },
-  bot: { style: "ranged", keepRange: { min: 5, max: 8 } },
+  bot: { style: "melee", keepRange: { min: 0, max: 2.1 } },
   abilities: {
     primary: {
-      kind: "projectile",
-      id: "varga.orb",
-      name: "Blood Orb",
-      description: "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb gives her a charge of blood, {3} at most. They last {8 s} from the latest.",
+      kind: "cone",
+      id: "varga.sickle",
+      name: "Sickle",
+      description: "Swing ({2.8 m}): {11 damage}. Each enemy champion struck, or the orb, gives her a charge of blood, {3} at most. They last {8 s} from the latest.",
       details: [
         "The charges are seen over her health bar by everyone.",
         "A miss loses none of them. An enemy R gives none.",
         "On the enemy her *Bat* hangs on, it makes the *Bat* bite at once.",
       ],
-      icon: "bloodOrb",
+      icon: "sickle",
       cooldown: 0.35,
-      castTime: 0.35,
-      castMoveMultiplier: 0.1,
-      speed: 30,
-      range: 11,
-      radius: 0.42,
-      onHit: { damage: 10, drawsBlood: 1 },
+      castTime: 0.3,
+      castMoveMultiplier: 0.8,
+      range: 2.8,
+      halfAngleDeg: 50,
+      onHit: { damage: 11, drawsBlood: 1 },
       hurriesCompanion: true,
-      visual: { core: PALLOR, glow: GARNET, size: 0.17 },
-      cratePush: 1,
+      cratePush: 4,
       color: GARNET,
-      sfx: { fire: "wax_drop", hit: "wax_spat" },
+      sfx: { cast: "windup_swing", fire: "gaff_sweep", hit: "blade_hit" },
     },
-    secondary: withEx<GroundAoeAbility>(
+    secondary: withEx<ProjectileAbility>(
       {
-        kind: "groundAoe",
-        id: "varga.transfusion",
-        name: "Transfusion",
-        description: "Circle ({9 m}, radius {2.5 m}): heals the one of her side nearest its middle {18 health}, others {6 health}. Takes all her blood, and {5 health} for each charge short of {3}.",
+        kind: "projectile",
+        id: "varga.siphon",
+        name: "Siphon",
+        description: "Throws her blood ({9 m}): an ally it passes heals {8 health}, an enemy takes {16 damage}. Theirs flies back: each ally on its way and she heal {12 health}. Takes all her blood.",
         details: [
-          "She is one of her side: on herself it works too.",
-          "The price is paid as it goes off, whether it healed anybody or not. It never kills her.",
-          "Nearest is asked of those with health to get back.",
+          "For each charge short of {3} it takes {5 health} from her as it is thrown. It never kills her.",
+          "Out it ends on the first enemy. Back it comes to wherever she is, through walls, into a body she is in too.",
+          "An ally in line with the enemy is healed twice. Off an enemy R nothing flies back; off the orb it does.",
           "No heal goes above the heal cap: {40 health} over the lowest health of the round.",
         ],
-        icon: "transfusion",
-        // 18 to one every 4.5 s, the roster's support rhythm (Moonpollen's 18 every 5.5 s), and hers has a price.
-        cooldown: 4.5,
+        icon: "siphon",
+        // Her heal, and it has to be landed: out it is her blood (a little), back it is theirs (the most of it).
+        cooldown: 5,
         castTime: 0.45,
-        castMoveMultiplier: 0.6,
-        maxRange: 9,
-        radius: 2.5,
-        delay: 0,
-        onHit: { damage: 0 },
-        allies: { heal: 6, most: 18 },
+        castMoveMultiplier: 0.4,
+        speed: 32,
+        range: 9,
+        radius: 0.5,
+        onHit: { damage: 16 },
+        allyHeal: 8,
+        siphon: { heal: 12, speed: 18, radius: 0.9 },
         paysBlood: true,
-        color: PALLOR,
-        sfx: { cast: "windup_fire", fire: "sun_heal" },
+        visual: { core: PALLOR, glow: GARNET, size: 0.24, heavy: true },
+        cratePush: 4,
+        color: GARNET,
+        sfx: { cast: "windup_fire", fire: "wax_drop", hit: "wax_spat" },
       },
       {
-        id: "varga.transfusion.ex",
+        id: "varga.siphon.ex",
         name: "Blood Rite",
-        description: "As *Transfusion*, but it costs no blood and no health, and goes off {0.35 s} later: enemies inside take {16 damage}.",
-        details: ["The charges she holds stay with her, and each enemy champion it strikes gives one more."],
+        description: "As *Siphon*, but it costs no blood and no health, goes through up to {3} enemies, and the blood of each heals {18 health}.",
+        details: ["The charges she holds stay with her. The blood of two enemies heals the same ally twice."],
         paysBlood: false,
-        delay: 0.35,
-        onHit: { damage: 16, drawsBlood: 1 },
+        // (Through two and into the third.)
+        pierce: { count: 2, damageLoss: 0 },
+        siphon: { heal: 18, speed: 18, radius: 0.9 },
       },
     ),
     mobility: {
       kind: "possess",
       id: "varga.possession",
       name: "Possession",
-      description: "After {0.3 s} lunges {7 m} into the first champion met. Enemy: [stun] {0.6 s}, then {10 damage} as she bursts out ({5 m}). Ally: up to {1.5 s} inside, they have [guard] {40%}.",
+      description: "After {0.3 s} lunges {7 m} into the first champion met. Enemy: [stun] up to {0.6 s}, {10 damage} as she leaves. Ally: up to {1.5 s}, they have [guard] {40%}. Again: out at once, {5 m}.",
       details: [
-        "Inside nothing reaches her. She comes out toward the cursor; from an ally, Space lets her out sooner.",
-        "An ally takes her along wherever they go: a leap, a dash, a blink.",
-        "Her *Bat* can be entered like an ally, and flies on with her.",
+        "Inside nothing reaches her. An arrow shows where she would come out: toward the cursor.",
+        "The [stun] ends as she leaves. Leaving an enemy gives a charge of blood.",
+        "An ally takes her along wherever they go. Her *Bat* can be entered like an ally, and flies on with her.",
         "An enemy who cannot be held is only hurt. The orb is hurt and stops her.",
-        "Meeting nobody, it is a dash, and she can be hit all the way. The burst gives a charge of blood.",
+        "Meeting nobody, it is a dash, and she can be hit all the way.",
       ],
       icon: "possession",
       // A hold on the way-out button: dear, wound up in plain sight, and her whole body is the shot.
@@ -135,25 +137,25 @@ export const varga: Champion = {
       kind: "projectile",
       id: "varga.wound",
       name: "Open Wound",
-      description: "Shot ({10 m}): {8 damage}, [wound] {3 s}: whoever strikes it heals {25%} of the damage. *Knockback* {4 m} up close, down to a {weak} {1.5 m} at {8 m}.",
+      description: "Barb ({8 m}): {8 damage}, *Knockback* {3 m} toward her, and [wound] for {3 s}: whoever of her side strikes the enemy heals {25%} of the damage.",
       details: [
         "Every champion of her side heals off the [wound], each by their own hits.",
         "Burns, zones and wall slams heal nobody.",
-        "The distance is measured from where she fired.",
+        "It stops the enemy in front of her, never past her.",
       ],
       icon: "openWound",
       cooldown: 8.5,
       castTime: 0.4,
       castMoveMultiplier: 0.1,
       speed: 34,
-      range: 10,
+      range: 8,
       radius: 0.45,
-      // Bloodline Champions' Insects: a shove that wears off with the way, so that it is a peel and not a siege.
-      onHit: { damage: 8, status: [{ id: "wound", amount: 0.25, duration: 3 }], knockback: { distance: 4, duration: 0.3, falloff: { from: 2, to: 8, min: 1.5 } } },
-      visual: { core: PALLOR, glow: GARNET, size: 0.24, heavy: true },
-      cratePush: 8,
+      // A melee kit's way to bring a shooter within a swing or two, where the wound pays.
+      onHit: { damage: 8, status: [{ id: "wound", amount: 0.25, duration: 3 }], knockback: { distance: 3, duration: 0.25, toward: true } },
+      visual: { core: PALLOR, glow: GARNET, size: 0.2 },
+      cratePush: 4,
       color: GARNET,
-      sfx: { cast: "windup_swing", fire: "gaff_sweep", hit: "hunt_bleed" },
+      sfx: { cast: "windup_swing", fire: "rope_cast", hit: "hunt_bleed" },
     },
     companion: {
       kind: "companionCommand",

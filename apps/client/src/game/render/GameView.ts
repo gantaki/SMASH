@@ -807,6 +807,7 @@ export class GameView {
       if (u.kind === "champion" && !u.dead) this.motion.set(u.id, { vx: u.vx, vz: u.vz });
     }
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
+    for (const s of state.siphons) this.prev.set(s.id, { x: s.x, z: s.z, face: 0 });
     for (const o of state.obstacles) if (o.kind === "crate") this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
 
@@ -893,6 +894,7 @@ export class GameView {
       after.projectiles,
       (a, b) => a.owner === b.owner && a.abilityId === b.abilityId,
     );
+    glideList(before.siphons, after.siphons, (a, b) => a.owner === b.owner);
   }
 
   private decayDrift(realDt: number): void {
@@ -2072,6 +2074,19 @@ export class GameView {
         case "batHome": {
           p.emit(e.x, 1.4, e.z, { n: 16, spd: 2, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
           this.sound("sun_heal", e.x, e.z, 0.7, e.to, focus(e.to));
+          break;
+        }
+        case "siphon": {
+          // Blood torn out of whoever was struck: it sets out for her.
+          if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
+          p.emit(e.x, 1.2, e.z, { n: 18, spd: 3.2, vy: 1, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.4, size: 0.3 });
+          break;
+        }
+        case "siphonHome": {
+          const u = unit(e.owner);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.3, e.z, { n: 14, spd: 1.8, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
+          this.sound("sun_heal", e.x, e.z, 0.7, u.id, focus(u.id));
           break;
         }
         case "tide": {

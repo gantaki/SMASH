@@ -149,9 +149,9 @@ export const playbooks: Record<Exclude<ChampionId, "dummy">, Playbook> = {
   varga: {
     epithet: tKey("The Crimson Debt"),
     group: "support",
-    weakness: tKey("Step aside from her orbs: without blood her heals cost her health."),
-    pair: ["primary", "secondary", tKey("Land three orbs, then heal yourself or a friend for free.")],
-    advanced: ["mobility", "e", tKey("Ride into the fight inside a friend, step out behind the foe and wound them for your side.")],
+    weakness: tKey("Keep out of her sickle's reach: without blood her heal costs her health."),
+    pair: ["primary", "secondary", tKey("Cut three times, then throw Siphon through a friend at the foe for free.")],
+    advanced: ["mobility", "e", tKey("Slip into the foe, step out behind them and drag them with the barb into your side.")],
   },
   nagi: {
     epithet: tKey("The Scarlet Seamstress"),

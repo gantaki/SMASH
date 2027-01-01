@@ -181,14 +181,25 @@ const FOLLOW_UPS: Record<string, { has: (a: Ability) => boolean; check: (champio
       expect(hurt(state)).toBeGreaterThan(0);
     },
   },
-  // Blood off the orb as off a champion: a charge for whoever dealt it.
+  // Blood off the orb as off a champion: a charge for whoever dealt it (within a blade's reach of it).
   blood: {
-    has: (a) => (a.kind === "projectile" || a.kind === "groundAoe") && !!a.onHit.drawsBlood,
+    has: (a) => (a.kind === "projectile" || a.kind === "cone") && !!a.onHit.drawsBlood,
     check: (champion, slot, ex) => {
-      const { me, run, cast } = field(champion, { x: 0, z: 2 });
-      cast(slot, { x: 0, z: 2 }, ex);
+      const { me, run, cast } = field(champion, { x: 0, z: 3.8 });
+      cast(slot, { x: 0, z: 3.8 }, ex);
       run(1.5);
       expect(me.blood.charges).toBe(1);
+    },
+  },
+  // Blood flies back off the orb as off a champion, and heals whoever threw.
+  siphon: {
+    has: (a) => a.kind === "projectile" && !!a.siphon,
+    check: (champion, slot, ex) => {
+      const { me, events, run, cast } = field(champion, { x: 0, z: 2 });
+      cast(slot, { x: 0, z: 2 }, ex);
+      run(2);
+      expect(events.some((e) => e.t === "siphon" && e.owner === me.id)).toBe(true);
+      expect(events.some((e) => e.t === "siphonHome" && e.owner === me.id)).toBe(true);
     },
   },
   // A burst where it struck the orb: the enemy beside it is caught.

@@ -66,7 +66,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `gulp` | Everything in the cone is inside the caster for up to `hold`: champions friend and foe, crates, barrels, the orb. He swells, is unstoppable, and of his buttons only those in `usable` work. Each tick enemies inside take `enemyTick`, allies get `allyTick`; a lit barrel burns on and, burnt down, blows up where he stands and lets everything out. The button again, or the time, spits everything out ahead, each its own way at random in the cone (one slice of it each): enemies thrown (`release`), allies landing in it (`allyRelease`), crates flying, the orb set down; `cough` damage taken lets everything out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval`, `usable` | Big Gulp |
 | `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
-| `possess` | A lunge into a body ("Into a body" below): up to `range` toward the cursor; the first champion in the way, or its caster's own `bat` (`intoCompanion`), is its host. An enemy is stunned for `enemy.hold` and takes `enemy.onHit` as the caster bursts out; a friend has `ally.status` for up to `ally.time`. A mobility. | The path, to the cursor | `range`, `duration`, `enemy`, `ally`, `out` | Possession |
+| `possess` | A lunge into a body ("Into a body" below): up to `range` toward the cursor; the first champion in the way, or its caster's own `bat` (`intoCompanion`), is its host. An enemy is stunned while the caster is inside, `enemy.hold` at most, and takes `enemy.onHit` as the caster bursts out; a friend has `ally.status` for up to `ally.time`. A mobility. | The path, to the cursor | `range`, `duration`, `enemy`, `ally`, `out` | Possession |
 | `tide` | A wave out to `radius` in `duration`, striking each enemy once as it reaches them; `ebb.after` later it flows back: those struck and still inside take `ebb.onHit` (a tug to the middle), and its side inside heals `ebb.heal` and `ebb.perEnemy` more for each enemy champion struck. It stays where it was cast. | Its circle round the caster | `radius`, `duration`, `ebb` | Red Tide |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
 | `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
@@ -112,7 +112,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `pull` | Drags the target to `stopDistance` from the source. A pull does not slam, unless `slamsIntoCompanion`: a drag that runs into the puller's own companion lying as cover is a slam there. | Harpoon, Gaff's combo |
 | `prolongs` | A status the target already has runs longer, never past its first length. | Fire Bolt |
 | `cutsCooldown` | Off an enemy champion, the dealer waits less for one of its buttons; `byCompanion`: more within `radius` of its own companion. | Cleave |
-| `drawsBlood` | Off an enemy champion or the orb, gives its dealer this many charges of blood ("Blood" below). | Blood Orb |
+| `drawsBlood` | Off an enemy champion or the orb, gives its dealer this many charges of blood ("Blood" below). | Sickle |
 | `delaysCooldowns` | The target's running cooldowns on RMB, Space, Q and E are this many seconds longer; a ready button stays ready. | Note |
 | `healsCaster` | Off an enemy champion or the orb, heals the dealer (the heal cap holds it). | Tongue, Fang |
 | `wakeDamage` | Replaces base damage on a champion still asleep from the caster's own ability. Resolve one hit before waking them. | Phalena’s Mothdust |
@@ -126,8 +126,8 @@ What a designer adds to a kind, rather than a kind of its own.
 |---|---|---|
 | `uses` (`AbilityCommon`) | Charges: the button holds this many presses, and its `cooldown` is the time one takes to come back, one after another. Ready while a charge is left; the slot shows them as pips. An EX spends the same charges. | — |
 | `allies` (`GroundAoeAbility`) | The circle heals allied champions inside it, the caster included, and puts these statuses on them, as it strikes the enemies. `feedsCompanion`: it also feeds the caster's lantern inside, as that many Mothdust through it would. | Moonpollen |
-| `paysBlood` (`GroundAoeAbility`) | Paid for in blood as it goes off: every charge its caster holds, and `Champion.blood.price` health for each one short of `max` ("Blood" below). | Transfusion |
-| `allies.most` (`GroundAoeAbility`) | The one nearest the middle with health to get back is healed this much in place of `heal`. | Transfusion |
+| `paysBlood` (`ProjectileAbility`) | Paid for in blood as it is fired: every charge its caster holds, and `Champion.blood.price` health for each one short of `max` ("Blood" below). | Siphon |
+| `siphon` (`ProjectileAbility`) | Off each enemy champion it strikes, or the orb, blood flies back to the caster wherever they are, through walls, at `speed`: each allied champion it passes within `radius` heals `heal`, and so does the caster as it arrives, inside a body too (`MatchState.siphons`, `packages/sim/src/siphon.ts`). Lost when the caster falls. | Siphon |
 | `spendsLight` (`GroundAoeAbility`) | At impact, consume all charges from the caster’s hanging lantern overlapping the circle. Each charge adds this much damage to the blast. The lantern remains at base light. | Moonburst |
 | `cloud` (`GroundAoeAbility`) | It hangs as a cloud for `duration` once it has gone off: whoever comes into it gets what it gave those inside, once each (an allied champion `allies`, an enemy `onHit`, the orb as an enemy), and keeps it when they step out (`MatchState.clouds`, the `cloudTouch` event). | Moonpollen |
 | `target` (`BuffAbility`) | No area: the buff goes at once on the allied champion nearest the cursor within `range`, or on the caster when nobody is nearer (`allyNearCursor` in `state.ts`, the same pick as Rosmar's ride). | Allegro |
@@ -180,11 +180,13 @@ follows it down. Everyone sees the charges, as drops over the health bar.
 
 ### Into a body
 
-A `possess` (Varga's Possession; `packages/sim/src/possess.ts`, [ADR 0068](adr/0068-a-champion-inside-another-by-its-own-lunge.md))
+A `possess` (Varga's Possession; `packages/sim/src/possess.ts`, [ADR 0071](adr/0071-a-champion-inside-another-by-its-own-lunge.md))
 is a lunge in plain sight: it can be struck, shoved off its way or stopped by what is solid. Once in, the champion is **inside**, as
 in a mouth: nothing reaches it, and it goes wherever its host goes. Its host dead, swallowed or hidden, it is out where
 the host was. An enemy who cannot be held (`unstoppable`) is only struck; what stops a blow from in front stops the
-lunge. Out, it slides toward the cursor past bodies, never through a wall.
+lunge. The same key lets it out of anybody at once, an enemy included (`secondPressOf`): the stun it came with ends there.
+Out, it slides toward the cursor past bodies, never through a wall. Its own side sees the way out as an arrow from the
+first moment (`possessExit`); the enemy sees only the ring round the host.
 
 ### A spirit that hangs or sits
 

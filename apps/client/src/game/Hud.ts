@@ -76,8 +76,8 @@ interface Frame {
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** A button that draws blood (OnHit.drawsBlood) or is paid for with it (GroundAoeAbility.paysBlood): it shows the charges held. */
-const drawsOrPays = (a: Ability): boolean => (a.kind === "projectile" && !!a.onHit.drawsBlood) || (a.kind === "groundAoe" && !!a.paysBlood);
+/** A button that draws blood (OnHit.drawsBlood) or is paid for with it (ProjectileAbility.paysBlood): it shows the charges held. */
+const drawsOrPays = (a: Ability): boolean => (a.kind === "cone" && !!a.onHit.drawsBlood) || (a.kind === "projectile" && !!a.paysBlood);
 
 export class Hud {
   private readonly frames: Frame[] = [];

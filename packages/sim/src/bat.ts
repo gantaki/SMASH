@@ -1,12 +1,12 @@
 // A bat (the `bat` command: Varga's). It hunts an enemy near where it was sent, bites it a few times, and carries what it
 // drank to the one of its side its owner points at. Nothing shoves or holds it meanwhile; it can be struck and killed.
 
-import { getChampion, type CompanionCommand } from "@smash/content";
-import { applyOnHit, heal, type Target } from "./combat.ts";
+import type { CompanionCommand } from "@smash/content";
+import { applyOnHit, heal } from "./combat.ts";
 import { leave } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { allyNearCursor, championById, champions, companionOf, kitAbility, onField, type ChampionUnit, type CompanionUnit, type MatchState } from "./state.ts";
+import { allyNearCursor, championById, champions, companionOf, onField, type ChampionUnit, type CompanionUnit, type MatchState } from "./state.ts";
 import { visibleTo } from "./vision.ts";
 
 type BatCommand = Extract<CompanionCommand, { kind: "bat" }>;
@@ -94,12 +94,8 @@ export function updateBat(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: 
   if ((c.sips ?? 0) >= cmd.bites) carry(ctx, c, owner);
 }
 
-/** A shot of `owner`'s with ProjectileAbility.hurriesCompanion landed on `target`: a bat hanging on it bites at once. */
-export function hurryBat(state: MatchState, owner: ChampionUnit, target: Target, abilityId: string | null): void {
-  if (target === "orb" || !abilityId || getChampion(owner.champion).companion?.command.kind !== "bat") return;
-  const a = kitAbility(owner, "primary");
+/** A blow of `owner`'s with ConeAbility.hurriesCompanion struck these (ids): a bat hanging on one of them bites at once. */
+export function hurryBat(state: MatchState, owner: ChampionUnit, struck: readonly number[]): void {
   const c = companionOf(state, owner);
-  if (a?.kind !== "projectile" || !a.hurriesCompanion || a.id !== abilityId || !c || c.dead || c.mode !== "hunt" || c.target !== target.id) return;
-  c.attackTimer = 0;
+  if (c && !c.dead && c.mode === "hunt" && struck.includes(c.target)) c.attackTimer = 0;
 }
-

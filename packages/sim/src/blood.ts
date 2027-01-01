@@ -16,7 +16,7 @@ export function drawBlood(ctx: Ctx, u: ChampionUnit, n: number): void {
 }
 
 /**
- * Something is paid for in blood (GroundAoeAbility.paysBlood): every charge goes, and `price` health for each it was
+ * Something is paid for in blood (ProjectileAbility.paysBlood): every charge goes, and `price` health for each it was
  * short of the full count. Health given up is no damage (nobody dealt it, no shield takes it), but the heal cap follows it
  * down as it follows any loss. The last of it is never taken.
  */

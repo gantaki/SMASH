@@ -389,8 +389,8 @@ export interface ChampionUnit extends UnitBase {
    * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
    */
   hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
-  /** A lunge into a body (PossessAbility, possess.ts): flying at it, inside it (`inside` is the host), or sliding out; `time` left of `total`. `friend`: its host is of its own side, and its key lets it out. */
-  possess: { slot: AbilitySlot; phase: "lunge" | "in" | "out"; vx: number; vz: number; time: number; total: number; friend?: boolean } | null;
+  /** A lunge into a body (PossessAbility, possess.ts): flying at it, inside it (`inside` is the host), or sliding out; `time` left of `total`. */
+  possess: { slot: AbilitySlot; phase: "lunge" | "in" | "out"; vx: number; vz: number; time: number; total: number } | null;
   /** The charges of blood it holds (Champion.blood, blood.ts) and the seconds before they are gone. */
   blood: { charges: number; time: number };
   /**
@@ -636,6 +636,17 @@ export interface Trap {
   duration: number;
   revealRange: number;
   onHit: OnHit;
+  abilityId: string;
+}
+
+/** Blood flying back to `owner` (ProjectileAbility.siphon); `healed`: the friends it has passed. */
+export interface Siphon {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  healed: number[];
   abilityId: string;
 }
 
@@ -1260,6 +1271,8 @@ export interface MatchState {
   domes: SlowDome[];
   /** Waves out and back (TideAbility, tide.ts). */
   tides: Tide[];
+  /** Blood on its way back to whoever drew it (siphon.ts). */
+  siphons: Siphon[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -1581,6 +1594,7 @@ export function createMatch(config: MatchConfig): MatchState {
     folds: [],
     domes: [],
     tides: [],
+    siphons: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyAttacks: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1644,6 +1658,7 @@ export function startRound(state: MatchState): void {
   state.folds = [];
   state.domes = [];
   state.tides = [];
+  state.siphons = [];
   for (const o of state.obstacles) {
     delete o.padFlight;
     o.alive = true;

@@ -1,19 +1,20 @@
-// Varga, the blood priestess (docs/champions/varga.md): charges drawn by her hits and heals paid for with them, a lunge
+// Varga, the blood priestess (docs/champions/varga.md): charges drawn by her sickle, blood thrown and drawn back, a lunge
 // into a foe, a friend or her bat, a pact that turns blows back, a wound her side drinks from, a bat, a wave out and back.
 import { describe, expect, it } from "vitest";
 import { bat, rules, varga, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, secondPressOf, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, possessExit, secondPressOf, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { hurt, knock } from "./combat.ts";
 import { applyStatus, statusOf } from "./status.ts";
 
-const { primary: orb, secondary: heal, mobility: lunge, q: pact, e: wound, ultimate: tide } = varga.abilities;
+const { primary: sickle, secondary: siphon, mobility: lunge, q: pact, e: wound, ultimate: tide } = varga.abilities;
 const hunt = bat.command;
 const blood = varga.blood!;
-if (orb?.kind !== "projectile" || heal?.kind !== "groundAoe" || heal.allies?.most === undefined || heal.ex?.kind !== "groundAoe" || lunge?.kind !== "possess" || pact?.kind !== "buff" || wound?.kind !== "projectile" || tide?.kind !== "tide" || hunt.kind !== "bat")
+if (sickle?.kind !== "cone" || siphon?.kind !== "projectile" || !siphon.siphon || !siphon.allyHeal || siphon.ex?.kind !== "projectile" || !siphon.ex.siphon || lunge?.kind !== "possess" || pact?.kind !== "buff" || wound?.kind !== "projectile" || tide?.kind !== "tide" || hunt.kind !== "bat")
   throw new Error("Varga's kit changed shape");
-const most = heal.allies.most;
+const back = siphon.siphon;
+const rite = siphon.ex;
 
 interface Scene {
   state: MatchState;
@@ -74,30 +75,28 @@ const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter(
 const healOf = (ev: SimEvent[], u: { id: number }) => of(ev, "heal").filter((e) => e.unit === u.id).reduce((n, e) => n + e.amount, 0);
 
 describe("blood", () => {
-  it("comes with each hit, up to three, is not lost by a miss, and runs out together", () => {
+  it("comes with each cut, up to three, is not lost by a miss, and runs out together", () => {
     const s = scene();
+    place(s.b, -5, 4.5);
     for (let i = 1; i <= 4; i++) {
-      s.press(0, "primary", 0, 4.5);
-      s.run(0.8);
+      s.press(0, "primary", -5, 4.5);
+      s.run(0.7);
       expect(s.a.blood.charges).toBe(Math.min(i, blood.max));
     }
     s.press(0, "primary", -7, 9);
-    s.run(1);
+    s.run(0.8);
     expect(s.a.blood.charges).toBe(blood.max);
     s.run(blood.lasts);
     expect(s.a.blood.charges).toBe(0);
   });
 
-  it("makes a heal free when full, and is paid for in health for each charge short", () => {
+  it("makes Siphon free when full, and is paid for in health for each charge short", () => {
     for (const charges of [0, 1, 3]) {
       const s = scene();
-      hurt(ctxOf(s.state), s.ally, 30, s.b);
-      place(s.ally, -3, 4.5);
       s.a.blood = { charges, time: 8 };
       const before = s.a.hp;
-      s.press(0, "secondary", -3, 4.5);
+      s.press(0, "secondary", -7, 12);
       const ev = s.run(0.6);
-      expect(healOf(ev, s.ally)).toBe(most);
       expect(before - s.a.hp).toBe((blood.max - charges) * blood.price);
       expect(s.a.blood.charges).toBe(0);
       expect(damageTo(ev, s.a)).toBe(0);
@@ -108,7 +107,7 @@ describe("blood", () => {
     const s = scene();
     s.a.hp = 6;
     s.a.healCap = 46;
-    s.press(0, "secondary", 3, 4.5);
+    s.press(0, "secondary", -7, 12);
     s.run(0.6);
     expect(s.a.dead).toBe(false);
     expect(s.a.hp).toBe(1);
@@ -116,39 +115,75 @@ describe("blood", () => {
   });
 });
 
-describe("Transfusion", () => {
-  it("gives the most to the one nearest the middle who can take it, the rest a little", () => {
-    const s = scene();
-    place(s.a, -4, 4.5);
-    place(s.ally, -2.6, 4.5);
-    hurt(ctxOf(s.state), s.ally, 30, s.b);
-    hurt(ctxOf(s.state), s.a, 30, s.b);
+describe("Siphon", () => {
+  const hurtBoth = (s: Scene) => {
+    for (const u of [s.a, s.ally]) hurt(ctxOf(s.state), u, 35, s.b);
     s.a.blood = { charges: blood.max, time: 8 };
-    s.press(0, "secondary", -2.6, 4.5);
-    const ev = s.run(0.6);
-    expect(healOf(ev, s.ally)).toBe(most);
-    expect(healOf(ev, s.a)).toBe(heal.allies!.heal);
-    const t = scene();
-    place(t.a, -4, 4.5);
-    place(t.ally, -2.6, 4.5);
-    hurt(ctxOf(t.state), t.a, 30, t.b);
-    t.a.blood = { charges: blood.max, time: 8 };
-    t.press(0, "secondary", -2.6, 4.5);
-    expect(healOf(t.run(0.6), t.a)).toBe(most);
+  };
+  it("heals a friend on its way out, and again with the enemy's blood on its way back to her", () => {
+    const s = scene();
+    place(s.ally, -4, 4.5);
+    place(s.b, -1, 4.5);
+    hurtBoth(s);
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(1.6);
+    expect(damageTo(ev, s.b)).toBe(siphon.onHit.damage);
+    expect(healOf(ev, s.ally)).toBe(siphon.allyHeal! + back.heal);
+    expect(healOf(ev, s.a)).toBe(back.heal);
+    expect(s.state.siphons).toHaveLength(0);
   });
 
-  it("as Blood Rite costs nothing of it, strikes the enemies inside and keeps the charges", () => {
+  it("that meets no enemy brings nothing back", () => {
+    const s = scene();
+    place(s.ally, -4, 4.5);
+    hurtBoth(s);
+    place(s.b, 6, -8);
+    s.press(0, "secondary", 0, 4.5);
+    const ev = s.run(1.6);
+    expect(healOf(ev, s.ally)).toBe(siphon.allyHeal);
+    expect(healOf(ev, s.a)).toBe(0);
+  });
+
+  it("finds her where she has gone, and heals who stands on that way", () => {
+    const s = scene();
+    place(s.b, 0, 4.5);
+    place(s.ally, -3, 7.5);
+    hurtBoth(s);
+    s.press(0, "secondary", 0, 4.5);
+    while (!s.state.siphons.length) s.run(TICK_DT);
+    place(s.a, -6, 10.5);
+    const ev = s.run(1);
+    expect(healOf(ev, s.ally)).toBe(back.heal);
+    expect(healOf(ev, s.a)).toBe(back.heal);
+  });
+
+  it("is lost when she falls", () => {
+    const s = scene();
+    place(s.ally, -3.5, 4.5);
+    hurtBoth(s);
+    s.press(0, "secondary", 0, 4.5);
+    while (!s.state.siphons.length) s.run(TICK_DT);
+    const before = s.ally.hp;
+    hurt(ctxOf(s.state), s.a, 999, s.b);
+    s.run(1);
+    expect(s.ally.hp).toBe(before);
+    expect(s.state.siphons).toHaveLength(0);
+  });
+
+  it("as Blood Rite costs nothing, goes through enemies and brings back the blood of each", () => {
     const s = scene();
     place(s.b, -4, 4.5);
-    hurt(ctxOf(s.state), s.a, 30, s.b);
+    place(s.other, -1.5, 4.5);
+    hurt(ctxOf(s.state), s.a, 39, s.b);
     s.a.energy = rules.energy.exCost;
     s.a.blood = { charges: 1, time: 8 };
     const before = s.a.hp;
-    s.press(0, "secondary", -5.5, 4.5, true);
-    const ev = s.run(1);
-    expect(damageTo(ev, s.b)).toBe(heal.ex!.kind === "groundAoe" ? heal.ex!.onHit.damage : -1);
-    expect(s.a.hp).toBe(before + most);
-    expect(s.a.blood.charges).toBe(2);
+    s.press(0, "secondary", 0, 4.5, true);
+    const ev = s.run(1.6);
+    expect(damageTo(ev, s.b)).toBe(siphon.onHit.damage);
+    expect(damageTo(ev, s.other)).toBe(siphon.onHit.damage);
+    expect(s.a.hp).toBe(before + 2 * rite.siphon!.heal);
+    expect(s.a.blood.charges).toBe(1);
   });
 });
 
@@ -164,7 +199,7 @@ describe("Possession", () => {
     go(s, 0);
     expect(s.a.inside).toBe(s.b.id);
     expect(hasStatus(s.b, "stun")).toBe(true);
-    expect(secondPressOf(s.a)).toBeNull();
+    expect(secondPressOf(s.a)?.slot).toBe("mobility");
     // Nothing reaches her in there, and she goes where they go.
     expect(hurt(ctxOf(s.state), s.a, 20, s.b)).toBe(false);
     s.inputs[0]!.aim = { x: 3, z: 4.5 };
@@ -174,6 +209,37 @@ describe("Possession", () => {
     expect(s.a.x).toBeCloseTo(-3 + lunge.out.distance, 0);
     expect(s.a.blood.charges).toBe(1);
     expect(hasStatus(s.b, "stun")).toBe(false);
+  });
+
+  it("lets her out of an enemy at once at her key: the hold ends there, and the arrow told where", () => {
+    const s = scene();
+    place(s.b, -3, 4.5);
+    go(s, 0);
+    expect(s.a.inside).toBe(s.b.id);
+    s.inputs[0]!.aim = { x: -9, z: 4.5 };
+    s.run(TICK_DT);
+    const way = possessExit(s.state, s.a)!;
+    expect(way.nx).toBeCloseTo(-1);
+    expect(way.run).toBeCloseTo(lunge.out.distance, 1);
+    expect(s.a.possess!.time).toBeGreaterThan(0.2);
+    s.press(0, "mobility", -9, 4.5);
+    const ev = s.run(2 * TICK_DT);
+    expect(s.a.inside).toBe(-1);
+    expect(damageTo(ev, s.b)).toBe(lunge.enemy.onHit.damage);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    s.run(lunge.out.duration + 0.05);
+    expect(s.a.x).toBeCloseTo(way.x + way.nx * way.run, 1);
+    expect(possessExit(s.state, s.a)).toBeUndefined();
+  });
+
+  it("leaves a longer stun of somebody else's on them", () => {
+    const s = scene();
+    place(s.b, -3, 4.5);
+    go(s, 0);
+    applyStatus(ctxOf(s.state), s.b, { id: "stun", duration: 2 }, { source: s.ally });
+    s.press(0, "mobility", -9, 4.5);
+    s.run(0.1);
+    expect(hasStatus(s.b, "stun")).toBe(true);
   });
 
   it("rides in a friend, who is guarded and takes her along, until her key or the time lets her out", () => {
@@ -280,16 +346,19 @@ describe("Blood Pact", () => {
 });
 
 describe("Open Wound", () => {
-  it("heals whoever strikes it, and shoves less the further it flew", () => {
-    const shove = (x: number) => {
+  it("tugs the enemy toward her, no further than up against her", () => {
+    const tug = (x: number) => {
       const s = scene();
       place(s.b, x, 4.5);
       s.press(0, "e", x, 4.5);
       s.run(1.1);
-      return s.b.x - x;
+      return s.b.x;
     };
-    expect(shove(-5.3)).toBeGreaterThan(3.5);
-    expect(shove(1.5)).toBeLessThan(2);
+    expect(tug(-0.5)).toBeCloseTo(-0.5 - wound.onHit.knockback!.distance, 0);
+    expect(tug(-5)).toBeGreaterThan(-5.7);
+  });
+
+  it("heals whoever strikes it", () => {
     const s = scene();
     applyStatus(ctxOf(s.state), s.b, { id: "wound", amount: 0.25, duration: 3 }, { source: s.a });
     hurt(ctxOf(s.state), s.ally, 30, s.b);
@@ -334,13 +403,14 @@ describe("Bat", () => {
     expect(t.pet.dead).toBe(true);
   });
 
-  it("bites at once when her orb strikes its prey", () => {
+  it("bites at once when her sickle strikes its prey", () => {
     const s = scene();
-    send(s, 0);
+    place(s.b, -4.6, 4.5);
+    send(s, -4.6);
     while (!(s.pet.sips ?? 0)) s.run(TICK_DT);
     s.pet.attackTimer = 0.6;
-    s.press(0, "primary", 0, 4.5);
-    s.run(0.35 + 0.3);
+    s.press(0, "primary", -4.6, 4.5);
+    s.run(sickle.castTime! + 0.05);
     expect(s.pet.sips).toBeGreaterThanOrEqual(2);
   });
 

@@ -218,7 +218,7 @@ export type SimEvent =
   | { t: "bleedStep"; unit: number }
   /** A champion drew blood (OnHit.drawsBlood): `charges` held now. */
   | { t: "blood"; unit: number; charges: number; x: number; z: number }
-  /** Something was paid for in blood (GroundAoeAbility.paysBlood): the charges spent, and the health for those it was short of. */
+  /** Something was paid for in blood (ProjectileAbility.paysBlood): the charges spent, and the health for those it was short of. */
   | { t: "bloodPaid"; unit: number; charges: number; health: number; x: number; z: number }
   /** A blood pact (status `pact`) on `unit` turned a share of a blow back on `to`, for the champion `by`. */
   | { t: "pactTurn"; unit: number; to: number; by: number; x: number; z: number }
@@ -229,6 +229,9 @@ export type SimEvent =
   | { t: "batHunt"; unit: number; target: number; x: number; z: number }
   | { t: "batCarry"; unit: number; to: number; x: number; z: number }
   | { t: "batHome"; unit: number; to: number; healed: number; x: number; z: number }
+  /** Blood sets out from `from` (-1 the orb) back to `owner` (ProjectileAbility.siphon), and has come home. */
+  | { t: "siphon"; id: number; owner: number; from: number; x: number; z: number; abilityId: string }
+  | { t: "siphonHome"; id: number; owner: number; x: number; z: number }
   /** A wave runs out from (x, z), or flows `back` (TideAbility). */
   | { t: "tide"; owner: number; x: number; z: number; radius: number; back: boolean; abilityId: string }
   /** A trap was set (TrapAbility): in plain sight until it arms. */

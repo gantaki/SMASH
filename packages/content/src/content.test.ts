@@ -660,8 +660,6 @@ describe("champion content", () => {
               expect(a.delay, a.id).toBe(0);
               continue;
             }
-            // Nor is there anything to step out of in a circle that does nothing at all to an enemy (Transfusion).
-            if (a.onHit.damage === 0 && Object.keys(a.onHit).length === 1) continue;
             // Unravel's delay ends at launch. The first needle reaches mid-path halfway through its flight.
             const travel = a.unravel?.travel ?? 0;
             expect(cast + a.delay + travel / 2, a.id).toBeGreaterThan(REACTION * 2);

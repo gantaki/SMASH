@@ -555,8 +555,14 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /** Every shot is a fan (or a ring) of projectiles instead of one. */
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
-  /** A hit on the enemy its caster's bat hangs on makes the bat bite at once (the `bat` command). */
-  hurriesCompanion?: boolean;
+  /** As it is fired the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
+  paysBlood?: boolean;
+  /**
+   * Off each enemy champion it strikes (or the orb) blood flies back to the caster wherever they are, at `speed`, through walls:
+   * every allied champion it passes within `radius` heals `heal`, once each, and so does the caster as it arrives.
+   * The caster gone from the fight, it is lost.
+   */
+  siphon?: { heal: number; speed: number; radius: number };
   /**
    * The shot passes through an allied champion (never its own caster) and puts these statuses on it, once a shot (once
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
@@ -659,8 +665,6 @@ export interface GroundAoeAbility extends AbilityCommon {
     /** Instant ally-only bloom. A full hold heals more, in the larger circle. */
     bloom?: ChargeSpec & { heal: number; radius: number; shield: number; duration: number };
     heal: number;
-    /** The one nearest the middle with health to get back is healed by this much instead. */
-    most?: number;
     status?: readonly StatusSpec[];
     /**
      * It also feeds the caster's lantern if the lantern hangs inside when it goes off: as this many Mothdust through it
@@ -676,8 +680,6 @@ export interface GroundAoeAbility extends AbilityCommon {
    * an enemy `onHit`. What they got stays with them when they step out.
    */
   cloud?: { duration: number };
-  /** As it goes off the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
-  paysBlood?: boolean;
   /** Bonus when the blast hits the enemy carrying the caster's Spirit: cuts `slots` cooldowns and grants energy. */
   spiritResonance?: { slots: readonly AbilitySlot[]; cutCooldown: number; energy?: number };
 }
@@ -711,6 +713,8 @@ export interface ConeAbility extends AbilityCommon {
    * there for the time it had left.
    */
   blowsCompanion?: number;
+  /** A hit on the enemy its caster's bat hangs on makes the bat bite at once (the `bat` command). */
+  hurriesCompanion?: boolean;
   /**
    * The caster's own companion standing as cover in the cone (the `jar` command) is thrown over the caster, the way
    * the caster faces turned round: its command's `toss`.
@@ -1551,13 +1555,13 @@ export interface SlowDomeAbility extends AbilityCommon {
 }
 
 /**
- * A lunge into a body (Battlerite's Infest, Bloodline Champions' Possession; ADR 0068). After the wind-up the caster
+ * A lunge into a body (Battlerite's Infest, Bloodline Champions' Possession; ADR 0071). After the wind-up the caster
  * lunges up to `range` in `duration` seconds, no further than the cursor; it stops at what is solid. The first champion in
  * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
- * - An enemy: stunned for `enemy.hold` while the caster is inside. Then the caster bursts out toward the cursor and the
- *   host takes `enemy.onHit`. One that cannot be held (unstoppable) takes that at once and is not entered.
- * - Its own side: inside for up to `ally.time`, out at the same key; an allied champion has `ally.status` meanwhile.
- * Out, it slides up to `out.distance` toward the cursor in `out.duration`, past bodies, not through walls. Its host gone
+ * - An enemy: stunned while the caster is inside, `enemy.hold` at most. As the caster bursts out the host takes
+ *   `enemy.onHit`. One that cannot be held (unstoppable) takes that at once and is not entered.
+ * - Its own side: inside for up to `ally.time`; an allied champion has `ally.status` meanwhile.
+ * The same key again lets the caster out of either at once. Out, it slides up to `out.distance` toward the cursor in `out.duration`, past bodies, not through walls. Its host gone
  * from the field (dead, swallowed), it is out where the host was.
  * The orb is no host: it takes `enemy.onHit` and ends the lunge.
  */
@@ -2038,7 +2042,7 @@ export interface BarbsSpec {
 
 /**
  * Blood (Varga; after Bloodline Champions' Blood Priest). A hit that draws it (OnHit.drawsBlood) gives its dealer charges, `max`
- * at most; they are all gone `lasts` seconds after the last one came. What is paid for in blood (GroundAoeAbility.paysBlood)
+ * at most; they are all gone `lasts` seconds after the last one came. What is paid for in blood (ProjectileAbility.paysBlood)
  * spends them all, and takes `price` health for each one short of `max`: never the last of it. Everyone sees them.
  */
 export interface BloodSpec {

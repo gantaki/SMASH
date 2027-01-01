@@ -9,7 +9,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, possessedBy, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, possessExit, possessedBy, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -20,6 +20,10 @@ const STAKE_MARK = 0.35;
 const FLIGHT_Y = 1.15;
 /** The ring round a body with somebody inside (m). */
 const POSSESSED_RING = 1.25;
+/** The arrow of the way out of a body is never shorter than this (m): with the cursor on the host it still says which way. */
+const EXIT_MIN = 1.2;
+/** How big the blood flying back is drawn (m). */
+const SIPHON_SIZE = 0.3;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { characterModel, modelAnim, propModel } from "./characters.ts";
@@ -334,6 +338,10 @@ export class Fx {
   private readonly domes = new Map<number, AreaView>();
   /** Champions with somebody inside them (PossessAbility), by the id of whoever is in there: a ring at their feet, closing with the time. */
   private readonly possessed = new Map<number, AreaView>();
+  /** The way out of a body, for her own side: where she comes out if she leaves now, by the id of whoever is in there. */
+  private readonly exits = new Map<number, StripView>();
+  /** Blood on its way back to whoever drew it (ProjectileAbility.siphon). */
+  private readonly siphons = new Map<number, { group: THREE.Group }>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
   private readonly forks = new Map<number, AreaView>();
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
@@ -2161,6 +2169,48 @@ export class Fx {
       v.fill?.scale.setScalar(Math.max(0.01, POSSESSED_RING * Math.max(0, u.possess.time / u.possess.total)));
     }
     this.prune(this.possessed, seen);
+    // And the way out, from the first moment: an arrow from the host toward the cursor, as far as she would slide. Her own
+    // side's alone: the enemy is not told where she will come out.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || u.team !== this.viewerTeam) continue;
+      const host = possessedBy(state, u);
+      const way = host && possessExit(state, u);
+      if (!host || !way) continue;
+      seen.add(u.id);
+      let v = this.exits.get(u.id);
+      if (!v) this.exits.set(u.id, (v = this.voiced(this.makeStrip(u.team, getChampion(u.champion).color, u.radius * 1.4, { head: true }), u.team, u.id)));
+      const q = pos(host);
+      v.group.position.set(q.x + way.x - host.x, 0.05, q.z + way.z - host.z);
+      v.group.rotation.y = Math.atan2(way.nx, way.nz);
+      this.setLane(v, Math.max(EXIT_MIN, way.run));
+      v.fill.scale.z = Math.max(0.01, 1 - u.possess!.time / u.possess!.total);
+    }
+    this.prune(this.exits, seen);
+
+    // Blood flying back to whoever drew it: a dark drop in a pale one, drops falling off it all the way. Seen where the
+    // floor under it is.
+    seen.clear();
+    for (const f of state.siphons) {
+      if (f.team !== this.viewerTeam && !(this.seenAt?.(state, f.owner, f.x, f.z) ?? true)) continue;
+      seen.add(f.id);
+      const hex = abilityById(f.abilityId)?.color ?? "#d84a62";
+      let v = this.siphons.get(f.id);
+      if (!v) {
+        const group = new THREE.Group();
+        const glow = new THREE.Mesh(G.sphere, basic(hex, 0.55));
+        glow.scale.setScalar(SIPHON_SIZE);
+        const core = new THREE.Mesh(G.sphere, basic("#ffd9d4", 0.95));
+        core.scale.setScalar(SIPHON_SIZE * 0.5);
+        group.add(glow, core);
+        this.group.add(group);
+        this.siphons.set(f.id, (v = { group }));
+      }
+      const q = pos(f);
+      v.group.position.set(q.x, FLIGHT_Y, q.z);
+      this.particles.emit(q.x, FLIGHT_Y, q.z, { n: Math.random() < dt * 90 ? 2 : 0, spd: 0.6, vy: -0.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.45, size: 0.3, jit: 0.18 });
+    }
+    this.prune(this.siphons, seen);
 
     // A fork standing: how far its pulse reaches (the shove's warning), filling up again after it was rung, and the
     // wider ring of its hum round it.
@@ -2396,6 +2446,8 @@ export class Fx {
     this.prune(this.folds, none);
     this.prune(this.domes, none);
     this.prune(this.possessed, none);
+    this.prune(this.exits, none);
+    this.prune(this.siphons, none);
     this.prune(this.forks, none);
     this.prune(this.rewinds, none);
   }

@@ -1,4 +1,4 @@
-# ADR 0068: A champion goes inside another by its own lunge, and a heal is paid for in blood
+# ADR 0071: A champion goes inside another by its own lunge, and a heal is paid for in blood
 
 Status: accepted in January 2027 with Varga's first draft (the concept agreed with the owner on 1 January 2027). Beside
 [ADR 0031](0031-inside-another-unit.md) (a unit inside another), [ADR 0059](0059-a-champion-inside-his-own-companion.md)
@@ -20,8 +20,9 @@ champion inside another who did not swallow it, an enemy for a host, and health 
 3. **She looks at her host, not the other way round.** Every tick inside asks whether the host is on the field. Dead,
    swallowed, hidden in a jar or flown home, it is not, and she is out where it was. So no other kit has to let her go.
 4. **An enemy host is stunned, by the `stun` there is.** Whatever turns or refuses a blow refuses the lunge: a raised
-   shield, a fake, `unstoppable` (then she only strikes). Her way out of an enemy is not hers to hurry; out of a friend it is her
-   key again, a second press like every other (`secondPressOf`).
+   shield, a fake, `unstoppable` (then she only strikes). Her way out of either is her key again, a second press like every
+   other (`secondPressOf`), and the stun she brought ends as she leaves: staying is the hold, leaving is the dash. Where
+   she would come out (`possessExit`) is shown to her side alone.
 5. **Blood is a count on the champion** (`Champion.blood`, `ChampionUnit.blood`, `blood.ts`), drawn by `OnHit.drawsBlood`
    off an enemy champion or the orb. What is `paysBlood` spends all of it and takes health for what is short. That
    health is **not damage**: no shield takes it, nobody is paid for it, and it never kills. The heal cap follows it down, as it
