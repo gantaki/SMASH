@@ -1,16 +1,16 @@
-import { useState, type ReactNode } from "react";
-import { getChampion, playableChampions, score as scoreRules } from "@smash/content";
+import { useState } from "react";
+import { getChampion, playableChampions } from "@smash/content";
 import { RANDOM_PICK, type ChampionPick } from "@smash/protocol";
-import { TICK_DT, type SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { championRole } from "../i18n/content.ts";
-import { fixed, t, tKey } from "../i18n/t.ts";
+import { t, tKey } from "../i18n/t.ts";
 import { PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
-import { MasteryGain, Title } from "./Mastery.tsx";
+import { MasteryGain } from "./Mastery.tsx";
 import { pickedChampion } from "../net/championPick.ts";
 import { PickFace, RandomChampTile, pickName } from "./menuParts.tsx";
+import { ScoreBars } from "./ScoreBars.tsx";
 
 export interface EndScreenProps {
   won: boolean;
@@ -152,7 +152,7 @@ export function EndScreen({
         )}
         {/* Keep the comparison tab and highlighted slots while choosing a rematch champion. */}
         <div hidden={picking && canPick}>
-          <ScoreTable playerNames={summary.playerNames} levels={summary.levels} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
+          <ScoreBars playerNames={summary.playerNames} levels={summary.levels} rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
         </div>
 
         <div className="end-actions">
@@ -248,171 +248,3 @@ function RoundStrip({ summary, selected, onSelect }: { summary: MatchSummary; se
 
 /** A round's chip: its number and how it went for the viewer. */
 const ROUND_CHIPS = { won: tKey("R{{n}} won"), lost: tKey("R{{n}} lost"), draw: tKey("R{{n}} draw") } as const;
-
-const per = (n: number, what: string) => (n === 1 ? what : `${n} × ${what}`);
-/** The score's formula, from the weights in content, in the language in force. */
-const scoreFormula = (): string =>
-  [
-    per(scoreRules.perDamage, t("damage")),
-    per(scoreRules.perProtection, t("protection")),
-    t("{{n}} a second of control", { n: scoreRules.perControlSecond }),
-    t("{{n}} a kill", { n: scoreRules.perKill }),
-  ].join(" + ");
-
-const CROWN = (
-  <svg viewBox="0 0 24 16" aria-hidden="true">
-    <path d="M2 14 L1 3 L7 8 L12 1 L17 8 L23 3 L22 14 Z" />
-  </svg>
-);
-
-const views = { overview: tKey("Overview"), combat: tKey("Combat"), resources: tKey("Resources"), accuracy: tKey("Accuracy"), actions: tKey("Actions"), ultimate: tKey("Ultimate") };
-type View = keyof typeof views;
-
-interface Column {
-  name: string;
-  hint: string;
-  value: (row: SummaryRow) => number;
-  display?: (row: SummaryRow) => ReactNode;
-  /** For equal kills, fewer deaths lead. */
-  deaths?: boolean;
-  total?: boolean;
-}
-
-/** A missed cast counts as an attempt. A dash means the player never cast. */
-function rate(hits: number, casts: number) {
-  if (!casts) return "—";
-  const percent = Math.round(100 * hits / casts);
-  return (
-    <span className="score-rate">
-      <small>{hits}/{casts}</small>
-      <b>{percent}%</b>
-    </span>
-  );
-}
-
-/** All views keep the same team order, player column and MVP. Only the overview determines the score. */
-function columns(view: View): Column[] {
-  const seconds = (n: number) => t("{{n}} s", { n: fixed(n, 1) });
-  if (view === "accuracy") {
-    const hint = t("One enemy hit, counter or block per cast. A dash means no attempts.");
-    return [
-      { name: t("LMB"), hint, value: r => r.basicCasts ? r.basicHits / r.basicCasts : 0, display: r => rate(r.basicHits, r.basicCasts) },
-      { name: t("RMB"), hint, value: r => r.heavyCasts ? r.heavyHits / r.heavyCasts : 0, display: r => rate(r.heavyHits, r.heavyCasts) },
-      { name: t("Counters and blocks"), hint, value: r => r.defenses ? r.defensesTriggered / r.defenses : 0, display: r => rate(r.defensesTriggered, r.defenses) },
-    ];
-  }
-  if (view === "actions") return [
-    { name: t("Cast switches"), hint: t("Cast switches"), value: r => r.replacements },
-    { name: t("Cancelled with C"), hint: t("Cancelled with C"), value: r => r.manualCancels },
-    { name: t("Allies saved"), hint: t("A save prevents a lethal hit on an ally."), value: r => r.saves },
-  ];
-  if (view === "ultimate") {
-    const hint = t("Each target counts once per cast. Direct damage and healing only.");
-    return [
-      { name: t("Ultimate casts"), hint, value: r => r.ultimates },
-      { name: t("Enemies hit"), hint, value: r => r.ultimateTargets },
-      { name: t("Damage"), hint, value: r => Math.round(r.ultimateDamage) },
-      { name: t("Healing done"), hint, value: r => Math.round(r.ultimateHealing) },
-    ];
-  }
-  if (view === "combat") return [
-    { name: t("Slams"), hint: t("Enemy champions slammed into hard surfaces"), value: r => r.slams },
-    { name: t("Interrupts"), hint: t("Enemy wind-ups and channels stopped by your control"), value: r => r.interrupts },
-    { name: t("Counters"), hint: t("Attacks that triggered your counter"), value: r => r.counters },
-    { name: t("Companions"), hint: t("Enemy companions you defeated"), value: r => r.companionsKilled },
-  ];
-  if (view === "resources") return [
-    { name: t("Center"), hint: t("Time in the uncontested centre, even at full energy"), value: r => Math.round(10 * r.centerTicks * TICK_DT), display: r => seconds(r.centerTicks * TICK_DT) },
-    { name: t("Shards"), hint: t("Health and energy shards collected"), value: r => r.shards },
-    { name: t("R spent"), hint: t("Energy spent on companion commands"), value: r => r.commandEnergy },
-    { name: t("EX spent"), hint: t("Energy spent on EX abilities"), value: r => r.exEnergy },
-    { name: t("X spent"), hint: t("Energy spent on ultimates"), value: r => r.ultimateEnergy },
-  ];
-  return [
-    { name: t("K/D"), hint: t("Kills / deaths"), value: r => r.kills, deaths: true, display: r => `${r.kills}/${r.deaths}` },
-    { name: t("Damage"), hint: t("Damage dealt to enemy champions"), value: r => Math.round(r.damage) },
-    { name: t("Protection"), hint: t("Healing on yourself and allies plus damage prevented by shields, guards and stances"), value: r => Math.round(r.protection) },
-    { name: t("Control"), hint: t("Seconds of control on enemies; a slow counts for less than a stun"), value: r => Math.round(10 * r.control), display: r => seconds(r.control) },
-    { name: t("Score"), hint: scoreFormula(), value: r => r.score, total: true },
-  ];
-}
-
-function ScoreTable({ rows, viewerSlot, viewerTeam, playerNames, levels }: Pick<MatchSummary, "viewerSlot" | "viewerTeam" | "playerNames" | "levels"> & { rows: readonly SummaryRow[] }) {
-  const [selected, setView] = useState<View>("overview");
-  const [marked, setMarked] = useState<number[]>([]);
-  if (!rows.length) return null;
-  // Older servers may supply only the overview or only the first three views.
-  const available: View[] = ["overview"];
-  if (rows.every(r => Number.isFinite(r.centerTicks))) available.push("combat", "resources");
-  if (rows.every(r => Number.isFinite(r.basicCasts))) available.push("accuracy", "actions", "ultimate");
-  const view = available.includes(selected) ? selected : "overview";
-  function toggle(slot: number) {
-    setMarked(prev => prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot]);
-  }
-  // Compare the current round across both teams. A column of zeros has no leader.
-  const fields = columns(view).map(field => {
-    const max = Math.max(0, ...rows.map(field.value));
-    const fewestDeaths = field.deaths ? Math.min(...rows.filter(r => r.kills === max).map(r => r.deaths)) : 0;
-    return { ...field, max, fewestDeaths };
-  });
-  const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];
-  return (
-    <div className="score-panel">
-      {available.length > 1 && (
-        <div className="score-views" role="group" aria-label={t("Statistics")}>
-          {available.map((key) => (
-            <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{t(views[key])}</button>
-          ))}
-        </div>
-      )}
-      <div className="score-scroll">
-        <table className="score-table" aria-label={t(views[view])}>
-          <thead>
-            <tr>
-              <th>{t("Player")}</th>
-              {fields.map((field) => <th key={field.name} scope="col" title={field.hint}>{field.name}</th>)}
-            </tr>
-          </thead>
-          {teams.map((team, side) => (
-            <tbody key={side} className={side === 0 ? "ally" : "enemy"}>
-              {team.map((r) => {
-                const ch = getChampion(r.champion);
-                const tile = TILES[r.champion];
-                const name = playerNames?.[r.slot];
-                return (
-                  <tr key={r.unit} onClick={() => toggle(r.slot)} data-marked={marked.includes(r.slot)} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
-                    <td>
-                      <button className="score-who" aria-pressed={marked.includes(r.slot)} title={t("Highlight player")}>
-                        <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
-                        <span className="score-identity">
-                          {name && <span title={name} dir="auto">{name}</span>}
-                          <span>{ch.name}</span>
-                          <Title champion={ch.id} level={levels?.[r.slot]} />
-                          {view === "ultimate" && <small>{ch.abilities.ultimate?.name}</small>}
-                        </span>
-                        {r.slot === viewerSlot && <i>{t("you")}</i>}
-                        {r.mvp && <b className="mvp">{CROWN}MVP</b>}
-                      </button>
-                    </td>
-                    {fields.map(field => {
-                      const n = field.value(r);
-                      const leader = n > 0 && n === field.max && (!field.deaths || r.deaths === field.fewestDeaths);
-                      const share = view === "accuracy" ? n : field.max ? n / field.max : 0;
-                      return (
-                        <td key={field.name} className={field.total ? "score-total" : undefined}
-                          data-leader={leader} title={leader ? t("Highest in column") : undefined}
-                          style={{ "--share": share * 100 + "%" } as React.CSSProperties}>
-                          {field.display ? field.display(r) : n}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
-        </table>
-      </div>
-    </div>
-  );
-}

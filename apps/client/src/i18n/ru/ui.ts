@@ -115,10 +115,13 @@ export const RU_UI: Readonly<Record<string, string>> = {
   // game/Hud.ts
   bot: "бот",
   "C cancel wind-up": "C — отменить подготовку",
-  "Wheel: scroll": "Колесо — листать",
-  "HP / heal cap": "Здоровье / предел лечения",
+  "Match score": "Счёт матча",
+
+  // ui/abilityText.ts
+  more: "подробнее",
+
+  // game/Hud.ts
   "You are down: WASD or a drag looks round the arena, the wheel zooms": "Вы выбыли: WASD или перетаскивание — обзор арены, колесо — масштаб",
-  "{{ex}}: EX versions": "{{ex}} — EX-версии",
   "{{ms}} ms": "{{ms}} мс",
   Training: "Полигон",
   "Round won": "Раунд за вами",
@@ -199,7 +202,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Support: "Поддержка",
   Try: "Попробовать",
   "Try in training range": "Попробовать на полигоне",
-  "Highest in column": "Максимум в столбце",
   Team: "Команда",
   "Switch channel (Tab)": "Сменить канал (Tab)",
   "Message… (Tab: channel, Esc: close)": "Сообщение… (Tab — канал, Esc — закрыть)",
@@ -268,7 +270,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   protection: "защита",
   "{{n}} a second of control": "{{n}} за секунду контроля",
   "{{n}} a kill": "{{n}} за убийство",
-  Player: "Игрок",
   "Overview": "Итоги",
   "Resources": "Ресурсы",
   "Statistics": "Статистика",
@@ -321,8 +322,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "hold with a marked ability to cast its EX for {{cost}} or {{dear}} energy":
     "зажать вместе с отмеченным умением для EX за {{cost}} или {{dear}} энергии",
   "cancel a wind-up; the cooldown is not spent": "отменить подготовку; перезарядка не тратится",
-  "hold for abilities, score and heal caps. Add Shift for EX versions":
-    "удерживать для просмотра умений, счёта и предела лечения. С Shift — EX-версии",
+  "hold for the match score and heal caps": "удерживать для просмотра счёта матча и предела лечения",
+  "hold with the pointer on an ability to read its details": "удерживать, наведя курсор на умение, чтобы прочитать подробности",
   pause: "пауза",
   "chat to your team; Shift+Enter: to everyone, Tab switches the channel (a duel has only the chat to everyone)":
     "чат команды; Shift+Enter — чат для всех, Tab меняет канал (в дуэли есть только чат для всех)",

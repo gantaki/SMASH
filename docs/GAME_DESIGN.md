@@ -96,11 +96,17 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 ### Match score
 
-The end screen opens on **Overview** with one row per champion and the viewer's team first.
-Online names follow the match's original slots, even after changes to room seats or rematch picks.
-Each column compares both teams for the selected round or match. Gold marks a positive maximum including ties.
-K/D ranks kills first and breaks ties by fewer deaths. Accuracy uses the actual fraction of successful attempts.
-Energy use and cancels describe volume. Leading a column gives no score bonus.
+The score is drawn the same way in a fight (Tab) and after it: a row a figure, the two teams' bars growing apart from
+its name, the viewer's on the left, each bar cut by champion (colour and face), the team's sum at its outer end and gold
+for the team ahead (neither when level). The viewer's own parts are at full colour and everyone else's a little worn
+down, so one's own share is found first. So a figure is compared at a glance: which team, and who in it.
+
+The end screen opens on **Overview**: damage, protection, control and the score. Its head names every champion with the
+player, kills and deaths, the earned title and the MVP; kills have no row of their own. A champion keeps its place from
+round to round, the viewer next to the middle. Online names follow the match's original slots, even after changes to room
+seats or rematch picks. Accuracy does not add up, so there every champion has a place of the same size, filled as far as
+its own rate, and the team's figure is its hits over its tries.
+Energy use and cancels describe volume. Leading a row gives no score bonus.
 
 - **K/D.** A kill goes to the last enemy champion that hurt the one who died.
 - **Damage**: dealt to enemy champions, including what a shield took.
@@ -112,8 +118,11 @@ Energy use and cancels describe volume. Leading a column gives no score bonus.
   0.6; a slow 0.6 times its strength (a 50% slow, 0.3).
 - **Score** = damage + protection + 20 a second of control + 50 a kill. The **MVP** is the best score on the winning team.
 
+**In a fight, Tab held** shows the Overview's rows so far, over the whole match, and nothing else: what the buttons do is
+on their cards ("Controls").
+
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
-switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
+switch the board to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
 closing delay still counts for that round. The selected view stays open when switching rounds.
 Five more views explain what happened without adding points or changing the MVP.
 
@@ -124,7 +133,7 @@ Five more views explain what happened without adding points or changing the MVP.
   spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
   A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
-**Accuracy**, **Actions** and **Ultimate** compare all participants in the same table. Select rows to highlight players across views and rounds. These figures
+**Accuracy**, **Actions** and **Ultimate** are drawn on the same board. Press a champion in its head to bring its parts to full colour and dim the others, across views and rounds. These figures
 do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
 
 - **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.
@@ -132,7 +141,7 @@ do not change the score. An unused button displays a dash. Match percentages use
   or a whole volley. Hitting a companion or the orb alone earns no hit. Walls, healing casts and Spit Out
   are excluded. An interrupted wind-up never entered the denominator.
 - **Counters and blocks** count a triggered counter, block or fake-out once per activation. A block
-  that catches three projectiles still has one success. The Combat table keeps its narrower counter count.
+  that catches three projectiles still has one success. The Combat view keeps its narrower counter count.
 - **Interrupts** are enemy casts stopped by the player. Own wind-ups cancelled with C and replaced
   by a higher priority ability are separate counts.
 - **Allies saved** counts hits where a teammate survived thanks to an allied shield, guard or damage
@@ -302,7 +311,8 @@ Open:
 | F | Cast the champion’s EX directly (25 energy). Hold for charged abilities |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots, each button's description and its details (`WRITING.md` §9); the wheel scrolls it where it does not fit; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Tab (held) | The match score so far in the middle of the screen ("Match score"). The frames show HP / heal cap meanwhile |
+| Pointer on a slot | That button's card: what it does and its EX version. **Alt** held adds its details ([`WRITING.md`](WRITING.md) §9); a small note at the card's foot says so |
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
@@ -674,8 +684,9 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
 - **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
   abilities. The same text is the card over a hovered slot in a fight and the head of its row on the kit sheet.
 - **What does not fit is on the kit sheet** (`details`, up to five lines a button: [`WRITING.md`](WRITING.md) §9): every
-  interaction a player can use. Tab shows it: held in a fight, pressed in the menu, where it stands over the portrait
-  (or the "Details" button by the name; Tab or Esc closes it, Shift+Tab gives Tab back to the page's focus).
+  interaction a player can use. In a fight the same lines are on the card over a slot while Alt is held, one button at a
+  time. In the menu Tab opens the sheet over the portrait (or the "Details" button by the name; Tab or Esc closes it,
+  Shift+Tab gives Tab back to the page's focus).
 - **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
   floor).
 - **What works with R is shown, not written.** Under a button's description the interface says what it works with

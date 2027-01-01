@@ -1,6 +1,6 @@
 // The kit in full, in the menu (Tab, or the button by the champion's name): every button with its description, the lines
-// that description has no room for (content's `details`), and its EX version under it. In a fight the same rows are the
-// sheet held on Tab (game/Hud.ts, abilityText.ts `kitRowHtml`): plain DOM there, and here words that say what they mean.
+// that description has no room for (content's `details`), and its EX version under it. In a fight the same
+// lines are on the card over a slot, with Alt held (game/Hud.ts, abilityText.ts `abilityTipHtml`).
 
 import { useEffect, useRef } from "react";
 import { ABILITY_SLOTS, type Ability, type Champion } from "@smash/content";

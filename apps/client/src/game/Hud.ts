@@ -1,12 +1,12 @@
 // In-match HUD: round wins and clock, the two teams' frames (portrait, health, an ally's energy), ability slots,
-// centre message, and what each button does: a card over the slot the pointer rests on, the whole kit while Tab is
-// held, with the match score so far beside each champion's frame. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
+// centre message, and what each button does: a card over the slot the pointer rests on, its finer rules with
+// Alt held. Tab held is the match score so far, in the middle of the screen (scoreBoard.ts). A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { LOW_HEALTH } from "./render/feel.ts";
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
-import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, mouthBlocks, scoreOf, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityTipHtml, worksWithNames } from "../ui/abilityText.ts";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -15,6 +15,7 @@ import { abilityDescription, keyLabel } from "../i18n/content.ts";
 import { fixed, t } from "../i18n/t.ts";
 import { AGAIN_CLOSING, hotRound } from "./render/Overlay.ts";
 import { previewKey } from "./render/reach.ts";
+import { boardHeadHtml, boardRowsHtml } from "./scoreBoard.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -36,8 +37,6 @@ const BURST_SPARKS = 22;
 const BURST_MS = 900;
 /** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
 const TIP_GAP = 30; // Clear the cost plates above the tallest slot.
-/** A wheel that counts in lines: what a line is on the kit sheet, in px. */
-const WHEEL_LINE_PX = 18;
 const TIP_EDGE = 12;
 /**
  * The round card comes in under the round's title once this much game time of the closing delay has run: the death
@@ -73,9 +72,6 @@ interface Frame {
   /** An ally's status, or hard control on the viewer's own portrait. */
   tag: HTMLElement | null;
   tagShown: string;
-  /** The match score so far beside the frame, shown while Tab is held: score, damage, protection, control. */
-  stats: HTMLElement[];
-  statsShown: string;
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -88,10 +84,16 @@ export class Hud {
   private lastClock = "";
   private lastScore = "";
   private wasFull = false;
-  /** The card over a slot the pointer rests on, and the sheet of the whole kit shown while Tab is held. */
+  /** The card over a slot the pointer rests on; `full` while Alt is held (the button's details too). */
   private readonly tip: HTMLElement;
   private readonly cancelHelp: HTMLElement;
-  private readonly sheet: HTMLElement;
+  private tipFull = false;
+  /** The match score, up while Tab is held: null where there is no other team to compare with (the range's dummy). */
+  private readonly board: HTMLElement | null;
+  private readonly sides: [mine: ChampionUnit[], theirs: ChampionUnit[]];
+  private boardShown = "";
+  /** Tab is held: the score is up, and the frames say how far each champion can be healed. */
+  private scoreOpen = false;
   private tipSlot: AbilitySlot | null = null;
   /** A team fight (more than one champion a side): the round card names the MVP; in a duel, how close it was. */
   private readonly teams: boolean;
@@ -124,9 +126,6 @@ export class Hud {
     // (The range's ally dummy is no team-mate: it has no frame.)
     const teams = champs.filter((u) => u.team === me.team && u.controller !== "dummy").length > 1;
     this.teams = teams;
-    // The match score so far (stats.ts), beside each frame while Tab is held: the same numbers as the table at the end.
-    const statRow = (label: string): string => `<div class="fs-row"><small>${esc(label)}</small><b></b></div>`;
-    const statsHtml = `<div class="fst"><div class="fs-score"><b></b><small>${esc(t("Score"))}</small></div>${statRow(t("Damage"))}${statRow(t("Protection"))}${statRow(t("Control"))}</div>`;
     const frameHtml = (u: ChampionUnit): string => {
       const c = getChampion(u.champion);
       const ally = u.team === me.team;
@@ -135,15 +134,13 @@ export class Hud {
       const name = esc(c.name) + (u.controller === "bot" ? ` · ${t("bot")}` : "");
       return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
         <b>${name}</b><div class="face">${face}</div>${ally && (teams || u.id === me.id) ? `<em class="st" hidden></em>` : ""}
-        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}${statsHtml}</div>`;
+        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
     };
-    const team = (mine: boolean): string =>
-      champs
-        // The training dummy gets no frame: the range's own panel stands on that side and shows what it takes.
-        .filter((u) => (u.team === me.team) === mine && u.controller !== "dummy")
-        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id))
-        .map(frameHtml)
-        .join("");
+    // The training dummy gets no frame: the range's own panel stands on that side and shows what it takes.
+    const sideOf = (mine: boolean): ChampionUnit[] =>
+      champs.filter((u) => (u.team === me.team) === mine && u.controller !== "dummy").sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id));
+    this.sides = [sideOf(true), sideOf(false)];
+    const [mine, theirs] = this.sides;
     const kit = ABILITY_SLOTS.filter((s) => champ.abilities[s]);
     const iconOf = (s: AbilitySlot): string => {
       const a = champ.abilities[s]!;
@@ -192,8 +189,8 @@ export class Hud {
         <div class="side foe"><span class="pips" data-team="${enemy.team}"></span></div>
         ${teams ? `<div class="tsum foe" data-team="${enemy.team}"><i></i><span></span></div>` : ""}
       </div>
-      <div class="team me">${team(true)}</div>
-      <div class="team foe">${team(false)}</div>
+      <div class="team me">${mine.map(frameHtml).join("")}</div>
+      <div class="team foe">${theirs.map(frameHtml).join("")}</div>
       <div class="msg"></div>
       <div class="free-look" hidden>${esc(t("You are down: WASD or a drag looks round the arena, the wheel zooms"))}</div>
       <div class="round-title"><div class="rt-over"></div><div class="rt-big"></div></div>
@@ -203,11 +200,11 @@ export class Hud {
         <div class="hint"><span class="cancel-help" hidden>${esc(t("C cancel wind-up"))}</span>${online ? ' <span class="net-ping"></span>' : ""}</div>
       </div>
       <div class="tip" hidden></div>
-      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("HP / heal cap"))}</span><span><span class="ks-wheel">${esc(t("Wheel: scroll"))} · </span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4><div class="ks-cols">${[kit.slice(0, 4), kit.slice(4)].map((half) => `<div>${half.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s), worksWithNames(champ, s))).join("")}</div>`).join("")}</div></div>`;
+      ${theirs.length ? `<div class="score-board" role="group" aria-label="${esc(t("Match score"))}" hidden>${boardHeadHtml(me, mine, theirs)}<div class="sb-rows"></div></div>` : ""}`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
     this.cancelHelp = this.q(".cancel-help");
-    this.sheet = this.q(".kit-sheet");
+    this.board = root.querySelector<HTMLElement>(".score-board");
     for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
       const en = el.querySelector<HTMLElement>(".fen .blks");
       this.frames.push({
@@ -219,8 +216,6 @@ export class Hud {
         shown: "",
         tag: el.querySelector<HTMLElement>(".st"),
         tagShown: "",
-        stats: [...el.querySelectorAll<HTMLElement>(".fst b")],
-        statsShown: "",
       });
     }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
@@ -270,12 +265,17 @@ export class Hud {
   }
 
   private showTip(slot: HTMLElement, id: AbilitySlot, html: string): void {
-    if (!this.sheet.hidden) return;
+    if (this.scoreOpen) return;
     this.tipSlot = id;
     const tip = this.tip;
     tip.innerHTML = html;
     tip.style.setProperty("--c", slot.style.getPropertyValue("--c"));
     tip.hidden = false;
+    this.placeTip(slot);
+  }
+
+  private placeTip(slot: HTMLElement): void {
+    const tip = this.tip;
     // Over the slot, its arrow at the slot's middle, kept on the screen.
     const r = slot.getBoundingClientRect();
     const w = tip.offsetWidth;
@@ -294,22 +294,23 @@ export class Hud {
     this.tipSlot = null;
   }
 
-  /** Tab is held: the whole kit, each button's name, cost and what it does (the EX versions while Shift is held too). */
-  showKit(on: boolean): void {
-    if (this.sheet.hidden !== on) return;
-    this.sheet.hidden = !on;
-    this.root.classList.toggle("kit-open", on);
-    if (!on) return;
-    this.hideTip();
-    this.sheet.scrollTop = 0;
-    this.sheet.classList.toggle("scrolls", this.sheet.scrollHeight > this.sheet.clientHeight + 1);
+  /** Alt is held: the card says the button's details too, and grows up from the slot it stands over. */
+  private showDetails(on: boolean): void {
+    if (this.tipFull === on) return;
+    this.tipFull = on;
+    this.tip.classList.toggle("full", on);
+    const slot = this.tipSlot && this.slots.get(this.tipSlot);
+    if (slot) this.placeTip(slot.el);
   }
 
-  /** The wheel turned while the sheet is up scrolls it, wherever the pointer is; returns whether the sheet took it. */
-  scrollKit(dy: number, mode: number): boolean {
-    if (this.sheet.hidden) return false;
-    this.sheet.scrollTop += mode === WheelEvent.DOM_DELTA_LINE ? dy * WHEEL_LINE_PX : dy;
-    return true;
+  /** Tab is held: the match score so far. */
+  showScore(on: boolean): void {
+    if (this.scoreOpen === on) return;
+    this.scoreOpen = on;
+    if (on) this.hideTip();
+    if (!this.board) return;
+    this.board.hidden = !on;
+    this.root.classList.toggle("score-open", on);
   }
 
   /** The bar has just filled: a ring of light and a burst of sparks out of the ultimate's slot. */
@@ -349,14 +350,21 @@ export class Hud {
   }
 
 
-  /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
-  update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
+  /**
+   * `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. `details`: Alt is, so the
+   * card over a slot says everything about its button.
+   */
+  update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false, details = false): void {
     const champ = getChampion(me.champion);
-    this.sheet.classList.toggle("ex-on", exHeld);
+    this.showDetails(details);
+    if (this.scoreOpen && this.board) {
+      const html = boardRowsHtml(state, me, ...this.sides);
+      if (html !== this.boardShown) this.q(".sb-rows").innerHTML = this.boardShown = html;
+    }
     // Avoid flashing help on every basic attack. Only label deliberate, cancellable wind-ups (one in the air or gone goes
     // through: ADR 0067).
     const casting = !!me.cast && me.cast.slot !== "primary" && (me.cast.total >= 0.45 || !!me.cast.charge)
-      && !me.dead && me.cancelLock <= 0 && !isImmaterial(me) && this.sheet.hidden;
+      && !me.dead && me.cancelLock <= 0 && !isImmaterial(me);
     if (this.cancelHelp.hidden === casting) this.cancelHelp.hidden = !casting;
     // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
     // is held, a full mouth's spit).
@@ -374,13 +382,12 @@ export class Hud {
       if (u?.kind !== "champion") continue;
       // The dead keep the cap their last blow left (0 + the margin): nothing of it can be healed.
       f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp), u.dead ? 0 : u.healCap);
-      const shown = u.dead ? "" : this.sheet.hidden ? String(Math.ceil(u.hp)) : `${Math.ceil(u.hp)} / ${Math.ceil(u.healCap)}`;
+      const shown = u.dead ? "" : this.scoreOpen ? `${Math.ceil(u.hp)} / ${Math.ceil(u.healCap)}` : String(Math.ceil(u.hp));
       if (shown !== f.shown) {
         f.num.textContent = shown;
         f.shown = shown;
       }
       f.el.classList.toggle("dead", u.dead);
-      if (!this.sheet.hidden) this.frameStats(state, f);
       if (f.tag) {
         const tag = u.dead ? null : unitTag(state, u, u.id === me.id);
         if (tag) f.tag.style.setProperty("--left", tag.left.toFixed(2));
@@ -646,17 +653,6 @@ export class Hud {
     return plate(row.champion, this.teams, stats);
   }
 
-  /** A frame's match score so far (stats.ts), written only when a number changed. */
-  private frameStats(state: MatchState, f: Frame): void {
-    const p = state.stats.players.find((x) => x.unit === f.id);
-    if (!p || f.stats.length < 4) return;
-    const values = [String(scoreOf(p)), String(Math.round(p.damage)), String(Math.round(p.protection)), t("{{n}} s", { n: fixed(p.control, 1) })];
-    const key = values.join("|");
-    if (key === f.statsShown) return;
-    f.statsShown = key;
-    values.forEach((v, i) => (f.stats[i]!.textContent = v));
-  }
-
   /** The pointer is no longer on any slot. */
   private readonly endHover = (): void => {
     this.hovered = null;
@@ -665,7 +661,7 @@ export class Hud {
 
   dispose(): void {
     window.removeEventListener("blur", this.endHover);
-    this.root.classList.remove("kit-open", "spar");
+    this.root.classList.remove("score-open", "spar");
     this.root.replaceChildren();
   }
 }
