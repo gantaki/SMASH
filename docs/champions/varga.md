@@ -5,7 +5,7 @@
 > [`siphon.ts`](../../packages/sim/src/siphon.ts),
 > [`possess.ts`](../../packages/sim/src/possess.ts), [`bat.ts`](../../packages/sim/src/bat.ts),
 > [`tide.ts`](../../packages/sim/src/tide.ts) · tests `packages/sim/src/varga.test.ts` ·
-> [ADR 0071](../adr/0071-a-champion-inside-another-by-its-own-lunge.md) · status: first draft to try the kit: a code
+> [ADR 0072](../adr/0072-a-champion-inside-another-by-its-own-lunge.md) · status: first draft to try the kit: a code
 > placeholder for a model, line icons, borrowed sounds, no playtest and no bot batch yet · HP 195
 
 **Takes blood off the enemy and gives it to her side. What she does not take, she pays herself.** A melee support who has to

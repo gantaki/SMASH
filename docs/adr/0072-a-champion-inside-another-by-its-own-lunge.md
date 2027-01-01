@@ -1,4 +1,4 @@
-# ADR 0071: A champion goes inside another by its own lunge, and a heal is paid for in blood
+# ADR 0072: A champion goes inside another by its own lunge, and a heal is paid for in blood
 
 Status: accepted in January 2027 with Varga's first draft (the concept agreed with the owner on 1 January 2027). Beside
 [ADR 0031](0031-inside-another-unit.md) (a unit inside another), [ADR 0059](0059-a-champion-inside-his-own-companion.md)

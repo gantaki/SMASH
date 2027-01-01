@@ -839,7 +839,7 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
 | **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
-| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe, out sooner at its key ([ADR 0071](adr/0071-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
+| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe, out sooner at its key ([ADR 0072](adr/0072-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
 | **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
 
 - **A jump is a defence, whatever button it is on.** Its price is the cooldown. On a button that also strikes (Fault Line:

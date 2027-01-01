@@ -1,4 +1,4 @@
-// A lunge into a body (PossessAbility: Varga's Possession, ADR 0071). Three phases on one field, ChampionUnit.possess: the `lunge` (on
+// A lunge into a body (PossessAbility: Varga's Possession, ADR 0072). Three phases on one field, ChampionUnit.possess: the `lunge` (on
 // the field, in everybody's way, to be struck and stopped), `in` (inside its host: UnitBase.inside, off the field for
 // everything, as in a mouth or a jar) and `out` (sliding away from it, past bodies). Whatever takes the host off the
 // field lets it out where the host was, so nothing else has to know that somebody is in there.
