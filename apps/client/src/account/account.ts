@@ -237,9 +237,10 @@ export class Account {
     }
   }
 
-  /** This browser forgets the account; the account stays for the next sign-in. */
+  /** This browser forgets the account; the account stays for the next sign-in. Throws when it is not forgotten. */
   async signOut(): Promise<void> {
-    await (await this.auth()).signOut({ scope: "local" });
+    const { error } = await (await this.auth()).signOut({ scope: "local" });
+    if (error) throw error;
   }
 
   private auth(): Promise<AuthClient> {

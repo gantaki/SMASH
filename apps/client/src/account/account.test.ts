@@ -193,6 +193,11 @@ describe("signing in", () => {
     expect(await new Account(SERVICE, async () => client(), (async () => Promise.reject(new Error("offline"))) as never).providers()).toEqual([]);
   });
 
+  it("says when signing out did not work", async () => {
+    await expect(tab(client()).account.signOut()).resolves.toBeUndefined();
+    await expect(tab(client({ signOut: vi.fn(async () => ({ error: new Error("offline") as unknown })) })).account.signOut()).rejects.toThrow("offline");
+  });
+
   it("a guest's name is not sent anywhere", async () => {
     const auth = client({ getSession: vi.fn(async () => session("guest")) });
     await tab(auth).account.rememberName("Bob");

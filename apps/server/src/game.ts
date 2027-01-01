@@ -706,6 +706,12 @@ export class GameServer {
       if (!player.mastery || played.account === null || played.account !== player.account || xp === 0) continue;
       player.mastery = { ...player.mastery, [played.champion]: (player.mastery[played.champion] ?? 0) + xp };
       player.send({ t: "mastery", xp: player.mastery, gained: { matchId: match.config.matchId, champion: played.champion, xp } });
+      // The account's other pages (a second tab, another computer) have it too.
+      for (const other of this.players.values()) {
+        if (other === player || other.account !== player.account || !other.mastery) continue;
+        other.mastery = player.mastery;
+        other.send({ t: "mastery", xp: player.mastery });
+      }
     }
   }
 

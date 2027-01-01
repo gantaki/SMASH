@@ -105,6 +105,7 @@ const problemText = (outcome: SignInOutcome | null): string | null =>
 function SignIn({ account, busy }: { account: Account; busy: boolean }) {
   const [on, setOn] = useState<{ providers: Provider[]; signedIn: Provider[] } | null>(null);
   const [outcome, setOutcome] = useState(account.outcome);
+  const [stuck, setStuck] = useState(false);
   const [going, setGoing] = useState(false);
   useEffect(() => {
     let gone = false;
@@ -118,6 +119,7 @@ function SignIn({ account, busy }: { account: Account; busy: boolean }) {
 
   const go = (provider: Provider) => {
     setGoing(true);
+    setStuck(false);
     setOutcome(null);
     account.signIn(provider).catch(() => {
       setGoing(false);
@@ -126,14 +128,19 @@ function SignIn({ account, busy }: { account: Account; busy: boolean }) {
   };
   const signOut = () => {
     setGoing(true);
+    setStuck(false);
+    setOutcome(null);
     // The page starts afresh: the server must not go on counting this connection's matches to the account.
     account.signOut().then(
       () => location.assign("/"),
-      () => setGoing(false),
+      () => {
+        setGoing(false);
+        setStuck(true);
+      },
     );
   };
 
-  const problem = problemText(outcome);
+  const problem = stuck ? t("Could not sign out. Try again.") : problemText(outcome);
   const signedIn = on?.signedIn ?? [];
   const open = (on?.providers ?? []).filter((p) => !signedIn.includes(p));
   const why = busy ? t("Leave the room or stop searching first") : undefined;

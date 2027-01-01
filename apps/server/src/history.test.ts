@@ -268,6 +268,14 @@ describe("mastery (ADR 0070)", () => {
     expect(back.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 50 } });
   });
 
+  it("grows on the account's other pages too", async () => {
+    const { server, clients, end } = await fight(DUEL, two, true, { a: { pyra: 100 } });
+    const tab = new Client(server, "A", "a");
+    await settle();
+    end(0, [3, 1]);
+    expect(tab.last("mastery")).toEqual({ t: "mastery", xp: { pyra: 160 } });
+  });
+
   it("is not shown where it is not known: no account, or no answer", async () => {
     const { clients, end } = await fight(DUEL, [{ name: "A", account: "a" }, { name: "B" }], true, { a: null });
     expect(clients[0]!.last("matchStart")!.levels).toEqual([null, null]);
