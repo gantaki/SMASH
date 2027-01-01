@@ -886,7 +886,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 /* A narrow window: the faces alone say who is who. */
 @media (max-width: 900px) {
-  .sb-who b {
+  .score-board .sb-who b {
     display: none;
   }
 }
@@ -2063,7 +2063,7 @@ body:has(.training) .hud.spar.score-open .team.foe {
 }
 .end-body {
   position: relative;
-  width: min(720px, 100%);
+  width: min(800px, 100%);
   text-align: center;
 }
 .end-title {
@@ -2169,8 +2169,8 @@ body:has(.training) .hud.spar.score-open .team.foe {
   text-align: left;
 }
 
-/* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
-   with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
+/* The match score: the views, then the board of Tab (`.sb-*`, above) across the whole column, its head a darker band
+   with a card a champion. */
 .score-views {
   flex-wrap: wrap;
   display: flex;
@@ -2195,163 +2195,193 @@ body:has(.training) .hud.spar.score-open .team.foe {
   border-color: var(--gold);
   background: var(--outline);
 }
-.score-scroll {
-  overflow-x: auto;
+.score-bars {
+  overflow: hidden;
   background: rgba(43, 26, 17, 0.94);
   border: 2.5px solid var(--outline);
   border-radius: 12px;
   box-shadow: 0 4px 0 var(--outline);
 }
-.score-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+/* As tall with three rows as with five: what stands over and under the board does not move from view to view. */
+.score-bars .sb-rows {
+  --row: 46px;
+  display: grid;
+  grid-auto-rows: 1fr;
+  height: calc(5 * var(--row));
 }
-.score-table th {
-  padding: 9px 8px;
-  background: #1d120b;
-  border-bottom: 2.5px solid var(--outline);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mut);
+.score-bars .sb-row {
+  height: auto;
 }
-.score-table th:first-child {
-  text-align: left;
-  padding-left: 14px;
+.score-bars .sb-half {
+  flex: 1 1 0;
+  width: auto;
 }
-.score-table th:last-child,
-.score-table td:last-child {
-  padding-right: 12px;
+.score-bars .sb-track {
+  flex: 1 1 0;
+  width: auto;
 }
-.score-table td {
-  padding: 8px;
-  white-space: nowrap;
-  border-top: 1px solid var(--line);
+.score-bars .sb-sum {
+  width: 66px;
+}
+.score-bars .sb-row > small {
+  width: 104px;
+  font-size: 13px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.score-bars .sb-row > small[title] {
+  cursor: help;
+}
+.score-bars .sb-bar span {
+  transition: opacity 0.12s;
+}
+.score-bars .sb-bar span[data-dim="true"] {
+  opacity: 0.25;
+}
+/* A rate: every champion has the same place, filled from the middle out as far as its rate. */
+.score-bars .sb-bar.rates span {
+  background: linear-gradient(to right, color-mix(in srgb, var(--c) 42%, #1d120b) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
+  color: var(--ink);
+}
+.score-bars .me .sb-bar.rates span {
+  background-image: linear-gradient(to left, color-mix(in srgb, var(--c) 42%, #1d120b) var(--fill), rgba(255, 225, 182, 0.07) var(--fill));
+}
+.sb-bar.rates small {
+  font: 400 11.5px/1 Rubik, sans-serif;
   color: var(--soft);
 }
-.score-table tbody tr:first-child td {
-  border-top: 0;
+.score-bars .sb-head {
+  gap: 20px;
+  align-items: stretch;
+  padding: 6px 14px;
 }
-.score-table tbody + tbody tr:first-child td {
-  border-top: 2.5px solid var(--outline);
+.score-bars .sb-head .sb-half {
+  gap: 4px;
+  align-items: stretch;
 }
-.score-table td:first-child {
-  text-align: left;
-  padding-left: 0;
-}
-.score-table tbody.ally td:first-child {
-  box-shadow: inset 5px 0 0 var(--ally);
-}
-.score-table tbody.enemy td:first-child {
-  box-shadow: inset 5px 0 0 var(--foe);
-}
-.score-table tr.me td {
-  background-color: rgba(255, 222, 176, 0.07);
-}
-.score-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-button.score-who {
-  width: 100%;
-  font: inherit;
-  font-weight: 600;
+.score-bars .sb-who {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 150px;
+  padding: 6px 4px;
   border: 0;
-  padding-block: 0;
+  border-radius: 8px;
   background: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.score-table tbody tr:hover td {
-  cursor: pointer;
-  background-color: #55341c;
-}
-.score-table tr[data-marked="true"] td {
-  background-color: #51311e;
-  color: var(--ink);
-}
-.score-who[aria-pressed="true"] .score-face { outline: 2px solid var(--gold); }
-.score-who small { color: var(--mut); font-weight: 400; }
-.score-rate {
-  display: inline-flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 94px;
-}
-.score-rate small { color: var(--soft); font-weight: 400; }
-.score-who i {
-  font-style: normal;
-  font-weight: 400;
-  font-size: 12px;
+  font: 400 12px/1.25 Rubik, sans-serif;
   color: var(--mut);
+  cursor: pointer;
 }
-.score-face {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 7px;
+.score-bars .sb-who.me {
+  background: rgba(255, 222, 176, 0.07);
+}
+.score-bars .sb-who:hover,
+.score-bars .sb-who[aria-pressed="true"] {
+  background: #51311e;
+}
+.score-bars .sb-who > * {
+  max-width: 100%;
   overflow: hidden;
-  border: 2px solid var(--outline);
-  box-shadow: 0 0 0 1.5px var(--c);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.score-face img {
-  width: 100%;
-  height: 100%;
+.score-bars .sb-who > b {
   display: block;
 }
-.score-table .mvp {
+.score-bars .sb-who .sb-face {
+  position: relative;
+  overflow: visible;
+  margin-bottom: 4px;
+}
+.sb-face img {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.sb-who[aria-pressed="true"] .sb-face img {
+  box-shadow: 0 0 0 2.5px var(--gold);
+}
+.sb-name,
+.score-bars .sb-kd b {
+  color: var(--ink);
+}
+.score-bars .sb-kd b {
+  font: 600 12px/1.25 Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.score-bars .mvp {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 7px;
+  padding: 1px 5px;
+  border-radius: 6px;
   border: 2px solid var(--outline);
-  box-shadow: 0 2px 0 var(--outline);
   background: var(--gold);
+  font: 700 10px/1.2 Rubik, sans-serif;
   color: var(--bg);
 }
-.score-table .mvp svg {
-  width: 12px;
-  height: 8px;
+.score-bars .mvp svg {
+  width: 11px;
+  height: 7px;
   fill: currentColor;
 }
-.score-total {
-  font-weight: 700;
+/* A phone: the figure's name over the row, between the two sums, and the bars under them, half the width each. */
+@media (max-width: 620px) {
+  .score-bars .sb-rows {
+    --row: 54px;
+  }
+  .score-bars .sb-kd > span {
+    display: none;
+  }
+  .score-bars .sb-row {
+    position: relative;
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .score-bars .sb-row > small {
+    position: absolute;
+    top: calc(50% - 22px);
+    left: 50%;
+    width: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .score-bars .sb-row .sb-half {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .score-bars .sb-row .sb-sum {
+    width: auto;
+    font-size: 16px;
+    text-align: left;
+  }
+  .score-bars .sb-row .foe .sb-sum {
+    text-align: right;
+  }
+  .score-bars .sb-track {
+    flex: none;
+  }
+  .score-bars .sb-bar {
+    height: 22px;
+  }
+  .score-bars .sb-bar span {
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  .score-bars .sb-bar img,
+  .sb-bar.rates small {
+    display: none;
+  }
+  .score-bars .sb-head {
+    gap: 8px;
+    padding: 4px;
+  }
 }
-.score-table tbody td:not(:first-child) {
-  background-image: linear-gradient(to left, rgba(255, 225, 182, .10) var(--share), transparent var(--share));
-  background-size: calc(100% - 10px) 70%;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-.score-table tbody td[data-leader="true"] {
-  color: var(--gold);
-  font-weight: 700;
-  background-image: linear-gradient(to left, rgba(255, 185, 50, .21) var(--share), transparent var(--share));
-}
-.score-identity {
-  display: grid;
-  text-align: left;
-  line-height: 1.2;
-}
-.score-identity > * {
-  max-width: 144px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.score-identity span + span { color: var(--soft); font-size: 12px; }
 .end-actions .go {
   display: inline-flex;
   align-items: center;
@@ -2388,8 +2418,10 @@ button.score-who {
   .end-sub {
     margin: 8px 0;
   }
-  .score-table td {
-    padding-block: 5px;
+}
+@media (max-height: 820px) and (min-width: 621px) {
+  .score-bars .sb-rows {
+    --row: 38px;
   }
 }
 @media (max-height: 660px) {
@@ -2421,30 +2453,6 @@ button.score-who {
   }
 }
 @media (max-width: 520px) {
-  .score-table {
-    font-size: 12px;
-  }
-  .score-table th,
-  .score-table td {
-    padding-inline: 4px;
-  }
-  .score-table th:first-child {
-    padding-left: 10px;
-  }
-  .score-table th:last-child,
-  .score-table td:last-child {
-    padding-right: 8px;
-  }
-  .score-who {
-    padding-left: 10px;
-  }
-  .score-table th {
-    letter-spacing: 0;
-    font-size: 10px;
-  }
-  .score-face {
-    display: none;
-  }
   .end-score {
     font-size: 44px;
   }

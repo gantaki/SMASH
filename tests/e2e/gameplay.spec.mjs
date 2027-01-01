@@ -272,7 +272,7 @@ test("a reloaded player's score screen shows its server pick and the next match 
   server.advance(1 / 60);
   server.advance(3);
   await expect(page.getByRole("heading", { name: "Victory" })).toBeVisible();
-  const cells = page.locator(".score-table .me td:not(:first-child)");
+  const cells = page.locator(".sb-row .sb-half.me .sb-sum");
   await page.getByRole("button", { name: "Combat", exact: true }).click();
   await expect(cells).toHaveText(["3", "2", "0", "0"]);
   await page.locator(".end-rounds button").last().click();
@@ -1231,8 +1231,8 @@ test("inline comparisons keep highlights across rounds and distinguish misses fr
       defenses: 7, defensesTriggered: 5, ultimateDamage: 233, ultimates: 2, ultimateTargets: 3 });
     const rows = sim.summarizeMatch(state);
     const first = rows.map(row => ({ ...row, basicHits: 0, basicCasts: 2, heavyCasts: 0, heavyHits: 0, defenses: 0, defensesTriggered: 0 }));
-    rows[0].damage = 120;
-    rows[1].damage = 60;
+    rows.find(row => row.slot === 0).damage = 120;
+    rows.find(row => row.slot === 1).damage = 60;
     const summary = { rows, rounds: [0, 0], roundRows: [first, rows], viewerSlot: 0, viewerTeam: 0,
       playerNames: ["Ada", "Max", null, null, null, null] };
     const online = { status: "offline", rematchState: { mine: false, theirs: false } };
@@ -1240,35 +1240,51 @@ test("inline comparisons keep highlights across rounds and distinguish misses fr
       won: true, score: [2, 0], summary, label: "3v3", champion: "hush", online, onlineRole: null, onlineCoop: false,
     }));
   });
-  const players = page.locator("button.score-who");
-  await expect(page.locator(".score-table .me")).toContainText("Ada");
-  await expect(page.locator(".score-table .enemy")).toContainText("Max");
-  await expect(page.locator('.score-table td:nth-child(3)[data-leader="true"]')).toHaveCount(1);
-  await expect(page.locator('.score-table td:nth-child(3)').filter({ hasText: /^60$/ })).toHaveCSS("--share", "50%");
+  const players = page.locator("button.sb-who");
+  const row = (name) => page.locator(`.sb-row[aria-label="${name}"]`);
+  const ada = (name) => row(name).locator('.sb-bar span[data-slot="0"]');
+  await expect(page.locator(".sb-head .sb-half.me")).toContainText("Ada");
+  await expect(page.locator(".sb-head .sb-half.foe")).toContainText("Max");
+  // One bar a team, each cut by champion, the shorter team's half as long, the leading sum in gold; no row of kills.
+  await expect(page.locator(".sb-row > small")).toHaveText(["Урон", "Защита", "Контроль", "Очки"]);
+  await expect(row("Урон").locator(".sb-sum")).toHaveText(["120", "60"]);
+  await expect(row("Урон").locator(".sb-sum.lead")).toHaveText("120");
+  const [mine, theirs] = await Promise.all([".me", ".foe"].map((side) => row("Урон").locator(`${side} .sb-bar`).boundingBox()));
+  expect(theirs.width / mine.width).toBeCloseTo(0.5, 1);
   await players.first().press("Enter");
   await players.last().click();
+  await expect(page.locator('.sb-row .sb-bar span[data-slot="0"]').first()).toHaveAttribute("data-dim", "false");
+  await expect(page.locator('.sb-row .sb-bar span[data-slot="1"]').first()).toHaveAttribute("data-dim", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const tab = name => page.getByRole("button", { name, exact: true });
   await tab("Точность").click();
-  const rates = page.locator(".score-table .me .score-rate");
-  await expect(page.locator(".score-table tbody tr")).toHaveCount(6);
-  await expect(rates.locator("b")).toHaveText(["56%", "78%", "71%"]);
-  await expect(rates.locator("small")).toHaveText(["19/34", "7/9", "5/7"]);
+  await expect(players).toHaveCount(6);
+  for (const [name, text, tries] of [["ЛКМ", "56%", "19/34"], ["ПКМ", "78%", "7/9"], ["Блоки и контратаки", "71%", "5/7"]]) {
+    await expect(ada(name)).toHaveText(`${text} ${tries}`);
+    // Alike for everyone, so the team's rate is the same.
+    await expect(row(name).locator(".sb-sum")).toHaveText([text, text]);
+  }
   await page.locator(".end-rounds button").nth(1).click();
-  await expect(rates.locator("small")).toHaveText("0/2");
-  await expect(rates.locator("b")).toHaveText("0%");
-  await expect(page.locator(".score-table .me td:nth-last-child(-n+2)")).toHaveText(["—", "—"]);
-  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
+  await expect(ada("ЛКМ")).toHaveText("0% 0/2");
+  await expect(ada("ПКМ")).toHaveText(/^—\s*$/);
+  await expect(row("ПКМ").locator(".sb-sum")).toHaveText(["—", "—"]);
+  await expect(page.locator('.sb-who[aria-pressed="true"]')).toHaveCount(2);
   await tab("Сменить героя").click();
-  await expect(page.locator(".score-table")).toBeHidden();
+  await expect(page.locator(".score-bars")).toBeHidden();
   await tab("К счёту").click();
   await expect(tab("Точность")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('.score-who[aria-pressed="true"]')).toHaveCount(2);
-  await expect(rates.locator("small")).toHaveText("0/2");
+  await expect(page.locator('.sb-who[aria-pressed="true"]')).toHaveCount(2);
+  await expect(ada("ЛКМ")).toHaveText("0% 0/2");
   await tab("Ульта").click();
-  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["2", "3", "233", "0"]);
+  await expect(row("Урон").locator(".sb-sum")).toHaveText(["699", "699"]);
+  await expect(ada("Урон")).toHaveText("233");
+  const exit = page.locator(".end-actions button.go");
+  const place = await exit.boundingBox();
   await tab("Действия").click();
-  await expect(page.locator(".score-table .me td:not(:first-child)")).toHaveText(["0", "0", "0"]);
+  // Three rows take the room of five: the buttons stay where they are.
+  expect(await exit.boundingBox()).toEqual(place);
+  await expect(page.locator(".sb-row .me .sb-sum")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".sb-bar span")).toHaveCount(0);
   await expect(page.locator(".end-actions button.go")).toHaveText("Реванш");
   await expect(page.locator(".end-actions .end-exit")).toHaveCount(0);
   await expect(page.locator(".end-exit")).toBeVisible();

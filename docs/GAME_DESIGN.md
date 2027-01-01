@@ -96,11 +96,16 @@ and surfaces ([`ARENAS.md`](ARENAS.md)), fog of war and the **slam**: a strong s
 
 ### Match score
 
-The end screen opens on **Overview** with one row per champion and the viewer's team first.
-Online names follow the match's original slots, even after changes to room seats or rematch picks.
-Each column compares both teams for the selected round or match. Gold marks a positive maximum including ties.
-K/D ranks kills first and breaks ties by fewer deaths. Accuracy uses the actual fraction of successful attempts.
-Energy use and cancels describe volume. Leading a column gives no score bonus.
+The score is drawn the same way in a fight (Tab) and after it: a row a figure, the two teams' bars growing apart from
+its name, the viewer's on the left, each bar cut by champion (colour and face), the team's sum at its outer end and gold
+for the team ahead (neither when level). So a figure is compared at a glance: which team, and who in it.
+
+The end screen opens on **Overview**: damage, protection, control and the score. Its head names every champion with the
+player, kills and deaths, the earned title and the MVP; kills have no row of their own. A champion keeps its place from
+round to round, the viewer next to the middle. Online names follow the match's original slots, even after changes to room
+seats or rematch picks. Accuracy does not add up, so there every champion has a place of the same size, filled as far as
+its own rate, and the team's figure is its hits over its tries.
+Energy use and cancels describe volume. Leading a row gives no score bonus.
 
 - **K/D.** A kill goes to the last enemy champion that hurt the one who died.
 - **Damage**: dealt to enemy champions, including what a shield took.
@@ -112,13 +117,11 @@ Energy use and cancels describe volume. Leading a column gives no score bonus.
   0.6; a slow 0.6 times its strength (a 50% slow, 0.3).
 - **Score** = damage + protection + 20 a second of control + 50 a kill. The **MVP** is the best score on the winning team.
 
-**In a fight, Tab held** shows the score so far, over the whole match: one row each for damage, protection, control and
-the score, the two teams' bars growing apart from the row's name, each cut by champion (colour and face), the team's
-sum at the end and gold for the team ahead. Kills have no row of their own, though they count in the score. It shows
-numbers and nothing else: what the buttons do is on their cards ("Controls").
+**In a fight, Tab held** shows the Overview's rows so far, over the whole match, and nothing else: what the buttons do is
+on their cards ("Controls").
 
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
-switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
+switch the board to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
 closing delay still counts for that round. The selected view stays open when switching rounds.
 Five more views explain what happened without adding points or changing the MVP.
 
@@ -129,7 +132,7 @@ Five more views explain what happened without adding points or changing the MVP.
   spent separately on R, EX and X. Two allies standing together both count the time, even at full energy.
   A free redirect or a refunded cast adds nothing. These totals are available after the match only.
 
-**Accuracy**, **Actions** and **Ultimate** compare all participants in the same table. Select rows to highlight players across views and rounds. These figures
+**Accuracy**, **Actions** and **Ultimate** are drawn on the same board. Press a champion in its head to light its parts and dim the others, across views and rounds. These figures
 do not change the score. An unused button displays a dash. Match percentages use the totals across all rounds.
 
 - **LMB and RMB accuracy** count one attempt per released attack, including EX on the same button.
@@ -137,7 +140,7 @@ do not change the score. An unused button displays a dash. Match percentages use
   or a whole volley. Hitting a companion or the orb alone earns no hit. Walls, healing casts and Spit Out
   are excluded. An interrupted wind-up never entered the denominator.
 - **Counters and blocks** count a triggered counter, block or fake-out once per activation. A block
-  that catches three projectiles still has one success. The Combat table keeps its narrower counter count.
+  that catches three projectiles still has one success. The Combat view keeps its narrower counter count.
 - **Interrupts** are enemy casts stopped by the player. Own wind-ups cancelled with C and replaced
   by a higher priority ability are separate counts.
 - **Allies saved** counts hits where a teammate survived thanks to an allied shield, guard or damage

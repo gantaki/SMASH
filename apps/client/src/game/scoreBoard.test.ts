@@ -18,7 +18,7 @@ describe("the match score on Tab (scoreBoard.ts)", () => {
     Object.assign(stats(mine[0]!), { damage: 120.4, protection: 10, control: 1.26, kills: 2 });
     const rows = boardRows(state, mine, theirs);
     expect(rows.map((r) => r.name)).toEqual(["Damage", "Protection", "Control", "Score"]);
-    expect(rows.map((r) => r.text(r.mine[0]!))).toEqual(["120", "10", "1.3 s", String(scoreOf(stats(mine[0]!)))]);
+    expect(rows.map((r) => r.sides[0].parts[0]!.text)).toEqual(["120", "10", "1.3 s", String(scoreOf(stats(mine[0]!)))]);
   });
 
   it("sums a team as its parts read, and lights the sum of the team ahead, neither when level", () => {
@@ -26,7 +26,7 @@ describe("the match score on Tab (scoreBoard.ts)", () => {
     stats(mine[0]!).damage = 30.4;
     stats(mine[1]!).damage = 20.4;
     stats(theirs[0]!).damage = 40;
-    expect(boardRows(state, mine, theirs)[0]!.sums).toEqual([50, 40]);
+    expect(boardRows(state, mine, theirs)[0]!.sides.map((s) => s.text)).toEqual(["50", "40"]);
     const [damage, protection] = boardRowsHtml(state, mine, theirs).split('<div class="sb-row').slice(1);
     expect(damage).toContain('<b class="sb-sum lead">50</b>');
     expect(damage).toContain('<b class="sb-sum">40</b>');
