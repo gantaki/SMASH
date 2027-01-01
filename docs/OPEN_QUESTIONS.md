@@ -171,6 +171,19 @@ loses to Lune, Trill, Tala, Chanchu and Borza (0–20%): the ring won the melee 
 shoots from outside it. His changes were not played one at a time. Since then the ring gives his side 20% guard and 20% haste
 and weakens nobody: not played again.
 
+**1 January 2027: Varga's first batch**, her duels alone on the Stone Arena, 24 a pairing on each level (480 and 480). She wins
+55% on normal and 49% on hard, and the average hides a split:
+
+- **She beats melee kits and loses to ranged ones.** Atrax, Solara, Krom, Gochu, Grakk and Rosmar: 96–100% on both levels; Hystrix 79%
+  and 71%. Lune: 0 of 48. Chanchu, Borza, Senba, Pyra and Tala: 4–21% on normal, 0–4% on hard. Efua, Tenebra and Zari beat
+  her on hard (8%, 17%, 29%) and about break even on normal. Near even on both or better: Jana, Phalena, Trill, Ferro. The melee half is
+  the roster's own skew (above), only stronger; the ranged half is hers: her orb is two thirds of her damage, at 14 a second.
+- **What a round of hers holds** (33 s on average): 30 orbs, 3 Veins, most of them on the enemy, each fed by about two hits;
+  60 health healed against 200 taken. A Vein is thrown with three and a half charges of four on average, so a round costs her 8 health:
+  the bots wait for the blood, and say nothing of a player who cannot.
+- **Hardly played, so hardly measured**: she goes into the Bat once in seven rounds, and casts Blood Rite once in four (it
+  strikes about half the time on normal and a third on hard).
+
 ## Open questions
 
 ### The match

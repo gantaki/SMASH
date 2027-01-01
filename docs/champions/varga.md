@@ -5,7 +5,8 @@
 > [`vein.ts`](../../packages/sim/src/vein.ts), [`possess.ts`](../../packages/sim/src/possess.ts),
 > [`bat.ts`](../../packages/sim/src/bat.ts), [`spheres.ts`](../../packages/sim/src/spheres.ts) · tests
 > `packages/sim/src/varga.test.ts` · [ADR 0072](../adr/0072-a-champion-inside-another-by-its-own-lunge.md) · status: first
-> draft to try the kit: a code placeholder for a model, line icons, borrowed sounds, no bot batch yet · HP 180
+> draft to try the kit: a code placeholder for a model, line icons, borrowed sounds; duels between bots played once
+> ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)) · HP 180
 
 **She hits the enemy, and her friend heals.** A ranged support whose basic attack is her heal while a vein ties her to
 somebody. What she has not drawn from the enemy, she pays for herself. After Bloodline Champions' Blood Priest (the priced heal
@@ -58,6 +59,8 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
 
 ## Open
 
+- Does she stand a chance against a ranged kit? Between bots she hardly takes a match off Lune, Chanchu, Borza, Pyra or Senba. To be
+  played by hand first. Levers: the orb's 10 damage or its 0.35 s wind-up, Vein's 10 on an enemy.
 - Is the price felt as a penalty for missing, or as a tax? With four charges and five seconds it is harder to fill than it was. Levers:
   5 health → 4, or 5 s → 7 s.
 - Does Vein give too much with good aim? Lever: 5 a hit → 4.
