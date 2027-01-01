@@ -12,6 +12,7 @@ import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
+import { breakFlask, glassShells, throughGlass } from "./glass.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
@@ -518,8 +519,11 @@ function catchDisc(ctx: Ctx, p: Projectile): void {
 export function updateProjectiles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const cfg = rules.projectile;
+  // Nothing in this pass moves a dome.
+  const shells = glassShells(state);
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
+    const fresh = p.age === 0;
     p.age += dt;
     // In the middle of a jump it is over everything: nothing on the way stops it, turns it or takes it in.
     if (p.hop) {
@@ -573,6 +577,16 @@ export function updateProjectiles(ctx: Ctx): void {
     if (!suspended && !trapped && !homing) portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - xm, p.z - zm) > 1e-6;
+    // Glass of its owner's on the way boosts it, the other team's stops it (glass.ts). A shot just fired comes from its
+    // shooter, not from its muzzle: one who stands against the glass does not shoot through it. What a gate put down
+    // inside crossed nothing, and a weapon on its way back to its owner's hand is stopped by nothing.
+    if (shells.length && !suspended && !orbit && !jumped && !homing && (p.disc || p.tongue || p.dist <= p.range) &&
+        throughGlass(ctx, p, shells, fresh ? p.ox : x0, fresh ? p.oz : z0, damageNow(p))) {
+      if (suspendDisc(ctx, p)) continue;
+      burst(ctx, p, null);
+      endProjectile(ctx, i, "blocked");
+      continue;
+    }
     // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
     // swallows the shot. Asked first: a tongue's tip does its work on the last step of its flight.
     const mouth = mouthProjectile(ctx, p);
@@ -659,6 +673,12 @@ export function updateProjectiles(ctx: Ctx): void {
         p.boost = gate.shotBoost!;
         ctx.events.push({ t: "shotBoost", id: p.id, x: p.x, z: p.z, abilityId: gate.abilityId });
       }
+    }
+
+    // Its thrower's flask lying in its way: broken, and the shot with it.
+    if (state.flasks.length && breakFlask(ctx, p)) {
+      endProjectile(ctx, i, "hit");
+      continue;
     }
 
     if (owner?.kind === "champion" && owner.sewing?.pins.length && !jumped) pushPins(ctx, owner, p, { x: x0, z: z0 });

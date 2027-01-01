@@ -2,6 +2,7 @@
 // Readability rules (docs/GAME_DESIGN.md §3 "Readability rules"): outline = team colour, fill = ability colour, fill progress = time left.
 
 import { trapGeometry } from "./trap.ts";
+import { makeDome, makeFlask, poseDome, strikeDome, type DomeView, type FlaskView } from "./glass.ts";
 import { DurationArc, showDeployment } from "./vfx/DurationArc.ts";
 import { TrailSpan } from "./vfx/TrailSpan.ts";
 import { ShotLights, shotLight } from "./vfx/ShotLights.ts";
@@ -9,7 +10,7 @@ import { Threads } from "./Threads.ts";
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, allyLanding, championById, companionOf, domeOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -18,6 +19,10 @@ import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, cl
 const STAKE_MARK = 0.35;
 /** The height a projectile flies at (m): the rim under it is drawn this far down, a creature runs this far down. */
 const FLIGHT_Y = 1.15;
+/** A glass dome goes up over this long (s), drawn only: the sim's stops shots from its first tick. */
+const DOME_OPENS = 0.16;
+/** How big the circle is that a thing cast at a point will reach there: a flask's, as it bursts. */
+const pointRadius = (a: { radius: number } | { burst: { radius: number } }): number => ("burst" in a ? a.burst.radius : a.radius);
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { characterModel, modelAnim, propModel } from "./characters.ts";
@@ -330,6 +335,9 @@ export class Fx {
   private readonly stakeMarks = new Map<number, AreaView>();
   /** Domes that slow shots (SlowDomeAbility), by dome id. */
   private readonly domes = new Map<number, AreaView>();
+  /** Glass domes (sim glass.ts), by the id of the companion that holds one up or of the Glasshouse; and flasks. */
+  private readonly glass = new Map<number, DomeView>();
+  private readonly flasks = new Map<number, FlaskView>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
   private readonly forks = new Map<number, AreaView>();
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
@@ -469,6 +477,8 @@ export class Fx {
       }
     }
     add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
+    add(() => makeDome(1, 0xffffff, ALLY));
+    add(() => makeFlask(1, 1, 0xffffff, ALLY, true));
     // Their geometry is made for the ability's own metres and kept: it goes up now, not on the first wind-up.
     root.traverse((o) => (o.userData.ownUpload = true));
     return root;
@@ -814,7 +824,7 @@ export class Fx {
     } else if (a.kind === "nova" || (a.kind === "buff" && a.radius > 0)) {
       // A burst round the caster that has a wind-up (Efua's Dread, her Masquerade): its circle, filling.
       return this.burstCast(u, a, a.radius);
-    } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap") {
+    } else if (a.kind === "groundAoe" || a.kind === "slowDome" || a.kind === "trap" || a.kind === "flask" || a.kind === "glasshouse") {
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
       const bloom = a.kind === "groundAoe" && a.allies?.bloom;
@@ -826,7 +836,7 @@ export class Fx {
         edge.scale.setScalar(1 / a.radius);
         fill.add(edge);
         group.add(fill);
-      } else group.add(this.rim(a.radius, team, 0.1), fill);
+      } else group.add(this.rim(pointRadius(a), team, 0.1), fill);
       if (bloom && u.team === this.viewerTeam) {
         // A faint outer guide shows where the full charge will reach.
         const outer = new THREE.Mesh(G.fineRing, basic(a.color, 0.52, true));
@@ -1258,6 +1268,11 @@ export class Fx {
     }
   }
 
+  /** A shot ended on a dome's glass at (x, z); (cx, cz) is its middle. */
+  glassHit(x: number, z: number, cx: number, cz: number): void {
+    for (const v of this.glass.values()) if (Math.hypot(v.group.position.x - cx, v.group.position.z - cz) < 0.01) strikeDome(v, x - cx, z - cz);
+  }
+
   /** A wind-up was cut short (castCancel, interrupted): its telegraph turns red and fades, in place of vanishing. */
   interrupted(unit: number): void {
     const v = this.casts.get(unit);
@@ -1524,11 +1539,11 @@ export class Fx {
           const ax = u.aim.x - u.x;
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
-          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome" || a.kind === "trap") {
+          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome" || a.kind === "trap" || a.kind === "flask" || a.kind === "glasshouse") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             const bloom = a.kind === "groundAoe" && a.allies?.bloom;
-            const fill = bloom ? a.radius + (bloom.radius - a.radius) * k : a.radius * k;
+            const fill = bloom ? a.radius + (bloom.radius - a.radius) * k : pointRadius(a) * k;
             v.progress.scale.setScalar(Math.max(0.01, fill));
           } else if (a.kind === "leap") {
             // Where it would come down were it to take off now: it follows the cursor (or the ally it goes to). The
@@ -2125,6 +2140,50 @@ export class Fx {
     }
     this.prune(this.domes, seen);
 
+    // Glass domes: a companion's (worn down by the shots it stops) and a Glasshouse, which nothing breaks.
+    seen.clear();
+    const dome = (id: number, team: 0 | 1, x: number, z: number, radius: number, color: string, health: number, open: number): void => {
+      seen.add(id);
+      let v = this.glass.get(id);
+      if (!v) {
+        v = makeDome(radius, color, this.teamColor(team));
+        this.group.add(v.group);
+        this.glass.set(id, v);
+      }
+      v.group.position.set(x, 0.03, z);
+      poseDome(v, dt, health, open);
+    };
+    for (const u of state.units) {
+      if (u.kind !== "champion") continue;
+      const d = domeOf(state, u);
+      const def = getChampion(u.champion).companion;
+      if (!d?.pet || def?.command.kind !== "dome") continue;
+      dome(d.pet.id, d.team, d.x, d.z, d.radius, def.color, Math.max(0, d.pet.hp / d.pet.maxHp), Math.min(1, (def.command.duration - d.pet.modeTime) / DOME_OPENS));
+    }
+    for (const g of state.glass) dome(g.id, g.team, g.x, g.z, g.radius, abilityById(g.abilityId)?.color ?? "#ffffff", 1, Math.min(1, (g.duration - g.time) / DOME_OPENS));
+    this.prune(this.glass, seen);
+
+    // Flasks: lobbed to where they will lie, then still, seen by both sides.
+    seen.clear();
+    for (const f of state.flasks) {
+      const a = abilityById(f.abilityId);
+      if (a?.kind !== "flask") continue;
+      seen.add(f.id);
+      let v = this.flasks.get(f.id);
+      if (!v) {
+        v = makeFlask(a.radius, a.burst.radius, a.color, this.teamColor(f.team), f.team === this.viewerTeam);
+        this.group.add(v.group);
+        this.flasks.set(f.id, v);
+      }
+      const k = Math.min(1, f.age / a.land);
+      v.group.position.set(f.x, 0.03, f.z);
+      v.body.position.set((f.fromX - f.x) * (1 - k), 1.2 * (1 - k) + 2.4 * k * (1 - k), (f.fromZ - f.z) * (1 - k));
+      v.body.rotation.set(0, 0, (1 - k) * TAU);
+      // Its last second: the ring fades.
+      v.edge.material.opacity = 0.8 * Math.min(1, a.land + a.duration - f.age);
+    }
+    this.prune(this.flasks, seen);
+
     // A fork standing: how far its pulse reaches (the shove's warning), filling up again after it was rung, and the
     // wider ring of its hum round it.
     seen.clear();
@@ -2358,6 +2417,8 @@ export class Fx {
     this.prune(this.gates, none);
     this.prune(this.folds, none);
     this.prune(this.domes, none);
+    this.prune(this.glass, none);
+    this.prune(this.flasks, none);
     this.prune(this.forks, none);
     this.prune(this.rewinds, none);
   }

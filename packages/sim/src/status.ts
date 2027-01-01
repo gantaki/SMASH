@@ -434,6 +434,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   if (on && spec.drain) on.drain = spec.drain;
   if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (on && spec.snap) on.snap = spec.snap;
+  if (on && spec.shatter) on.shatter = spec.shatter;
   if (on && spec.slow) on.slow = spec.slow;
   if (on && spec.damageTakenBonus) on.damageTakenBonus = spec.damageTakenBonus;
   if (on && spec.sparesBasic) on.sparesBasic = true;

@@ -53,6 +53,7 @@ export { seamPath, tripPath, needlePosition, type NeedleFlight } from "./stitch.
 export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
+export { domeOf, glassShells, type GlassShell } from "./glass.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
 export { melodySpec, tonesOf } from "./melody.ts";
 export { rideHost, riderOf } from "./companions.ts";

@@ -546,6 +546,7 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
+| Muran | Shift + Q | **Glassware** | Tempered Glass on himself and every ally within 6 m: a 26 shield for 3 s |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -728,6 +729,7 @@ wall that slows or bends what crosses it. Not a second poke, not a second escape
 | Trill | Tacet | a shot: a 40% `slow` 2 s and `lento` 50% 3 s |
 | Solara | Solar Flare | a delayed flash that limits sight to 2.5 m for 1.5 s |
 | Zari | Sealed Lips | a delayed circle plants one needle, pushes enemies 2.5 m away from it and silences them for 1 s |
+| Muran | Exhale | a cone: knockback 3.5 m, and the same to every enemy under his Cloche |
 | Rosmar | Tangle | a shot: `ground` 2.5 s and a fading slow |
 
 ### R
@@ -784,6 +786,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
+| Cloche | [Muran](champions/muran.md) | a glass dome for 5 s, 60 HP: enemy shots from outside end on it and wear it down, his side's fly out, and anybody can walk in ([ADR 0068](adr/0068-glass-stops-shots-alone.md)) |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.
@@ -806,7 +809,7 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 | Form | Out of reach | Now | Cooldown |
 |---|---|---|---|
 | **A jump** (*Airborne*) | All of it, from the take-off to the landing: never tuned apart from the air time | 0.4–0.55 s: Leap, Belly Flop, Pounce, Flutter, Bound, Kickback | 6–8 s |
-| **A teleport** (*Immaterial*) | 0.2–0.3 s round the move, never its first moment (it can be interrupted there) | Blink, Flit, Slip Stitch, Shroud, Disassemble, Switch. Slip (0.6 s) and Moonbeam (0.7 s) are the owner's exceptions | 6.5–8.5 s |
+| **A teleport** (*Immaterial*) | 0.2–0.3 s round the move, never its first moment (it can be interrupted there) | Blink, Flit, Slip Stitch, Shroud, Disassemble, Switch, Glint. Slip (0.6 s) and Moonbeam (0.7 s) are the owner's exceptions | 6.5–8.5 s |
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
 | **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
@@ -898,14 +901,14 @@ Rules for inventing a champion. How one is drawn is in [`ART_STYLE.md`](ART_STYL
   support can win a duel: a heal on itself, blows of its own, control and its ultimate. Supports lean different ways
   (heals, shields, control, a fighter's blows, a tank's body), each with its one heal. A heal is a skill shot to be
   landed, mostly on LMB or RMB, each support's of its own shape (Moonpollen's cloud a friend touches, Aria's chord
-  that jumps, the Tongue); a shield or a buff on one friend needs no
+  that jumps, the Tongue, Muran's Flask that is drunk or broken); a shield or a buff on one friend needs no
   aim: it goes at once on the ally nearest the cursor, or on the caster when nobody is nearer (`BuffAbility.target`).
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it sets up the rest of
   the kit, so the player is never only waiting.
 
 ### Roster
 
-Twenty champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
+Twenty-one champions. "Art" is a portrait, a select tile, drawn ability icons and an animated model. A first draft has a
 portrait, a tile and drawn icons, starting values, and no playtest or bot batch yet.
 
 | Champion | Role | R | Status | Page |
@@ -930,6 +933,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
 | Efua | Spirit sorceress · controller | Spirit | First draft: portrait and select tile, line icons, animated model (Tripo) with swinging braids | [efua](champions/efua.md) |
+| Muran | Glassblower · support | Cloche | First draft to try the kit: code placeholder, line icons, no portrait | [muran](champions/muran.md) |
 
 ---
 

@@ -8,7 +8,7 @@ export function showDeployment(c: CompanionUnit, team: 0 | 1, hidden: ReadonlySe
   if (c.mode === "ride") return !hidden.has(c.target);
   if (c.inside >= 0) return false;
   if (c.mode === "double") return c.team === team;
-  return c.mode === "cover" || c.mode === "stand" || c.mode === "sentry" || c.mode === "lantern";
+  return c.mode === "cover" || c.mode === "stand" || c.mode === "dome" || c.mode === "sentry" || c.mode === "lantern";
 }
 
 // A full circle opens from the back. A guard drains from both tips towards the facing direction.

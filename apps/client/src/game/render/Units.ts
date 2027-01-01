@@ -1267,6 +1267,50 @@ function buildEfua(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus, swingAxis: "x" };
 }
 
+/**
+ * Muran, a placeholder built in code until he has a concept and a model: a broad man in a leather apron over a linen
+ * shirt, goggles pushed up on a bald head, and the blowpipe in his right hand with a gather of hot glass at its end,
+ * which is what swings and glows. From above: the long pipe and the orange bead.
+ */
+function buildMuran(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  const skin = M(0xb98262), linen = M(0xd9e6df), leather = M(0x4b3a33), dark = M(0x26282b), iron = M(0x59636a), glass = M(0x9fe6cf);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.17, 0.66, 0);
+    body.add(leg);
+    limb(leg, dark, V(0, 0, 0), V(0, -0.54, 0), 0.13, 0.1);
+    add(G.box, leather, 0, -0.6, 0.06, [0.19, 0.12, 0.32], leg);
+    legs.push(leg);
+  }
+  add(new THREE.CylinderGeometry(0.35, 0.29, 0.66, 12), linen, 0, 1.02, 0);
+  add(G.sphere, linen, 0, 1.36, 0, [0.43, 0.2, 0.28]);
+  // The apron, split over the legs, its bib up to the chest.
+  add(G.box, leather, 0, 1.02, 0.28, [0.46, 0.62, 0.07]);
+  for (const sx of [-1, 1]) add(G.box, leather, sx * 0.14, 0.56, 0.25, [0.24, 0.42, 0.05]).rotation.x = -0.12;
+  add(G.sphere, skin, 0, 1.72, 0.03, [0.2, 0.23, 0.21]);
+  add(G.sphere, dark, 0, 1.6, 0.13, [0.15, 0.13, 0.12]);
+  // The goggles on his brow.
+  add(new THREE.TorusGeometry(0.2, 0.026, 6, 18), leather, 0, 1.81, 0.03).rotation.x = Math.PI / 2 - 0.2;
+  for (const sx of [-1, 1]) add(G.sphere, glass, sx * 0.085, 1.85, 0.2, [0.068, 0.06, 0.045]);
+  // The off hand on his hip; a row of little flasks on the belt at his back.
+  limb(body, linen, V(-0.38, 1.36, 0), V(-0.56, 1.06, 0.06), 0.095, 0.08);
+  limb(body, skin, V(-0.56, 1.06, 0.06), V(-0.36, 0.86, 0.2), 0.07, 0.055);
+  for (const x of [-0.17, 0, 0.17]) add(G.sphere, glass, x, 0.78, -0.3, [0.075, 0.1, 0.075]);
+  // The pipe: held across in front, its bead of hot glass out ahead.
+  const arm = new THREE.Group();
+  arm.position.set(0.39, 1.36, 0);
+  body.add(arm);
+  limb(arm, linen, V(0, 0, 0), V(0.12, -0.28, 0.1), 0.095, 0.08);
+  limb(arm, skin, V(0.12, -0.28, 0.1), V(0.06, -0.24, 0.42), 0.07, 0.055);
+  limb(arm, iron, V(0.16, -0.02, -0.3), V(-0.02, -0.34, 1.0), 0.028, 0.034);
+  const focus = V(-0.03, -0.36, 1.1);
+  add(G.sphere, basic(0xffb070), focus.x, focus.y, focus.z, [0.14, 0.13, 0.17], arm);
+  return { arm, focus, legs, swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1404,7 +1448,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua, muran: buildMuran };
 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy whose
@@ -2768,6 +2812,14 @@ export class CompanionView {
       add(G.sphere, rim, 0, 0, 0, [0.246, 0.11, 0.246], wheel);
       add(G.sphere, core, 0, .049, 0, [0.207, .113, .207], wheel);
       add(G.oct, M(0x235abd), 0, -.11, 0, [.10, .067, .14], wheel);
+    } else if (kind === "cloche") {
+      // The knob that holds the dome up: hot glass in an iron foot. The dome round it is drawn on the field (glass.ts).
+      const { M, add } = builder(body, this.mats);
+      const iron = M(0x59636a);
+      add(new THREE.CylinderGeometry(0.22, 0.34, 0.16, 12), iron, 0, 0.08, 0);
+      add(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 8), iron, 0, 0.38, 0);
+      add(new THREE.TorusGeometry(0.16, 0.035, 6, 14), iron, 0, 0.62, 0).rotation.x = Math.PI / 2;
+      add(G.sphere, basic(0xffb070), 0, 0.8, 0, [0.24, 0.26, 0.24]);
     } else if (kind === "tuningFork" && this.forkModel()) {
       // His Fork (above), and a bead of light between its prongs that swells when it can be rung again. Its reach is
       // drawn on the ground while it stands (Fx.ts).

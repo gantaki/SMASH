@@ -135,6 +135,11 @@ const HURT_EXEMPT: Record<string, string> = {
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
   "quill.bristle.ex": "answers a blow",
+  // Its shards fly when a blow breaks the shield.
+  "muran.temper": "answers a blow",
+  "muran.temper.ex": "answers a blow",
+  // It lies there until his shot breaks it (muran.test.ts has it beside the orb).
+  "muran.flask": "hurts when broken by his shot",
   // The ambush springs on an enemy who walks into the steam; the orb does not walk.
   "gochu.brothSteam.ex": "springs on one who walks in",
   // A companion that attacks on its own picks an enemy champion: the sentry's sparks, the hound's pounce.

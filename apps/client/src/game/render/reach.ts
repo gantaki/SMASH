@@ -19,7 +19,7 @@ export interface Reach {
 }
 
 /** Kinds whose `radius` is an area round the point they are cast at. */
-const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "trap", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
+const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "trap", "ring", "mirrors", "slowDome", "smash", "gravityWell", "glasshouse"]);
 /** Kinds whose `radius` is an area round the champion. */
 const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "gust", "brace", "channel", "melt", "buff", "rewind"]);
 
@@ -53,11 +53,12 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
     const there = a.kind === "gravityWell" ? a.radius
       : a.kind === "leap" ? a.landing.radius
       : a.kind === "blink" ? a.spotlight?.radius ?? a.arrival?.radius ?? (a.departure?.atArrival ? a.departure.radius : undefined)
+      : a.kind === "flask" ? a.burst.radius
       : a.kind === "projectile" ? a.splash?.radius : undefined;
     const here = a.kind === "blink" ? a.spotlight?.radius ?? a.takeoff?.radius ?? a.departure?.radius
       : a.kind === "leap" ? a.takeoff?.radius ?? a.takeoffZone?.radius
       : a.kind === "buff" || a.kind === "gravityWell" ? a.blast?.radius : undefined;
-    const outer = a.kind === "groundAoe" ? a.allies?.bloom?.radius : a.kind === "smash" ? a.empoweredRadius : undefined;
+    const outer = a.kind === "groundAoe" ? a.allies?.bloom?.radius : a.kind === "smash" ? a.empoweredRadius : a.kind === "glasshouse" ? a.blast.radius : undefined;
     if (outer && r && outer > r) out.outer = outer;
     if (there && out.reach) {
       out.area = { radius: there, at: "edge" };
