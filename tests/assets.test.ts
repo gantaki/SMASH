@@ -40,7 +40,7 @@ describe("models", () => {
     ...playableChampions.map(c => join("assets/characters", c.id + ".glb")),
     "assets/props/orb.glb",
     "assets/props/powder_barrel.glb",
-    ...["standard", "kimchiJar", "stake", "shuttle", "anchor"].map(id => join("assets/characters", id + ".glb")),
+    ...["standard", "kimchiJar", "stake", "shuttle", "anchor", "hystrixQuill", "zariNeedle", "borzaTrap", "effigy", "votive", "boulder"].map(id => join("assets/characters", id + ".glb")),
   ];
   it.each(painted)("%s uses an embedded colour texture on the model", (file) => {
     const json = glbJson(join(ROOT, file));
@@ -126,6 +126,18 @@ describe("models", () => {
       expect(json.materials).toHaveLength(1);
       expect(json.meshes.flatMap(m => m.primitives).reduce((n,p) => n + json.accessors![p.indices!]!.count / 3, 0)).toBe(expected);
       expect(readFileSync(file).length).toBeLessThan(180_000);
+    }
+  );
+
+  it.each([["hystrixQuill", 528], ["zariNeedle", 854], ["borzaTrap", 1600], ["effigy", 1777], ["votive", 1683], ["boulder", 1423]] as const)(
+    "%s is a compact rigid textured ability model", (id, triangles) => {
+      const file = join(ROOT, "assets/characters", id + ".glb");
+      const json = glbJson(file);
+      expect(json.skins ?? []).toHaveLength(0);
+      expect(json.animations ?? []).toHaveLength(0);
+      expect(json.materials).toHaveLength(1);
+      expect(json.meshes.flatMap(m => m.primitives).reduce((n,p) => n + json.accessors![p.indices!]!.count / 3, 0)).toBe(triangles);
+      expect(readFileSync(file).length).toBeLessThan(100_000);
     }
   );
 

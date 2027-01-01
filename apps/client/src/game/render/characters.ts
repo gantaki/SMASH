@@ -630,6 +630,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
   stake: { swingAxis: "y" },
   shuttle: { swingAxis: "y" },
   anchor: { swingAxis: "y" },
+  hystrixQuill: { swingAxis: "y" },
+  zariNeedle: { swingAxis: "y" },
+  borzaTrap: { swingAxis: "y" },
+  effigy: { swingAxis: "y" },
+  votive: { swingAxis: "y" },
+  boulder: { swingAxis: "y" },
 };
 
 /** How a model's weapon arm swings (see MODELS). */
@@ -657,6 +663,16 @@ const R_OBJECT: Record<string, string> = { grakk: "standard", gochu: "kimchiJar"
 export function rObjectsOf(heroes: readonly string[]): string[] {
   return [...new Set(heroes.flatMap((id) => R_OBJECT[id] ? [R_OBJECT[id]!] : []))];
 }
+const SMALL_OBJECTS: Record<string, readonly string[]> = {
+  quill: ["hystrixQuill"], nagi: ["zariNeedle"], borza: ["borzaTrap"],
+  wick: ["effigy", "votive"], cairn: ["boulder"],
+};
+/** Props that can appear only after a cast. Preload the complete roster's assets. */
+export function smallObjectsOf(heroes: readonly string[]): string[] {
+  return [...new Set(heroes.flatMap((id) => SMALL_OBJECTS[id] ?? []))];
+}
+const instancedProps = new Set(["hystrixQuill", "zariNeedle", "borzaTrap"]);
+const rigidMeshes = new Map<string, THREE.Mesh>();
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 const loader = gltfLoader(new THREE.LoadingManager());
@@ -707,6 +723,30 @@ export function loadCharacter(id: string): Promise<void> {
       const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
       props.set(id, { scene: gltf.scene, length: Math.max(size.x, size.z) });
     }
+    if (instancedProps.has(id)) {
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => {
+        const src = o as THREE.Mesh;
+        if (!src.isMesh || Array.isArray(src.material)) return;
+        // gltfpack may quantize POSITION and add an internal dequantization node.
+        // Decode once to floating-point local coordinates before the instanced view uses the prop.
+        const geo = src.geometry.clone();
+        for (const name of ["position", "normal"]) {
+          const a = geo.getAttribute(name);
+          if (!a) continue;
+          const values = new Float32Array(a.count * 3);
+          for (let i = 0; i < a.count; i++) {
+            values[i * 3] = a.getX(i); values[i * 3 + 1] = a.getY(i); values[i * 3 + 2] = a.getZ(i);
+          }
+          geo.setAttribute(name, new THREE.BufferAttribute(values, 3));
+        }
+        geo.applyMatrix4(src.matrixWorld);
+        geo.computeBoundingBox();
+        const mesh = new THREE.Mesh(share(geo), keep(src.material));
+        mesh.name = src.name;
+        rigidMeshes.set(id, mesh);
+      });
+    }
     if (id === "hush") rigMoth(gltf.scene);
     cache.set(id, { scene: gltf.scene, clips: actionClips(id, gltf.scene, gltf.animations) });
   }).catch((err: unknown) => {
@@ -725,7 +765,7 @@ export function propsOf(heroes: readonly string[]): string[] {
 /** The match waits for its own assets. Background downloads use a separate loading manager from arena assets. */
 export function preloadMatchCharacters(heroes: readonly string[], companions: readonly string[]) {
   const roster = ++latestRoster;
-  const extras = [...new Set([...companions, ...propsOf(heroes), ...rObjectsOf(heroes)])];
+  const extras = [...new Set([...companions, ...propsOf(heroes), ...rObjectsOf(heroes), ...smallObjectsOf(heroes)])];
   const wanted = new Set([...heroes, ...extras]);
   for (const id of wanted) if (cache.get(id) === null) cache.delete(id);
 
@@ -747,7 +787,12 @@ export function preloadMatchCharacters(heroes: readonly string[], companions: re
  * match's own models, and what it loads after them, keep their place.
  */
 export function loadCharacters(heroes: readonly string[], companions: readonly string[]): Promise<void> {
-  return Promise.all([...new Set([...heroes, ...companions, ...propsOf(heroes), ...rObjectsOf(heroes)])].map(loadCharacter)).then(() => undefined);
+  return Promise.all([...new Set([...heroes, ...companions, ...propsOf(heroes), ...rObjectsOf(heroes), ...smallObjectsOf(heroes)])].map(loadCharacter)).then(() => undefined);
+}
+
+/** Borrow the shared, identity-transform mesh for an instanced rigid effect. Never dispose its geometry or material. */
+export function rigidPropMesh(id: string): THREE.Mesh | null {
+  return rigidMeshes.get(id) ?? null;
 }
 
 /** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */

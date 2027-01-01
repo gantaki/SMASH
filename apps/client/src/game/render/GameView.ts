@@ -45,6 +45,9 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
+import { prepareHystrixQuills } from "./vfx/quill/parts.ts";
+import { Silk } from "./vfx/nagi/silk.ts";
+import { jawTrapModel } from "./trap.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, texturesOf, type RGB } from "./gfx.ts";
 import { addInk, ENV_INK, inkMaterial, setInkAmbient, setInkViewport, setStageTone, setWind } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
@@ -445,6 +448,32 @@ export class GameView {
       }
       this.warmCompanions();
       this.warmProps();
+      if (heroes.includes("quill")) {
+        const q = prepareHystrixQuills(this.fx.kit);
+        if (q) this.warmAside(q, "[quill prop warm-up]", () => q.dispose());
+        for (const view of [...this.champs.values(), ...this.doubles.values()]) {
+          if (!view.prepareQuillModel()) continue;
+          this.hiddenWarm = true;
+          void this.compileWithVoid(view.root, "[quill veil warm-up]", {
+            under: () => {
+              const was = view.veil;
+              view.setVeil("ghost");
+              return () => view.setVeil(was);
+            },
+          });
+        }
+      }
+      if (heroes.includes("nagi")) {
+        const needles = Silk.needleWarmup();
+        if (needles) this.warmAside(needles, "[Zari needle warm-up]", () => discard(this.scene, needles));
+      }
+      if (heroes.includes("borza")) {
+        const trap = jawTrapModel(1);
+        if (trap.fitted) {
+          if (trap.iron.map) this.renderer.initTexture(trap.iron.map);
+          this.warmAside(trap.group, "[trap warm-up]", () => discard(this.scene, trap.group));
+        } else discard(this.scene, trap.group);
+      }
     });
 
     this.spine = new SpineFx(scene);

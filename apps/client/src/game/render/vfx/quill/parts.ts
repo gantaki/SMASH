@@ -1,12 +1,13 @@
 // Hystrix's parts (docs/VFX_GUIDE.md §9): his palette as uniforms, the floor and wall shaders of his kit, and the quill
 // itself, one shared geometry drawn instanced: every quill his module draws this frame, and the venom tracer behind
-// each, are three draw calls whatever their number (docs/PERFORMANCE.md §2).
+// each, are two draw calls whatever their number (three with the procedural fallback) (docs/PERFORMANCE.md §2).
 // Light, not ink: bone shafts lit by the scene with a glowing venom tip, magenta light on the floor with a dark pass
 // under it (umber), so it reads pink-white on the pale floor instead of burning to white.
 
 import * as THREE from "three";
 import { getChampion } from "@smash/content";
-import { TAU, rand, rgb, type RGB } from "../../gfx.ts";
+import { TAU, keep, rand, rgb, share, type RGB } from "../../gfx.ts";
+import { rigidPropMesh } from "../../characters.ts";
 import { NOISE, color, tex, type Kit } from "../kit.ts";
 import { flareAt } from "../light.ts";
 import { mats, under, type FloorMesh } from "../earth.ts";
@@ -376,7 +377,7 @@ let look: QuillLook | null = null;
 /** The one quill of the kit: geometry and materials made once, shared by every set, never disposed. */
 function quillLook(pal: QuillPal): QuillLook {
   if (look) return look;
-  const body = lathe(QUILL_PROFILE);
+  const body = share(lathe(QUILL_PROFILE));
   const n = QUILL_PROFILE.length;
   const cnt = body.attributes.position!.count;
   const ca = new Float32Array(cnt * 3);
@@ -389,9 +390,9 @@ function quillLook(pal: QuillPal): QuillLook {
   const tipCol = color(pal.main).lerp(color(pal.hot), TIP_HOT);
   return (look = {
     body,
-    tip: lathe(TIP_PROFILE),
-    bodyMat: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: SHAFT.roughness, emissive: color(pal.deep).multiplyScalar(0.5), emissiveIntensity: SHAFT.emissive }),
-    tipMat: new THREE.MeshBasicMaterial({ color: tipCol, toneMapped: false }),
+    tip: share(lathe(TIP_PROFILE)),
+    bodyMat: keep(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: SHAFT.roughness, emissive: color(pal.deep).multiplyScalar(0.5), emissiveIntensity: SHAFT.emissive })),
+    tipMat: keep(new THREE.MeshBasicMaterial({ color: tipCol, toneMapped: false })),
   });
 }
 
@@ -432,9 +433,28 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _d = new THREE.Vector3();
 
-/** Every quill (and tracer) the module draws this frame: three instanced draws. quill() and trail() add, end() shows. */
+/** Each kit owns its quill instances. GameView upgrades them after the match assets have arrived, before battle. */
+const sets = new WeakMap<Kit, QuillSet>();
+
+/** Warms one instance of the newly loaded, textured quill. Geometry and material are session-owned.
+ *  Called after model preload; never fetches or decodes an asset on a cast. */
+export function prepareHystrixQuills(kit: Kit): THREE.InstancedMesh | null {
+  const set = sets.get(kit);
+  if (!set?.useModel()) return null;
+  const sample = new THREE.InstancedMesh(set.modelGeometry!, set.modelMaterial!, 1);
+  sample.setMatrixAt(0, new THREE.Matrix4());
+  sample.count = 1;
+  sample.frustumCulled = false;
+  sample.userData.ownUpload = true;
+  return sample;
+}
+
+/** Every quill (and tracer) the module draws this frame: two instanced draws, three for the fallback. */
 export class QuillSet {
   private readonly body: THREE.InstancedMesh;
+  private model = false;
+  get modelGeometry(): THREE.BufferGeometry | null { return this.model ? this.body.geometry : null; }
+  get modelMaterial(): THREE.Material | THREE.Material[] | null { return this.model ? this.body.material : null; }
   private readonly tip: THREE.InstancedMesh;
   private readonly tr: THREE.InstancedMesh;
   private readonly fade: THREE.InstancedBufferAttribute;
@@ -467,6 +487,20 @@ export class QuillSet {
       kit.group.add(m);
     }
     this.tr.renderOrder = 3;
+    sets.set(kit, this);
+    this.useModel();
+  }
+
+  /** Switch the body to the normalized Tripo mesh, leaving the old two-part shape intact when it isn't available. */
+  useModel(): boolean {
+    if (this.model) return true;
+    const model = rigidPropMesh("hystrixQuill");
+    if (!model || Array.isArray(model.material)) return false;
+    this.body.geometry = model.geometry;
+    this.body.material = model.material;
+    this.tip.count = 0;
+    this.model = true;
+    return true;
   }
 
   /** Starts the next frame's list. */
@@ -481,7 +515,7 @@ export class QuillSet {
     _q.setFromUnitVectors(ZZ, _d.copy(dir).normalize());
     _m.compose(c, _q, _s.set(r, r, len));
     this.body.setMatrixAt(this.n, _m);
-    this.tip.setMatrixAt(this.n, _m);
+    if (!this.model) this.tip.setMatrixAt(this.n, _m);
     this.n++;
   }
 
@@ -497,7 +531,8 @@ export class QuillSet {
 
   /** Shows what was added since begin(). */
   end(): void {
-    this.body.count = this.tip.count = this.n;
+    this.body.count = this.n;
+    this.tip.count = this.model ? 0 : this.n;
     this.tr.count = this.k;
     this.body.instanceMatrix.needsUpdate = this.tip.instanceMatrix.needsUpdate = this.tr.instanceMatrix.needsUpdate = true;
     this.fade.needsUpdate = true;

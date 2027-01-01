@@ -538,3 +538,18 @@ pnpm models:pack standard kimchiJar stake shuttle anchor
 ```
 
 The fit script also accepts the original Tripo export directory instead of `-`. The two open eyes were selected using a projected through-hole test, then verified against the packed, decoded mesh; the Stake's five perch samples are within 1 mm of 1.95 m. All five packed assets together are about 400 KB. The R meshes preload from the owning heroes even before the companion is summoned; `GameView.warmCompanions` warms them and the planted Stake ink variant. The kit's movement, timing, collision, effects and fallback primitive models are unchanged. Test: `RProps.test.ts` decodes the actual packed assets with the production loader and exercises the companion command and placement, with images/HTTP stubbed for Node.
+
+### Small solid ability props
+
+Six private Smart Mesh P2.0 Tripo models (triangle topology, quick base-colour texture) are fitted to the original view contracts. The compact 1024 px source GLBs are stored in `art-source/props/<id>/tripo/<id>_tripo.glb`; game assets use 256 px (needles) or 512 px (other props) JPEG textures and meshopt. No mesh decimation.
+
+| Model | Tripo model ID | Triangles | Fit |
+| --- | --- | ---: | --- |
+| hystrixQuill | 671dbb2c-8194-480e-a7a4-487960e91b32 | 528 | Unit-length along +Z, radial extent 1; pointed magenta tip repainted in UV space |
+| zariNeedle | f2a431e4-0d70-4ffd-8e31-21ec61055309 | 854 | +Z point at .65 m, open eye at (0,0,-.477), local XZ ring plane |
+| borzaTrap | bbdfe57e-6e72-4bfc-b659-7154d129d65a | 1600 | Floor Y=0, width/depth 1.92 trigger-radius units, height .40 |
+| effigy | 0d0f09e1-c736-4d21-8350-3869061dfa63 | 1777 | Floor at Y=0, height 1.48 m, base 1.12 m |
+| votive | c804f054-c083-4446-8679-e58ee8f38475 | 1683 | Floor at Y=0, dish .54 m, four measured lit-wick anchors |
+| boulder | fedd6053-912c-4aca-8991-3e1c4d53341d | 1423 | Centred at rolling pivot, max diameter 1.4 m; emerald jade tint |
+
+Rebuild with `python tools/characters/small_props.py - .` (NumPy, SciPy, Pillow), then `pnpm models:pack hystrixQuill zariNeedle borzaTrap effigy votive boulder`. The six packed assets are ~380 KB total. The needle/quill geometry is transformed once on load by `rigidPropMesh`, so instancing does not rely on the meshopt quantization node's scale. The matched champion roster preloads each prop and warms the actual model variants; the previous shapes remain as fallbacks. Both needle systems instance the meshes, keep trails, threading, and ability timing. The trap still uses the original reveal, arm and opacity behavior; the Votives' original candle flame and glyph effects attach to the fitted wick tops. The Effigy tether and Boulder rolling/squash behavior are unchanged.
