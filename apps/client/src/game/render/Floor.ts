@@ -12,6 +12,7 @@ import { arenaArtUrl, arenaTexture, hash, lookOf, pavingCrop, type ArenaArtId, t
 import { trackLoad } from "./loadTracker.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
+import { zonePatch } from "./zone.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
 import { spikeRow } from "./kit/spikes.ts";
 import { weld } from "./kit/StaticSet.ts";
@@ -926,7 +927,8 @@ export class Floor implements Ground {
     const glow = corners.length ? new THREE.SpriteMaterial({ map: glowTexture(), color: style === "forged" ? BRAZIER_GLOW : CRYSTAL_GLOW, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) : null;
     // A forged wall's corner plate and brazier bowl: iron plate, one material for every corner so they weld.
     const forgedIron = style === "forged" ? toon(underDrawing(RIM_IRON, IRON_PLATE_MEAN), arenaTexture("iron-plate", THREE.RepeatWrapping)) : null!;
-    const coals = style === "forged" ? Object.assign(basic(0xffffff), { map: arenaTexture("fixtures") }) : null;
+    // The corners' coals weld into one mesh round the arena: the void cuts them one by one (zone.ts), they keep their glow.
+    const coals = style === "forged" ? zonePatch(Object.assign(basic(0xffffff), { map: arenaTexture("fixtures") }), "coals", false) : null;
     const crystal = style === "frozen" ? toon(CRYSTAL, arenaTexture("glacial-ice", THREE.RepeatWrapping)) : null;
     if (crystal) {
       crystal.emissive.set(CRYSTAL_GLOW);

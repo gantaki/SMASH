@@ -7,6 +7,7 @@ import { TAU } from "../gfx.ts";
 import { StaticSet } from "../kit/StaticSet.ts";
 import { ground, groundShade, weather } from "./ArenaSky.ts";
 import { SKY_CROP } from "./SkyCloth.ts";
+import { zoneScenery } from "../zone.ts";
 
 const maps = {
   classic: ["masonry", "hedge", "roses", "bronze"],
@@ -26,7 +27,7 @@ const { Base, Secondary, Detail, Trim, Light, Water } = Surface;
 function paint(id: District, extent: THREE.Vector2, time: Scalar, travel: Scalar, mist: THREE.Texture) {
   const bed = id === "press" ? null : ground[id];
   const [a, b, c, d] = maps[id].map(name => arenaTexture(name, THREE.RepeatWrapping));
-  return new THREE.ShaderMaterial({
+  return zoneScenery(new THREE.ShaderMaterial({
     vertexColors: true,
     defines: { [id.toUpperCase()]: 1 },
     uniforms: {
@@ -43,6 +44,7 @@ function paint(id: District, extent: THREE.Vector2, time: Scalar, travel: Scalar
         point = position;
         point.x -= sign(point.x)*uv.y*travel;
         surface = uv.x;
+        zoneAt(point);
         tint = color;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(point,1.);
         projected = vec3(.5*crop()*gl_Position.xy,gl_Position.w);
@@ -140,10 +142,10 @@ function paint(id: District, extent: THREE.Vector2, time: Scalar, travel: Scalar
             c = mix(c,bg,.12);
           #endif
         #endif
-        gl_FragColor = vec4(mix(c,bg,fade),1.);
+        gl_FragColor = vec4(zoneMark(mix(c,bg,fade)),1.);
         #include <colorspace_fragment>
       }`,
-  });
+  }));
 }
 
 class DistrictMesh {
