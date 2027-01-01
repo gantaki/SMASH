@@ -37,11 +37,22 @@ test("an online tick samples a new pointer position and the pause menu receives 
     canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 2, buttons: 2, clientX: 90, clientY: 40 }));
     game.pump(performance.now());
     window.dispatchEvent(new KeyboardEvent("keydown", { code: "Digit5" }));
+    // Alt is the card's details key: the browser's menu bar stays shut, and the keys played with it held still play.
+    const key = (type, code, altKey) => {
+      const event = new KeyboardEvent(type, { code, altKey, cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const alt = [key("keydown", "AltLeft", true), game.altHeld, key("keydown", "KeyD", true), game.controls.moveDir().x !== 0, key("keyup", "AltLeft", false), game.altHeld];
+    key("keydown", "Tab", false);
+    const score = [!document.querySelector(".score-board").hidden];
+    key("keyup", "Tab", false);
+    score.push(!document.querySelector(".score-board").hidden);
     game.setPaused(true);
     document.querySelector("#resume").focus();
-    return { aim: packet.aim, press: packet.press, resets, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
+    return { alt, score, aim: packet.aim, press: packet.press, resets, primed: document.querySelector('[data-slot="primary"]').classList.contains("primed") };
   });
-  expect(result).toEqual({ aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, primed: true });
+  expect(result).toEqual({ alt: [true, true, true, true, true, false], score: [true, false], aim: { x: 9, z: 4 }, press: ["secondary"], resets: 0, primed: true });
   await page.keyboard.press("Tab");
   await expect(page.locator("#settings")).toBeFocused();
 });
@@ -1117,7 +1128,7 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
     const { me, state, hud, ready } = setup("pyra");
     me.hp = 70;
     me.healCap = 108;
-    hud.showKit(true);
+    hud.showScore(true);
     const low = ready(24.9);
     const full = ready(25);
     const hp = root.querySelector(".you .fhp span").textContent;
@@ -1129,7 +1140,7 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
     const reserved = ready(25);
     const spare = ready(50);
     hud.dispose();
-    const closed = !root.classList.contains("kit-open");
+    const closed = !root.classList.contains("score-open");
     const controlled = setup("pyra");
     sim.setStatus(controlled.me, "stun", { time: 0.5, total: 1 });
     const stunned = controlled.ready(25);
@@ -1155,44 +1166,51 @@ test("the combat HUD distinguishes a payable EX, reserved energy, control and a 
   });
 });
 
-test("the team score leaves room for the kit sheet on Tab, and the wheel reaches all of it", async ({ page }) => {
-  await page.addStyleTag({ url: "/src/styles.css?direct" });
-  for (const [width, height] of [[1920, 1080], [1366, 768], [1024, 768]]) {
+test("Tab is the score alone and Alt opens the card over a slot, both whole on the screen", async ({ page }) => {
+  for (const [lang, width, height] of ["en", "ru"].flatMap((lang) => [[1920, 1080], [1366, 768], [1280, 720], [1366, 640], [1024, 768]].map((size) => [lang, ...size]))) {
+    await page.evaluate((lang) => localStorage.setItem("smash.lang", lang), lang);
+    await page.goto("/gameplay-fixture");
+    await page.addStyleTag({ url: "/src/styles.css?direct" });
     await page.setViewportSize({ width, height });
-    const clipped = await page.evaluate(async () => {
+    const failures = await page.evaluate(async () => {
       const [{ Hud }, sim, content] = await Promise.all([
         import("/src/game/Hud.ts"), import("/@id/@smash/sim"), import("/@id/@smash/content"),
       ]);
       const root = document.querySelector("#hud");
       root.className = "hud";
-      const failures = [];
+      const bad = [];
+      const box = (selector) => root.querySelector(selector).getBoundingClientRect();
       for (const hero of content.playableChampions) {
         const state = sim.createMatch({ mode: "duel", testGround: true, seed: 22,
           players: [hero.id, "grakk", "tally", "ferro", "trill", "hush"].map((champion) => ({ champion, controller: "human" })) });
         state.phase = "fight";
+        // The widest numbers beside the smallest.
+        state.stats.players.forEach((p, i) => Object.assign(p, { damage: i < 2 ? 1 : 1234, protection: 900, control: i === 2 ? 0.1 : 31.4, kills: 4 }));
         const me = sim.championOfSlot(state, 0);
         const hud = new Hud(root, me, sim.championOfSlot(state, 1), false, true, sim.champions(state));
-        hud.showKit(true);
-        for (const shift of [false, true]) {
-          hud.update(state, me, 1 / 60, shift);
-          const sheet = root.querySelector(".kit-sheet");
-          const bounds = sheet.getBoundingClientRect();
-          // Too tall for the window, it says so in its head and the wheel turns it to its end.
-          const taller = sheet.scrollHeight - sheet.clientHeight;
-          hud.scrollKit(taller + 1, 0);
-          if (Math.abs(sheet.scrollTop - Math.max(0, taller)) > 1 || sheet.scrollWidth > sheet.clientWidth + 1 ||
-              (!shift && taller > 1 && !sheet.classList.contains("scrolls")) ||
-              root.querySelector(".team.me .fst").getBoundingClientRect().right > bounds.left ||
-              root.querySelector(".team.foe .fst").getBoundingClientRect().left < bounds.right) {
-            failures.push([hero.id, shift]);
-          }
+        hud.showScore(true);
+        hud.update(state, me, 1 / 60);
+        const board = box(".score-board");
+        if (board.left < box(".team.me").right || board.right > box(".team.foe").left || board.top < box(".top").bottom || board.bottom > box(".dock").top) bad.push([hero.id, "board"]);
+        for (const part of root.querySelectorAll(".sb-bar span, .sb-sum")) if (part.scrollWidth > part.clientWidth + 1) bad.push([hero.id, part.textContent]);
+        for (const bar of root.querySelectorAll(".sb-bar")) if (bar.getBoundingClientRect().width > bar.parentElement.getBoundingClientRect().width + 1) bad.push([hero.id, "bar"]);
+        hud.showScore(false);
+        for (const slot of root.querySelectorAll(".slot")) {
+          slot.dispatchEvent(new PointerEvent("pointerenter"));
+          const shown = (selector) => [...root.querySelectorAll(selector)].some((el) => el.offsetParent);
+          if (!shown(".tip .tip-more") || shown(".tip .tip-full")) bad.push([hero.id, slot.dataset.slot, "closed"]);
+          hud.update(state, me, 1 / 60, false, true);
+          const tip = box(".tip");
+          if (shown(".tip .tip-more") || !shown(".tip .tip-full")) bad.push([hero.id, slot.dataset.slot, "open"]);
+          if (tip.top < 0 || tip.left < 0 || tip.right > innerWidth) bad.push([hero.id, slot.dataset.slot, Math.round(tip.top)]);
+          hud.update(state, me, 1 / 60);
+          slot.dispatchEvent(new PointerEvent("pointerleave"));
         }
-        hud.showKit(false);
         hud.dispose();
       }
-      return failures;
+      return bad;
     });
-    expect(clipped).toEqual([]);
+    expect(failures, `${lang} ${width}x${height}`).toEqual([]);
   }
 });
 

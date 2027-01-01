@@ -118,7 +118,7 @@ Paths are under `apps/client/src/`.
 - **`game/`**: `Game.ts` runs one match (vs bots, online, training range, the menu's demo): the fixed-tick loop, input
   (`KEY_SLOTS`), loading. `MatchInput.ts` turns keys and mouse into a `PlayerInput`; `MatchClock.ts` and
   `simTicker.ts` keep the clocks (an online sim keeps ticking in a hidden tab). `Hud.ts` is the HUD: a card over the
-  slot the pointer rests on, the whole kit while Tab is held; the slots are the only part that takes the pointer,
+  slot the pointer rests on (its details while Alt is held), the match score while Tab is (`scoreBoard.ts`); the slots are the only part that takes the pointer,
   and a click on one is never a press. `NetMeter.ts`: network readout; `kitTuning.ts`: the range's live kit table.
 - **`game/render/`**: `GameView.ts` owns a match's scene and maps events to effects and sounds; `stage.ts` is the one
   renderer, `arenaWarmup.ts` compiles every arena on the title screen ([`PERFORMANCE.md`](PERFORMANCE.md)).

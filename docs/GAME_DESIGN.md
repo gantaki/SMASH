@@ -112,6 +112,11 @@ Energy use and cancels describe volume. Leading a column gives no score bonus.
   0.6; a slow 0.6 times its strength (a 50% slow, 0.3).
 - **Score** = damage + protection + 20 a second of control + 50 a kill. The **MVP** is the best score on the winning team.
 
+**In a fight, Tab held** shows the score so far, over the whole match: one row each for damage, protection, control and
+the score, the two teams' bars growing apart from the row's name, each cut by champion (colour and face), the team's
+sum at the end and gold for the team ahead. Kills have no row of their own, though they count in the score. It shows
+numbers and nothing else: what the buttons do is on their cards ("Controls").
+
 The screen opens on the whole match. The chips under it (**Match**, then one a round, coloured won, lost or replayed)
 switch the table to that round alone; its MVP is the best score on the team that won the round. A blow during a round's
 closing delay still counts for that round. The selected view stays open when switching rounds.
@@ -289,7 +294,8 @@ Open:
 | F | Cast the champion’s EX directly (25 energy). Hold for charged abilities |
 | Shift + a button | That button's **EX version**, where it has one (25 energy; "EX abilities") |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
-| Tab (held) | The whole kit over the slots, each button's description and its details (`WRITING.md` §9); the wheel scrolls it where it does not fit; with Shift, the EX versions. The frames show HP / heal cap and the match score so far: score, damage, protection, control (the numbers of the end-of-match table). Resting the pointer on a slot shows that button's card |
+| Tab (held) | The match score so far in the middle of the screen ("Match score"). The frames show HP / heal cap meanwhile |
+| Pointer on a slot | That button's card: what it does and its EX version. **Alt** held adds its details ([`WRITING.md`](WRITING.md) §9); a small note at the card's foot says so |
 | Mouse wheel | Brings the camera in toward your champion, in a fight too; never further out than the gameplay camera while you stand, so the wide view is the same for everyone. Outside the fight a deep close-up hides the bars and the reach on the floor; in a fight they stay |
 | While down | The camera is yours (free look): WASD or a left-button drag moves it round the arena, and the wheel also takes it out past the gameplay camera, to watch the rest of the round. It is your champion's camera again when the champion is up |
 | Esc / P | Pause (local) / menu |
@@ -661,8 +667,9 @@ as a referee would say it. How it is written, the word list and the Russian: [`W
 - **It fits four lines** of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`), so the menu does not jump between
   abilities. The same text is the card over a hovered slot in a fight and the head of its row on the kit sheet.
 - **What does not fit is on the kit sheet** (`details`, up to five lines a button: [`WRITING.md`](WRITING.md) §9): every
-  interaction a player can use. Tab shows it: held in a fight, pressed in the menu, where it stands over the portrait
-  (or the "Details" button by the name; Tab or Esc closes it, Shift+Tab gives Tab back to the page's focus).
+  interaction a player can use. In a fight the same lines are on the card over a slot while Alt is held, one button at a
+  time. In the menu Tab opens the sheet over the portrait (or the "Details" button by the name; Tab or Esc closes it,
+  Shift+Tab gives Tab back to the page's focus).
 - **Lead with what the player does and what it does to the enemy**, then the conditions (a wall, the thing on R, the
   floor).
 - **What works with R is shown, not written.** Under a button's description the interface says what it works with

@@ -747,62 +747,148 @@ body:has(.training.wide) .hud.spar .team.foe {
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* Tab held: the match score so far beside each frame, toward the middle of the screen (Hud.frameStats). */
-.frame .fst {
-  position: absolute;
-  top: 17px;
+/* Tab held: the match score in the middle of the screen (scoreBoard.ts). Each row is two halves that mirror each other
+   out from the figure's name: the bar, cut by champion, then the team's sum. */
+.score-board {
+  --track: clamp(96px, 24vw, 330px);
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: rgba(43, 26, 17, 0.95);
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--outline);
+  animation: board-in 0.1s ease-out;
+}
+.score-board[hidden] {
   display: none;
-  width: 128px;
-  padding: 6px 9px 7px;
-  border-radius: 10px;
-  background: rgba(16, 10, 7, 0.9);
-  box-shadow:
-    0 0 0 1.5px var(--line),
-    0 0 0 3px var(--outline),
-    0 6px 18px rgba(0, 0, 0, 0.5);
-  font: 400 11px/1.25 Rubik, sans-serif;
+}
+@keyframes board-in {
+  from {
+    opacity: 0;
+  }
+}
+.sb-head,
+.sb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+}
+.sb-head {
+  gap: 92px;
+  min-height: 50px;
+  background: #1d120b;
+  border-bottom: 2.5px solid var(--outline);
+}
+.sb-row {
+  height: 46px;
+}
+.sb-row + .sb-row {
+  border-top: 1px solid var(--line);
+}
+.sb-row.total {
+  border-top: 2.5px solid var(--outline);
+}
+.sb-row > small {
+  flex: none;
+  width: 92px;
+  text-align: center;
+  font: 600 14px/1.2 Rubik, sans-serif;
   color: var(--soft);
+}
+.sb-half {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(var(--track) + 86px);
+}
+.sb-row .sb-half.foe,
+.sb-head .sb-half.me {
+  flex-direction: row-reverse;
+}
+.sb-track {
+  display: flex;
+  width: var(--track);
+}
+.sb-half.me .sb-track {
+  justify-content: flex-end;
+}
+.sb-bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  min-width: min-content;
+}
+.sb-half.me .sb-bar {
+  flex-direction: row-reverse;
+}
+/* A part is never narrower than its number, so the smallest share can still be read. */
+.sb-bar span {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: min-content;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--c);
+  font: 700 13px/1 Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #1a0f0a;
+}
+.sb-bar img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+.sb-sum {
+  width: 76px;
+  font: 400 20px/1 "Russo One", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--ink);
+}
+.sb-half.foe .sb-sum {
   text-align: left;
 }
-.hud.kit-open .frame .fst {
-  display: block;
+.sb-sum.lead {
+  color: var(--gold);
 }
-.hud .team.me .fst {
-  left: calc(100% + 10px);
-}
-.hud .team.foe .fst {
-  right: calc(100% + 10px);
-}
-.fs-score {
+.sb-who {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 6px;
-  margin-bottom: 3px;
-  padding-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 222, 176, 0.12);
 }
-.fs-score b {
-  font: 400 20px/1 "Russo One", sans-serif;
-  color: var(--hc);
-  font-variant-numeric: tabular-nums;
+.sb-who img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--outline);
+  border-radius: 7px;
+  box-shadow: 0 0 0 1.5px var(--c);
 }
-.fs-score small,
-.fs-row small {
-  font: 600 10px/1.4 Rubik, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.sb-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 14px/1.2 Rubik, sans-serif;
+  color: var(--c);
+}
+.sb-who i {
+  font: 400 12px/1.2 Rubik, sans-serif;
   color: var(--mut);
 }
-.fs-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-}
-.fs-row b {
-  color: var(--ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* A narrow window: the faces alone say who is who. */
+@media (max-width: 900px) {
+  .sb-who b {
+    display: none;
+  }
 }
 /* Down in a fight: how to move the camera that is now the viewer's own (GameView free look). */
 .hud .free-look {
@@ -819,7 +905,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   white-space: nowrap;
 }
 .hud .free-look[hidden],
-.hud.kit-open .free-look {
+.hud.score-open .free-look {
   display: none;
 }
 /* Team fights: each team's health as a whole, beside its round wins. */
@@ -1610,7 +1696,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: var(--gold);
 }
 
-/* ---------- what a button does: the card over a slot, the kit sheet on Tab (Hud.ts, ui/abilityText.ts) ---------- */
+/* ---------- what a button does: the card over a slot (Hud.ts, ui/abilityText.ts), the menu's kit sheet (ui/KitSheet.tsx) ---------- */
 /* The slots take the pointer; the rest of the HUD lets it through to the arena. */
 .hud .slot {
   pointer-events: auto;
@@ -1716,20 +1802,39 @@ body:has(.training.wide) .hud.spar .team.foe {
 .tip-ex .tip-head .ab-name {
   color: var(--ink);
 }
-/* The whole kit, held on Tab, over the slots. */
+/* Alt held: the details of the button and of its EX, in a wider card. */
+.tip-full {
+  display: none;
+  margin-top: 5px;
+}
+.tip.full .tip-full {
+  display: block;
+}
+.tip.full {
+  width: min(600px, calc(100vw - 24px));
+  font-size: 13px;
+}
+.tip .tip-more {
+  margin-top: 8px;
+  font-size: 11.5px;
+  line-height: 1;
+  text-align: right;
+  color: var(--mut);
+}
+.tip-more kbd {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+.tip.full .tip-more {
+  display: none;
+}
+/* The whole kit, in the menu. */
 .kit-sheet {
-  left: 50%;
-  /* Clear of the slots and the cost plates over the ultimate's. */
-  bottom: 142px;
-  transform: translateX(-50%);
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100dvh - 214px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 10px 12px;
   border-radius: 14px;
   background: rgba(16, 10, 7, 0.93);
-  font: 400 12.5px/1.38 Rubik, sans-serif;
+  font-family: Rubik, sans-serif;
 }
 .kit-sheet h4 {
   display: flex;
@@ -1747,14 +1852,6 @@ body:has(.training.wide) .hud.spar .team.foe {
   align-items: start;
   padding: 5px 2px;
   border-top: 1px solid rgba(255, 222, 176, 0.08);
-}
-.ks-cols > div:first-child > .ks-row:first-child {
-  border-top: 0;
-}
-@media (min-width: 1161px) {
-  .ks-cols > div > .ks-row:first-child {
-    border-top: 0;
-  }
 }
 .kit-sheet h4 + .ks-row {
   border-top: 0;
@@ -1803,7 +1900,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .ks-row .ab-cost {
   font-size: 11px;
 }
-.kit-sheet .ks-more {
+.ks-more {
   margin: 3px 0 0;
   padding: 0 0 0 13px;
   list-style: none;
@@ -1826,105 +1923,12 @@ body:has(.training.wide) .hud.spar .team.foe {
   font-size: 11px;
   color: var(--mut);
 }
-/* A whole kit with its details is long: two columns wherever they fit between the teams' scores, and the wheel scrolls
-   what is still too tall (Hud.scrollKit). */
-.kit-sheet:not(.scrolls) .ks-wheel {
-  display: none;
-}
-@media (min-width: 1161px) {
-  .hud .kit-sheet {
-    width: min(1120px, calc(100vw - 510px));
-  }
-  .ks-cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 22px;
-  }
-}
-/* Shift held with Tab: a button with an EX version shows it in place of the plain one. */
-.ks-ex,
-.kit-sheet.ex-on .has-ex .ks-base {
-  display: none;
-}
-.kit-sheet.ex-on .has-ex .ks-ex {
-  display: block;
-}
-/* A short screen: the name runs into its text, as in the menu's panel, so a whole kit still fits over the slots. */
-/* While Tab is held, give the sheet and the scoreboard the full arena width. */
-body:has(.hud.kit-open) .training {
+/* While the score is up, give it and the frames the full arena width. */
+body:has(.hud.score-open) .training {
   visibility: hidden;
 }
-body:has(.training) .hud.spar.kit-open .team.foe {
+body:has(.training) .hud.spar.score-open .team.foe {
   right: 16px;
-}
-@media (max-width: 1160px) {
-  .hud.kit-open .frame {
-    width: 118px;
-  }
-  .hud.kit-open .frame .face {
-    display: none;
-  }
-  .hud.kit-open .frame .fst {
-    position: static;
-    width: 100%;
-    padding: 4px 6px;
-    margin-top: 3px;
-  }
-  .hud.kit-open .frame .st {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-  }
-  .kit-sheet {
-    width: min(640px, calc(100vw - 298px));
-  }
-}
-@media (max-width: 640px) {
-  .hud.kit-open .team {
-    visibility: hidden;
-  }
-  .kit-sheet {
-    width: calc(100vw - 32px);
-  }
-}
-@media (max-height: 820px), (max-width: 1160px) {
-  .hud .kit-sheet {
-    font-size: 11.5px;
-    line-height: 1.32;
-  }
-  .ks-row {
-    padding: 3px 2px;
-  }
-  .ks-row p {
-    display: inline;
-  }
-  .ks-row p::before {
-    content: " — ";
-  }
-}
-/* Keep the pointer on the arena unless a small window may need the scrollable sheet. */
-@media (max-height: 599px), (max-width: 799px) {
-  .kit-sheet {
-    pointer-events: auto;
-  }
-}
-@media (max-height: 665px) {
-  .kit-sheet {
-    line-height: 1.23;
-    padding: 6px 8px;
-    bottom: 138px;
-    max-height: calc(100dvh - 204px);
-  }
-  .ks-row {
-    padding: 2px;
-    gap: 8px;
-    grid-template-columns: 30px 1fr;
-  }
-  .ks-icon {
-    width: 30px;
-    height: 30px;
-  }
 }
 .hud .top,
 .hud .dock {
@@ -2981,13 +2985,10 @@ a,
 .kit-sheet.menu-sheet {
   position: absolute;
   z-index: 3;
-  left: auto;
   right: clamp(16px, 3.4vw, 48px);
   top: clamp(72px, 11vh, 112px);
   bottom: clamp(16px, 2.6vw, 40px);
   width: clamp(380px, 33vw, 620px);
-  max-height: none;
-  transform: none;
   pointer-events: auto;
   font-size: 13.5px;
   line-height: 1.42;
@@ -3021,18 +3022,11 @@ a,
   gap: 12px;
   padding: 9px 2px;
 }
-.menu-sheet .ks-row p {
-  display: block;
-}
-.menu-sheet .ks-row p::before {
-  content: none;
-}
 .menu-sheet .ks-icon {
   width: 42px;
   height: 42px;
 }
 .menu-sheet .ks-ex {
-  display: block;
   margin-top: 7px;
   padding-top: 7px;
   border-top: 1px dashed rgba(255, 222, 176, 0.18);

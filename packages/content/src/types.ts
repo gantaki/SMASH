@@ -321,8 +321,8 @@ interface AbilityCommon {
    */
   description: string;
   /**
-   * What the description has no room for, a rule a line, in the same markup (docs/WRITING.md §9): the kit sheet on Tab
-   * shows these lines under the description, in a fight and in the menu. An EX version says only its own.
+   * What the description has no room for, a rule a line, in the same markup (docs/WRITING.md §9): shown
+   * under the description on the card over a slot with Alt held (a fight) and on the kit sheet (the menu). An EX version says only its own.
    */
   details?: readonly string[];
   /** Icon id resolved by the client. */

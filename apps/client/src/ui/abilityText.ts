@@ -1,8 +1,8 @@
 // What a button says about itself, outside React: its cost, and its description as HTML in the classes RichText.tsx
-// draws (the HUD is plain DOM, game/Hud.ts). The menu's panel and the fight's tooltip and kit sheet read the same.
+// draws (the HUD is plain DOM, game/Hud.ts). The menu's panel, its kit sheet (KitSheet.tsx) and the fight's card over a slot read the same.
 
 import { STATUSES, exBaseOf, parseRich, rules, worksWith, type Ability, type AbilitySlot, type Champion } from "@smash/content";
-import { EX_KEY_LABEL } from "./icons.ts";
+import { DETAILS_KEY_LABEL, EX_KEY_LABEL } from "./icons.ts";
 import { abilityDescription, abilityDetails } from "../i18n/content.ts";
 import { translationOf } from "../i18n/languages.ts";
 import { lang } from "../i18n/locale.ts";
@@ -22,7 +22,7 @@ export function abilityCost(a: Ability): string | null {
 }
 
 /**
- * What the data says better than a sentence, for the kit sheet: how fast the champion walks through the wind-up, and how
+ * What the data says better than a sentence, for the details: how fast the champion walks through the wind-up, and how
  * fast the shot flies. Read off the ability, so it never goes stale.
  */
 export function abilityFacts(a: Ability): string[] {
@@ -86,10 +86,12 @@ export function worksWithHtml(names: readonly string[]): string {
   return `<p class="ab-links">${esc(t("Works with:"))} ${names.map((n) => `<span class="rt-term">${esc(n)}</span>`).join(", ")}</p>`;
 }
 
-/** The lines under a description on the kit sheet: what it had no room for. */
+/** What a description had no room for, drawn while Alt is held: the facts of the data, then the lines, a rule each. */
 function detailsHtml(a: Ability): string {
+  const facts = abilityFacts(a);
   const lines = abilityDetails(a).map((d) => `<li>${richHtml(d)}</li>`);
-  return lines.length ? `<ul class="ks-more">${lines.join("")}</ul>` : "";
+  if (!facts.length && !lines.length) return "";
+  return `<div class="tip-full">${facts.length ? `<p class="ks-facts">${esc(facts.join(" · "))}</p>` : ""}${lines.length ? `<ul class="ks-more">${lines.join("")}</ul>` : ""}</div>`;
 }
 
 const costHtml = (a: Ability): string => {
@@ -99,33 +101,15 @@ const costHtml = (a: Ability): string => {
 
 /**
  * The card over a slot the pointer rests on: the button's name, its key and cost, what it does, and under it its EX
- * version with the keys that play it.
+ * version with the keys that play it. The details of both are in it, shown while Alt is held (`.tip.full`, Hud.ts); the
+ * note at its foot says so, for as long as they are not.
  */
 export function abilityTipHtml(a: Ability, key: string, links: readonly string[] = []): string {
   const ex = a.ex
     ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b class="ab-name">${esc(a.ex.name)}</b><kbd>${a.ex.shiftOnly ? "" : "F / "}${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
-      `<p>${richHtml(abilityDescription(a.ex))}</p></div>`
+      `<p>${richHtml(abilityDescription(a.ex))}</p>${detailsHtml(a.ex)}</div>`
     : "";
-  return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(abilityDescription(a))}</p>${worksWithHtml(links)}${ex}`;
-}
-
-/**
- * One row of the kit sheet (Tab): the slot's icon and key, the name, the cost, what it does, and the lines the short
- * description has no room for. A button with an EX
- * version carries both texts; the sheet shows the EX one while Shift is held (`.kit-sheet.ex-on`).
- */
-export function kitRowHtml(a: Ability, key: string, icon: string, links: readonly string[] = []): string {
-  const cost = (v: Ability): string => {
-    const c = abilityCost(v);
-    const facts = abilityFacts(v);
-    return (c ? ` <span class="ab-cost">· ${c}</span>` : "") + (facts.length ? ` <span class="ks-facts">· ${esc(facts.join(" · "))}</span>` : "");
-  };
-  const exNote = a.ex ? ` <span class="ab-cost">· EX: ${a.ex.shiftOnly ? "" : "F / "}${EX_KEY_LABEL} + ${key}</span>` : "";
-  // On the head's line, not under the text: the sheet is long as it is.
-  const worksNote = links.length ? ` <span class="ks-facts">· ${esc(t("Works with:"))} ${links.map(esc).join(", ")}</span>` : "";
-  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}${worksNote}<p>${richHtml(abilityDescription(a))}</p>${detailsHtml(a)}</div>`;
-  const ex = a.ex
-    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(abilityDescription(a.ex))}</p>${detailsHtml(a.ex)}</div>`
-    : "";
-  return `<div class="ks-row${a.ex ? " has-ex" : ""}" style="--c:${a.color}"><div class="ks-icon">${icon}<kbd>${key}</kbd></div>${plain}${ex}</div>`;
+  const details = detailsHtml(a);
+  const more = details || (a.ex && detailsHtml(a.ex)) ? `<p class="tip-more"><kbd>${DETAILS_KEY_LABEL}</kbd> ${esc(t("more"))}</p>` : "";
+  return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(abilityDescription(a))}</p>${details}${worksWithHtml(links)}${ex}${more}`;
 }

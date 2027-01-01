@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STATUSES, championList, richToPlain, rules, type Ability } from "@smash/content";
-import { abilityCost, abilityFacts, abilityTipHtml, kitRowHtml, richHtml } from "./abilityText.ts";
+import { abilityCost, abilityFacts, abilityTipHtml, richHtml } from "./abilityText.ts";
 
 const stripTags = (html: string): string => html.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 
@@ -43,17 +43,20 @@ describe("ability text for the fight (abilityText.ts)", () => {
       }
   });
 
-  it("shows a button's details on the sheet, an EX's beside its own text, and not on the card over a slot", () => {
+  it("keeps a button's details and its EX's apart on the card, for Alt to show, and says so at its foot", () => {
     for (const c of championList) {
       for (const a of Object.values(c.abilities)) {
         if (!a) continue;
-        const [row, ex] = kitRowHtml(a, "Q", "").split('<div class="ks-ex">').map(stripTags);
-        const card = stripTags(abilityTipHtml(a, "Q"));
+        const html = abilityTipHtml(a, "Q");
+        const [own = "", ex = ""] = html.split('<div class="tip-ex">');
+        const hidden = (part: string): string => [...part.matchAll(/<div class="tip-full">.*?<\/div>/g)].map((m) => stripTags(m[0])).join("");
+        const seen = stripTags(html.replace(/<div class="tip-full">.*?<\/div>/g, ""));
         for (const line of a.details ?? []) {
-          expect(row, a.id).toContain(richToPlain(line));
-          expect(card, a.id).not.toContain(richToPlain(line));
+          expect(hidden(own), a.id).toContain(richToPlain(line));
+          expect(seen, a.id).not.toContain(richToPlain(line));
         }
-        for (const line of a.ex?.details ?? []) expect(ex, a.id).toContain(richToPlain(line));
+        for (const line of a.ex?.details ?? []) expect(hidden(ex), a.id).toContain(richToPlain(line));
+        expect(html.includes('class="tip-more"'), a.id).toBe(hidden(html) !== "");
       }
     }
   });
@@ -65,19 +68,17 @@ describe("ability text for the fight (abilityText.ts)", () => {
     expect(abilityFacts({ kind: "nova", castMoveMultiplier: 0.5 } as Ability)).toEqual([]);
   });
 
-  it("puts every button of every kit, and its EX, on the card and the sheet's row", () => {
+  it("puts every button of every kit, and its EX, on the card", () => {
     for (const c of championList) {
       for (const a of Object.values(c.abilities)) {
         if (!a) continue;
-        for (const html of [abilityTipHtml(a, "Q"), kitRowHtml(a, "Q", "")]) {
-          const text = stripTags(html);
-          expect(text, a.id).toContain(a.name);
-          expect(text, a.id).toContain(richToPlain(a.description));
-          if (a.ex) {
-            expect(text, a.id).toContain(a.ex.name);
-            expect(text, a.id).toContain(richToPlain(a.ex.description));
-            expect(text, a.id).toContain("Shift + Q");
-          }
+        const text = stripTags(abilityTipHtml(a, "Q"));
+        expect(text, a.id).toContain(a.name);
+        expect(text, a.id).toContain(richToPlain(a.description));
+        if (a.ex) {
+          expect(text, a.id).toContain(a.ex.name);
+          expect(text, a.id).toContain(richToPlain(a.ex.description));
+          expect(text, a.id).toContain("Shift + Q");
         }
       }
     }
