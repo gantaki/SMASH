@@ -16,7 +16,7 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
 1. It holds one thing at a time, and everyone sees what: the cheeks puff and a token over his head shows the thing.
 2. While it is full, LMB is Spit Out and the Tongue and Open Wide cannot be used. Full of a Big Gulp, only Space, E
    and R work (and X again lets everything out).
-3. What runs out of time is dropped in front of him: an ally after 1.5 s, a crate or the orb after 4 s; the Tadpole, after 4 s, rides him.
+3. What runs out of time is dropped in front of him: an ally after 1.5 s, a crate or the orb after 2 s; the Tadpole, after 2 s, rides him.
 
 ## Kit
 
@@ -52,7 +52,7 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
   parry on the host does not answer a blow the bubble took. The Tongue takes it off its host into his mouth (riding him:
   aim the Tongue at his own feet). Spat at an enemy champion, its bubble closes on them (a petrify), and it is spent
   without the penalty of a death; spat past an ally, it rides that ally for the time it had left. Spat at nothing (a
-  miss, a wall, an enemy companion) it is spent. Left in the mouth for 4 s, it rides him. Its ride time does not run
+  miss, a wall, an enemy companion) it is spent. Left in the mouth for 2 s, it rides him. Its ride time does not run
   while it is in the mouth.
 - **The host is nearest the cursor, himself included**, so he can keep the Tadpole with an ally near.
 - **A guard nobody broke is health.** The Tadpole's ride run to its end gives half of what is left of its bubble back
@@ -85,7 +85,7 @@ The kit is played on his **mouth** ([`MECHANICS.md`](../MECHANICS.md) "Ability k
 - **The orb in his mouth** is not dead: it keeps its health and does not come back at the centre while he holds it.
 - **A swallower that is swallowed** lets go of what it held where it stands.
 - **The Tongue swallows the orb.** It hits it like any shot (16, and he heals) and, if that did not break it, takes it
-  into his mouth for up to 4 s: out of everyone's reach, with the health it has left. So he can carry it away from a
+  into his mouth for up to 2 s: out of everyone's reach, with the health it has left. So he can carry it away from a
   team that has nearly broken it, or spit it at them. It costs him his basic attack and his Open Wide meanwhile. A
   stun does not make him drop it; his death does.
 - **What the other team sees** of the mouth is everything his own team sees.
@@ -97,10 +97,9 @@ spent he has no escape.
 
 ## Open
 
-- Whether 4 s of the orb in his mouth is too long a theft (the lever: a hold of its own, as an ally has). Not played yet.
 - Whether the Big Gulp's spit should be aimed rather than random (it is the owner's call that it is random; the
   slices keep it from being a mess).
-- Whether a Tongue should take a lit barrel too (it does not: the 4 s hold would always blow it inside).
+- Whether a Tongue should take a lit barrel too (it does not: its fuse is no longer than the 2 s hold, so it would mostly blow up inside).
 - What a swallowed champion's side sees: inside, it is no eye for the fog, so a duellist in a Big Gulp has no eye left
   and sees the whole arena for those 2 s.
 - Whether enemies should read the mouth's content at all.

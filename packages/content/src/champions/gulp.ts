@@ -37,7 +37,8 @@ export const gulp: Champion = {
   companion: tadpole,
   bot: { style: "ranged", keepRange: { min: 4, max: 7 } },
   mouth: {
-    hold: 4,
+    // Two seconds (the owner's call; it was 4, and the orb was out of everyone's reach for too long).
+    hold: 2,
     allyHold: 1.5,
     spit: {
       kind: "spit",
@@ -101,7 +102,7 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.tongue",
       name: "Tongue",
-      description: "A tongue ({12 m}). An enemy: {16 damage}, pulled {4 m} in; he heals {12 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate, orb or *Tadpole*, for {4 s}.",
+      description: "A tongue ({12 m}). An enemy: {16 damage}, pulled {4 m} in; he heals {12 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate, orb or *Tadpole*, for {2 s}.",
       details: [
         "It goes no further than the cursor. An ally is taken only within {1.2 m} of its tip, not on the way.",
         "Nothing reaches the ally inside. Their own mobility button lets them out early.",

@@ -358,9 +358,9 @@ export type SimEvent =
   | { t: "circleBreak"; unit: number; target: number; x: number; z: number; radius: number }
   /**
    * An effigy (EffigyAbility): it rose at (x, z) standing for `victim`; it was broken by the victim's side; it ended
-   * (its time, or its owner's death); or it took another victim, or let its victim go (`link`, victim -1: nobody).
+   * (its time, or its owner's or its victim's death); or the victim left its link and paid for it (`snap`).
    */
-  | { t: "effigy"; unit: number; victim: number; x: number; z: number; phase: "rise" | "break" | "end" | "link" }
+  | { t: "effigy"; unit: number; victim: number; x: number; z: number; phase: "rise" | "break" | "end" | "snap" }
   /**
    * A line (ProjectileAbility.tether) stuck at (x, z) and reels `unit` in: to perch on what it stuck to (`perch`), or
    * to land beside the enemy it hit.
