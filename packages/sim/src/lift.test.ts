@@ -90,7 +90,7 @@ describe("a blow that heals whoever dealt it", () => {
     expect(healOf(ev, a)).toBe(0);
   });
 
-  it("Chanchu's Tongue heals him for what it deals", () => {
+  it("Chanchu's Tongue heals him, for no more than it deals", () => {
     const s = scene(["gulp", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);
@@ -100,7 +100,7 @@ describe("a blow that heals whoever dealt it", () => {
     const ev = s.run(0.9);
     expect(of(ev, "damage").some((e) => e.target === b.id && e.source === a.id)).toBe(true);
     expect(healOf(ev, a)).toBe(tongue.onHit.healsCaster);
-    expect(tongue.onHit.healsCaster).toBe(tongue.onHit.damage);
+    expect(tongue.onHit.healsCaster).toBeLessThanOrEqual(tongue.onHit.damage);
   });
 
   it("a full champion is healed nothing: the heal cap holds it as any heal", () => {

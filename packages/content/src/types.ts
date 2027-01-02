@@ -564,7 +564,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   throughAlly?: readonly StatusSpec[];
   /**
    * The shot is a tongue (its champion has a mouth, Champion.mouth): it goes no further than the aim point (`range` is
-   * the most it reaches) and comes back. An enemy it touches takes onHit like any shot's. A crate it touches, and its
+   * the most it reaches) and comes back. An enemy it touches takes onHit like any shot's. So does the orb, which is then
+   * swallowed instead of shoved. A crate it touches, and its
    * champion's own companion, is swallowed; so is the allied champion nearest the point it ends at, within
    * `allyRadius` of it. It cannot be started while the mouth is full.
    */
@@ -1490,7 +1491,8 @@ export interface GulpAbility extends AbilityCommon {
 /**
  * What the basic attack's button is while its champion's mouth is full (MouthSpec.spit): what is held is spat out
  * along the aim. A caught shot flies on as the spitter's own, with what it carried (several: a fan `spreadDeg`
- * apart). A crate is thrown at `crateSpeed` m/s (a flying crate hurts who it hits: rules.obstacles). An allied
+ * apart). A crate is thrown at `crateSpeed` m/s (a flying crate hurts who it hits: rules.obstacles), the orb at
+ * `orbSpeed` (it rams who it hits: rules.orbPush). An allied
  * champion is thrown `ally.distance` meters in `ally.duration` seconds, lands on its feet and gets `ally.status`. The
  * champion's own companion flies as `companion` (the `ride` command says what it does where it lands).
  */
@@ -1498,6 +1500,7 @@ export interface SpitAbility extends AbilityCommon {
   kind: "spit";
   spreadDeg: number;
   crateSpeed: number;
+  orbSpeed: number;
   ally: { distance: number; duration: number; status: readonly StatusSpec[] };
   companion: { speed: number; range: number; radius: number; visual: ProjectileVisual };
 }
@@ -1505,9 +1508,9 @@ export interface SpitAbility extends AbilityCommon {
 /**
  * A mouth (Chanchu): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
  * ally gets out early with its own mobility key). What goes in: a shot caught by a MawAbility, and what a tongue
- * (ProjectileAbility.tongue) brings: a crate, an allied champion, the champion's own companion. While it is full the
+ * (ProjectileAbility.tongue) brings: a crate, the orb, an allied champion, the champion's own companion. While it is full the
  * basic attack's button is `spit`, and what would put a second thing in (a tongue, a maw) cannot be started. A thing
- * whose time runs out is dropped in front of the champion: an ally steps out, a crate drops, a shot is gone, the
+ * whose time runs out is dropped in front of the champion: an ally steps out, a crate or the orb drops, a shot is gone, the
  * companion rides its owner. What is in the mouth is shown to everyone.
  */
 export interface MouthSpec {
