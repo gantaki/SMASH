@@ -42,6 +42,17 @@ from mathutils import Matrix, Vector
 from mathutils.geometry import intersect_point_line
 
 CONFIGS = {
+    "varga": {
+        # Keep the four-view mesh intact (19,295 triangles); the face and coat trim are important.
+        "height": 2.32, "texture": 1024,
+        "limbs": {
+            "clavicle": (0.065, 0.115), "upper_arm": (0.075, 0.125),
+            "forearm": (0.065, 0.105), "hand": (0.090, 0.135),
+            "thigh": (0.13, 0.32), "shin": (0.085, 0.135), "foot": (0.09, 0.14),
+        },
+        "head": {"up": 0.09, "ahead": 0.015, "radii": (0.16, 0.18, 0.19), "blend": 0.045},
+        "fingers": True, "pass_on": True, "claim": ["ForeArm", "Hand"],
+    },
     "grakk": {
         # Keep the 16,355 Smart Mesh triangles, including the face and legion armour.
         "height": 2.40, "texture": 1024,

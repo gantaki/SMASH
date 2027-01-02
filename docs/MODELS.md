@@ -84,6 +84,30 @@ blender -b --factory-startup --python tools/blender/phalena_clips.py -- /tmp/hus
 pnpm models:pack hush
 ```
 
+**Varga and her bat.** The four-view image references, stripped source and unpacked builds are under
+`art-source/characters/varga` and `art-source/characters/bat`. Varga keeps all 19,295 triangles, with a single
+1024 colour atlas, 64 joints including fingers, her own two foot-contact gaits and 13 hand-keyed clips. The bat
+keeps 7,080 triangles, 17 joints, single 1024 atlas, independently articulated wing roots, forewings, tips and
+membrane fingers. The bite clip begins on contact for the simulation's bite event. Runtime fitting preserves the
+ground pivot and the larger ridden silhouette. Both use meshopt-packed GLBs; build with:
+
+```sh
+p=art-source/characters/varga
+blender -b --factory-startup --python tools/blender/tripo_rig.py -- varga "$p/tripo/varga_tripo.glb" "$p/tripo/rig.glb"
+blender -b --factory-startup --python tools/blender/key_clips.py -- varga "$p/tripo/rig.glb" "$p/build/varga.glb"
+cp "$p/build/varga.glb" assets/characters/varga.glb
+p=art-source/characters/bat
+blender -b --factory-startup --python tools/blender/bat_rig.py -- "$p/tripo/bat_tripo.glb" /tmp/bat-build
+cp /tmp/bat-build/bat.glb "$p/build/bat.glb"
+cp "$p/build/bat.glb" assets/characters/bat.glb
+pnpm models:pack varga bat
+```
+
+The body wind-up clips use release fractions from `varga_clips.py` and `characters.ts`. Possession's lunge and
+exit are timed by the actual travel state rather than gait or a fixed animation length. Blood Rite's sign placement
+is the body's release; damage and spheres come later from simulation events. No extra decimation is applied to
+the face, fingers or coat.
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of

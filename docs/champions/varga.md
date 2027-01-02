@@ -5,7 +5,7 @@
 > [`vein.ts`](../../packages/sim/src/vein.ts), [`possess.ts`](../../packages/sim/src/possess.ts),
 > [`bat.ts`](../../packages/sim/src/bat.ts), [`spheres.ts`](../../packages/sim/src/spheres.ts) · tests
 > `packages/sim/src/varga.test.ts` · [ADR 0073](../adr/0073-a-champion-inside-another-by-its-own-lunge.md) · status: first
-> draft to try the kit: a code placeholder for a model, line icons, borrowed sounds; duels between bots played once
+> gameplay draft with a four-view Tripo body and articulated bat, line icons, borrowed sounds; duels between bots played once
 > ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)) · HP 180
 
 **She hits the enemy, and her friend heals.** A ranged support whose basic attack is her heal while a vein ties her to
@@ -77,8 +77,16 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
 
 ## Look
 
-None yet. She is a placeholder built in code (`buildVarga` in `render/Units.ts`): a garnet robe to the floor, a high
-split collar, white hair to the waist, a silver bowl of blood in her right hand. The Bat is a few plain shapes. The sign of Blood Rite
-is drawn (`render/bloodRite.ts`): a seven-pointed star in two rings, a drop at each point. Owed: a palette (the wheel is full, and
-garnet sits by Pyra's crimson, Zari's raspberry and the enemy red: `ART_STYLE.md` §3; `#d84a62` is a stand-in), a portrait and a
-tile, drawn icons, a model (she is in `PLACEHOLDERS` of `tests/assets.test.ts` until then), effects, sounds of her own, a voice.
+Her four-view Tripo body has white swept hair, a high crimson collar, an asymmetric dark teal coat and red sash,
+and empty hands (no bowl). The 19,295-triangle mesh keeps its full geometry, a 1024 colour atlas, the cleaned Mixamo
+rig, and 13 clips keyed for her own kit (`varga_clips.py`). LMB scoops and releases with the right hand; RMB draws
+a vein with the left; E rakes out with the right; Q is an immediate ward; R calls and sends the bat. Space/EX contracts
+during wind-up, lunges as the simulation moves her, and unfolds when she emerges. The X gesture plants the sign at
+the end of its 0.30 s wind-up; the sign's delayed damage and the subsequent heal spheres stay independent of her pose.
+The bat is a 7,080-triangle skinned companion with 17 joints and articulated wing segments, hover/glide/flight loops,
+bite and recoil. It keeps its existing height and ridden-size cues. Both source GLBs and build instructions are in
+`docs/MODELS.md`.
+
+The sign of Blood Rite is drawn (`render/bloodRite.ts`): a seven-pointed star in two rings, a drop at each point.
+Still owed: final palette, portrait and tile, drawn icons, effects, her own sounds and voice. The game mechanics and
+ability timing are unchanged.

@@ -141,3 +141,15 @@ it("preloads the six smaller ability models from the owning champion roster", as
     expect(characterModelStatus(id)).toBe("ready");
   }
 });
+
+it("loads both Varga's rig and bat and maps every wind-up to its own clip", async () => {
+  const { loadCharacters, characterModelStatus, modelAnim, abilityClip } = await import("./characters.ts");
+  load.mockResolvedValue({ scene: new Group(), animations: [] });
+  await loadCharacters(["varga"], ["bat"]);
+  expect(characterModelStatus("varga")).toBe("ready");
+  expect(characterModelStatus("bat")).toBe("ready");
+  expect(load.mock.calls.map(([url]) => url)).toEqual(["/characters/varga.glb", "/characters/bat.glb"]);
+  const setup = modelAnim("varga");
+  expect(abilityClip(setup, "varga.possession.ex")).toEqual(abilityClip(setup, "varga.possession"));
+  expect(abilityClip(setup, "varga.rite")).toEqual({ clip: "rite", strike: 7 / 16 });
+});
