@@ -67,6 +67,8 @@ export interface MatchConfig {
    * move with the arenas' level design (ADR 0043). No client or server sets it.
    */
   testGround?: boolean;
+  /** Online: the bots' walk is made known ahead (botWalk.ts), for the players who predict it. */
+  botsWalkAhead?: boolean;
 }
 
 /** The team a player slot belongs to. */
@@ -1138,6 +1140,11 @@ export interface Rift {
   total: number;
 }
 
+/** A move a bot will make from this tick on, until the next one (botWalk.ts). */
+export interface PlannedMove extends Vec2 {
+  from: number;
+}
+
 export interface BotState {
   think: number;
   strafe: 1 | -1;
@@ -1262,6 +1269,8 @@ export interface MatchState {
   spheres: Sphere[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
+  /** With `config.botsWalkAhead`: each bot's moves decided and not yet made, after the one it makes, by player slot (none: a player's). */
+  botWalks?: PlannedMove[][];
   /** The match score, counted from every tick's events (stats.ts). */
   stats: MatchStats;
   /**
@@ -1583,6 +1592,7 @@ export function createMatch(config: MatchConfig): MatchState {
     domes: [],
     spheres: [],
     bots: config.players.map(() => newBotState()),
+    ...(config.botsWalkAhead ? { botWalks: config.players.map(() => []) } : {}),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyAttacks: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,

@@ -101,7 +101,8 @@ Online play runs on the authoritative server ([ADR 0051](adr/0051-authoritative-
 4. **Prediction** (`GuestSession`). Each player runs its own champion ahead and, on a snapshot, rewinds to the
    server's state and replays its unacknowledged commands: those after the last its ticks stood for (ADR 0060). Other
    champions, the bots included, are carried on with their last commands for about a round trip, then held still: a
-   bot's mind runs on the server only. Snapshots that come in together are taken in with one rewind (ADR 0061).
+   bot's mind runs on the server only. A bot's walk is
+   known 0.2 s ahead: it rides in the snapshots (`botWalks`, [ADR 0074](adr/0074-a-bots-walk-made-known-ahead.md)). Snapshots that come in together are taken in with one rewind (ADR 0061).
 5. **Hits and damage are decided only by the authoritative side.** No lag compensation.
 6. Each match in a room has its own id, rematches included.
 7. The death slow motion paces the ticks (`pacing.ts`): the server slows its loop, each player slows from the

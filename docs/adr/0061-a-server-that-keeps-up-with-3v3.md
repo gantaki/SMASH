@@ -1,6 +1,7 @@
 # ADR 0061: A server that keeps up with a 3v3, and a prediction without the bots' minds
 
-Status: accepted in December 2026. It changes ADR 0051's hosting (point 5) and what a snapshot carries.
+Status: accepted in December 2026. It changes ADR 0051's hosting (point 5) and what a snapshot carries. Since
+[ADR 0074](0074-a-bots-walk-made-known-ahead.md) a prediction walks the bots as their plan in the snapshot says.
 
 ## Context
 
