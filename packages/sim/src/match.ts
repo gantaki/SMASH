@@ -5,6 +5,7 @@ import { arenaShape, labFits } from "./floor.ts";
 import { advanceDawn, cancelAction, pressDenial, tryCast } from "./abilities.ts";
 import { coverOwner, strikeDown } from "./combat.ts";
 import { botInput } from "./bot.ts";
+import { planWalk } from "./botWalk.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
@@ -37,6 +38,11 @@ function actionRemaining(state: MatchState, u: ChampionUnit): number {
   const move = u.dash ?? u.scurry ?? u.roll ?? u.brace ?? u.maw ?? u.melt ?? u.heave ?? u.yank ?? u.possess;
   const flight = u.leap ? u.leap.duration - u.leap.t : 0;
   return Math.max(u.cast?.time ?? 0, u.channel?.time ?? 0, u.forced?.time ?? 0, move?.time ?? 0, flight, u.recovery);
+}
+
+function botDecides(ctx: Ctx, u: ChampionUnit): PlayerInput {
+  const input = botInput(ctx, u);
+  return ctx.state.botWalks ? { ...input, move: planWalk(ctx.state, u.slot, input.move) } : input;
 }
 
 function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
@@ -255,7 +261,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   for (const u of champs) {
     if (u.dead) continue;
     const input =
-      u.controller === "human" ? (inputs[u.slot] ?? emptyInput()) : u.controller === "bot" ? ((opts.botsPlayInputs ? inputs[u.slot] : null) ?? botInput(ctx, u)) : dummyInput(state, u);
+      u.controller === "human" ? (inputs[u.slot] ?? emptyInput()) : u.controller === "bot" ? ((opts.botsPlayInputs ? inputs[u.slot] : null) ?? botDecides(ctx, u)) : dummyInput(state, u);
     applyInput(ctx, u, input);
   }
   for (const u of champs) updateChampion(ctx, u);

@@ -14,7 +14,7 @@
 
 import { playableChampions, type ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
-import { championOfSlot, createMatch, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
+import { championOfSlot, createMatch, emptyInput, plannedWalk, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { RemoteInputBuffer, fromNetInput, toNetInput } from "./remoteInput.ts";
 import { applyStatePatch, diffState, type StatePatch } from "./statePatch.ts";
 
@@ -82,6 +82,7 @@ function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
     seed: cfg.seed,
     mode: "duel",
     arena: cfg.arena,
+    botsWalkAhead: true,
     players: cfg.champions.map((champion, slot) => isBotSlot(cfg, slot)
       ? { champion, controller: "bot", difficulty: cfg.difficulty ?? "normal" }
       : { champion, controller: "human" }),
@@ -448,7 +449,7 @@ export class GuestSession {
 
   /**
    * Every champion but the player's own (the other players and the bots alike) is carried on with the command it last
-   * played: the bots' minds run on the server only, never in a prediction (ADR 0061).
+   * played (a bot walks on as it has planned, `predictionInputs`): the bots' minds run on the server only, never in a prediction (ADR 0061).
    */
   private updateRemoteInputs(state: MatchState): void {
     this.remoteHold = state.config.players.map((_, slot) => {
@@ -509,14 +510,20 @@ export class GuestSession {
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
     // The command as sent, not as read: the host plays its rounded numbers, and so must the prediction.
     if (state.phase !== "matchEnd") {
-      this.localEvents = step(state, this.predictionInputs(fromNetInput(net)), PREDICTION);
+      this.localEvents = step(state, this.predictionInputs(state, fromNetInput(net)), PREDICTION);
     }
     return net;
   }
 
-  private predictionInputs(local: PlayerInput): TickInputs {
-    const remote = this.remoteTicks++ < this.remoteCap ? this.remoteHold : this.remoteStill;
-    return remote.map((input, slot) => slot === this.localSlot ? local : input);
+  /** For the next tick of `state`. A bot walks as its plan says (botWalk.ts), where the host sent one. */
+  private predictionInputs(state: MatchState, local: PlayerInput): TickInputs {
+    const held = this.remoteTicks++ < this.remoteCap;
+    const remote = held ? this.remoteHold : this.remoteStill;
+    return remote.map((input, slot) => {
+      if (slot === this.localSlot) return local;
+      const move = held && input ? plannedWalk(state, slot, state.tick + 1) : null;
+      return move ? { ...input!, move } : input;
+    });
   }
 
   applySnapshot(snap: GameSnapshot): { events: SimEvent[]; authState: MatchState } | null {
@@ -564,7 +571,7 @@ export class GuestSession {
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));
     for (const pending of this.pendingInputs) {
       if (rebuilt.phase === "matchEnd") break;
-      step(rebuilt, this.predictionInputs(fromNetInput(pending)), PREDICTION);
+      step(rebuilt, this.predictionInputs(rebuilt, fromNetInput(pending)), PREDICTION);
     }
     this.predicted = rebuilt;
   }

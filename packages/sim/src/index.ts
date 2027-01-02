@@ -6,6 +6,7 @@ export * from "./rng.ts";
 export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
+export { plannedWalk } from "./botWalk.ts";
 export { step, trainingCommand, type StepOptions, type TrainingCommand } from "./match.ts";
 export { outsideZone } from "./hazards.ts";
 export { pressTarget } from "./press.ts";

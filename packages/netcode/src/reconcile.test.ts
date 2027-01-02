@@ -768,7 +768,7 @@ describe("co-op online: both players against two bots", () => {
     expect(championOfSlot(host.state, 0).x).toBeCloseTo(hostBefore, 1);
   });
 
-  it("carries the bots on with their last command, as it does the other players, and never runs their minds (ADR 0061)", () => {
+  it("walks the bots as the host will, turns and all, and never runs their minds (ADR 0061, ADR 0074)", () => {
     const host = new HostSession(COOP);
     const guest = new GuestSession(COOP, 2);
     const idle = (slot: number): PlayerInput => {
@@ -780,7 +780,9 @@ describe("co-op online: both players against two bots", () => {
     const delay = 4;
     const wire: { at: number; run: () => void }[] = [];
     const memory = JSON.stringify(guest.state.bots);
-    let checked = 0;
+    // What each bot walks on each tick: as the host played it, and as the guest had it beforehand.
+    const walked = new Map<string, { x: number; z: number }>();
+    const predicted = new Map<string, { x: number; z: number; ahead: number }>();
     for (let t = 0; t < 900; t++) {
       for (const p of wire.filter((w) => w.at <= t)) {
         wire.splice(wire.indexOf(p), 1);
@@ -789,6 +791,7 @@ describe("co-op online: both players against two bots", () => {
       const net = JSON.parse(JSON.stringify(guest.stepLocal(guestIdle))) as unknown;
       wire.push({ at: t + delay, run: () => host.pushInput(2, net) });
       const out = host.stepTick(hostIdle);
+      for (const slot of [1, 3]) if (!championOfSlot(host.state, slot).dead) walked.set(`${slot}@${host.state.tick}`, championOfSlot(host.state, slot).move);
       if (!out.snapshot) continue;
       // The bots' memory stays on the host.
       expect("bots" in out.snapshot.state).toBe(false);
@@ -798,19 +801,24 @@ describe("co-op online: both players against two bots", () => {
         run: () => {
           const res = guest.applySnapshot(snap);
           if (!res || res.authState.phase !== "fight") return;
-          // Replayed on the command each bot last played: walking as the server last saw it walk.
           for (const slot of [1, 3]) {
-            const auth = championOfSlot(res.authState, slot);
-            if (auth.dead || auth.cast || auth.forced) continue;
-            expect(championOfSlot(guest.state, slot).move).toEqual(auth.move);
-            checked++;
+            if (!championOfSlot(res.authState, slot).dead) predicted.set(`${slot}@${guest.state.tick}`, { ...championOfSlot(guest.state, slot).move, ahead: guest.state.tick - res.authState.tick });
           }
         },
       });
     }
     // The bots fought: someone was hurt.
     expect(champions(host.state).some((u) => u.hp < u.maxHp || u.dead) || host.state.round > 1).toBe(true);
+    let checked = 0;
+    for (const [when, guess] of predicted) {
+      const move = walked.get(when);
+      if (!move) continue;
+      expect(guess.ahead).toBeGreaterThan(4);
+      expect(Math.hypot(guess.x - move.x, guess.z - move.z), when).toBeLessThan(0.001);
+      checked++;
+    }
     expect(checked).toBeGreaterThan(100);
+    expect(new Set([...walked.values()].map((m) => `${m.x.toFixed(1)},${m.z.toFixed(1)}`)).size).toBeGreaterThan(20);
     // The guest never decided for a bot: their memory is as the match began.
     expect(JSON.stringify(guest.state.bots)).toBe(memory);
   });
