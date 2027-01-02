@@ -379,6 +379,8 @@ describe("Possession", () => {
     place(s.b, -3, 4.5);
     go(s, 0);
     hurt(ctxOf(s.state), s.b, 999, s.ally);
+    // In the same tick: nobody is left inside the dead.
+    expect(s.a.inside).toBe(-1);
     s.run(0.1);
     expect(s.b.dead).toBe(true);
     expect(s.a.inside).toBe(-1);
@@ -575,7 +577,7 @@ describe("Bat", () => {
     hurt(ctxOf(s.state), s.a, 35, s.b);
     send(s, 0);
     s.run(1.4);
-    expect(s.pet.sips ?? 0).toBeGreaterThan(0);
+    expect(s.pet.sips).toBeGreaterThan(0);
     hurt(ctxOf(s.state), s.pet, 99, s.b);
     expect(healOf(s.run(3), s.a)).toBe(0);
   });
@@ -583,7 +585,7 @@ describe("Bat", () => {
   it("bites at once when her orb strikes its prey", () => {
     const s = scene();
     send(s, 0);
-    while (!(s.pet.sips ?? 0)) s.run(TICK_DT);
+    while (!s.pet.sips) s.run(TICK_DT);
     s.pet.attackTimer = 0.6;
     s.press(0, "primary", 0, 4.5);
     s.run(0.35 + 0.3);
@@ -677,6 +679,7 @@ describe("in her bat", () => {
     expect(damageTo(s.run(0.3), s.b)).toBe(0);
     expect(s.pet.x).toBeCloseTo(-4);
     hurt(ctxOf(s.state), s.pet, 999, s.b);
+    expect(s.a.inside).toBe(-1);
     s.inputs[0]!.move = { x: 0, z: 0 };
     s.run(0.05);
     expect(s.a.inside).toBe(-1);

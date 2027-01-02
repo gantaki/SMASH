@@ -3159,7 +3159,7 @@ export class CompanionView {
       this.body.scale.setScalar(c.mode === "ridden" ? 1.9 : 1.35);
       this.body.position.y = 1.7 + Math.sin(time * 5 + this.seed) * 0.08;
       this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.15 + Math.sin(time * 22 + this.seed) * 0.6)));
-      this.halo?.scale.setScalar(0.001 + 0.055 * (c.sips ?? 0));
+      this.halo?.scale.setScalar(0.001 + 0.055 * c.sips);
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

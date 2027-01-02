@@ -558,7 +558,7 @@ export interface CompanionUnit extends UnitBase {
   light: number;
   /** Discs caught during the current Core deployment. */
   /** Bites a bat has had (the `bat` command). */
-  sips?: number;
+  sips: number;
   caughtDiscs?: number;
   /** Charged by its owner's firewall for the rest of its time out (CompanionDef.charged). */
   charged: boolean;
@@ -1457,7 +1457,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     armLeft: 0,
     light: 0,
     caughtDiscs: undefined,
-    sips: undefined,
+    sips: 0,
     charged: false,
     pinned: false,
     run: 0,

@@ -10,7 +10,7 @@ import type { Ctx } from "./context.ts";
 import { resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { contactAt } from "./solids.ts";
-import { abilityOf, companionOf, isDouble, onField, unitById, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
+import { abilityOf, champions, companionOf, isDouble, onField, unitById, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
 import { applyStatuses, hasStatus, removeStatus, statusOf } from "./status.ts";
 
 type Possess = Extract<Ability, { kind: "possess" }>;
@@ -204,6 +204,15 @@ function ride(ctx: Ctx, u: ChampionUnit, a: Possess): void {
   if (ctx.state.phase === "fight" && host.team === u.team && host.kind === "champion") applyStatuses(ctx, host, a.ally.status, { source: u });
   // Its time is up, or somebody has freed an enemy of the hold.
   if (P.time <= 1e-9 || (host.team !== u.team && !hasStatus(host, holdOf(a).id))) quit(ctx, u, a, host);
+}
+
+/** `host` has died (a champion, or its own bat): whoever was in there by its own lunge is out, where it lies, in the same tick. */
+export function leaveDead(ctx: Ctx, host: Unit): void {
+  for (const u of champions(ctx.state)) {
+    if (u.possess?.phase !== "in" || u.inside !== host.id) continue;
+    const a = abilityIn(u);
+    if (a) burstOut(ctx, u, a, host.x, host.z, false);
+  }
 }
 
 /** What ends a lunge or a slide out from outside (a shove, a stun, being put somewhere else). Inside nobody reaches it. */

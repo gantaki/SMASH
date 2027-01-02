@@ -40,6 +40,11 @@ enemies; the counters left (Backflip, Fake Out) were answered 121 times and brok
 says nothing about them: `encore`, `domeSpawn`, `rewind`, `webSpin`, `stick`. Not counted at all: Rosmar's slide to
 his Anchor (the bots do not aim it) and Grakk's Leap to the Hound's quarry (no event of its own).
 
+**Varga alone, 2 January 2027** (`varga`, 62 matches of 90 s: with every kit once as an ally and once as an enemy, and her mirror): no problem left. The
+first pass found her one tick inside an enemy who had just died; she is out in the same tick now. Played: 276 Veins with 559 heals
+off hits, 99 bodies entered (69 enemies, 7 friends, 23 times her Bat), 154 bites, 13 enemies walked. Hardly reached: spheres of Blood Rite (9), so the run
+says little about the rite. Not aimed at by bots at all: what she does with a friend in the middle of his own leap or ride.
+
 ## The last bot batch
 
 **28 December 2026.** All 190 duels, both starting sides, after Chanchu's Spitball was doubled in size and slowed
