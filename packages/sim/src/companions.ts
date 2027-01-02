@@ -17,7 +17,7 @@ import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statu
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 import { countStreak, streakOf } from "./streak.ts";
-import { flyRidden, startHunt, updateBat } from "./bat.ts";
+import { flyMeetup, flyRidden, meetingLunge, startHunt, updateBat } from "./bat.ts";
 import { settleSpirit, updateSpirit } from "./spirit.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -1056,7 +1056,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   runDownStatuses(ctx, c);
   tickPeriodicStatuses(ctx, c);
   if (c.dead || c.padFlight) return;
-  c.attackTimer -= dt;
+  if (c.mode !== "ridden") c.attackTimer -= dt; // In ridden mode this is a wind-up, advanced and released by flyRidden.
   c.ringLock = Math.max(0, c.ringLock - dt);
   const ox = c.x;
   const oz = c.z;
@@ -1084,6 +1084,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     updateSpirit(ctx, c, owner, cmd);
     finish();
     return;
+  }
+  // In the lunge the champion moves first and has already advanced the meeting bat. A late aim change during the
+  // wind-up is read here; its previous autonomous command resumes if the clear endpoint is no longer in reach.
+  if (def.command.kind === "bat" && c.mode !== "ridden") {
+    if (meetingLunge(state, c, owner)) return;
+    if (owner.cast && flyMeetup(ctx, c, owner)) { finish(); return; }
   }
   // A bat at its prey or on its way home (bat.ts): nothing moves or holds it either.
   if (c.mode === "hunt" || c.mode === "carry") {

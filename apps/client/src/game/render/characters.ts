@@ -603,6 +603,27 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  varga: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand", gait: { walk: 1.63, run: 4.61, runPhase: 0 },
+      abilities: {
+        // Release frames of the hand-keyed poses, independent of later hit/heal events.
+        "varga.orb": { clip: "orb", strike: 8 / 18 },
+        "varga.vein": { clip: "vein", strike: 7 / 18 },
+        "varga.possession": { clip: "possess", strike: 7 / 10 },
+        "varga.pact": "pact",
+        "varga.wound": { clip: "wound", strike: 10 / 23 },
+        "varga.bat": "summon",
+        "varga.rite": { clip: "rite", strike: 7 / 16 },
+      },
+    },
+  },
+  // Varga's bat (bat_rig.py): hover, glide and active flight plus contact and recoil.
+  bat: {
+    swingAxis: "y",
+    anim: { weapon: "Head", gait: { walk: 3, run: 9, minScale: 1 }, abilities: {} },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

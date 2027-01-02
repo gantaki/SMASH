@@ -192,10 +192,13 @@ With `enemy.puppet` an enemy is walked and not stunned (status `puppet`): the ho
 floor, and only its legs are the caster's. Freed of the hold by a friend, of either kind, it is left at once.
 
 Into its own `bat` (`intoCompanion`) it is the one who steers. The bat is then a fighter with its champion's keys: it walks
-where they say at its own speed, has more health, and the basic attack's button bites ahead of it. Control, slows and shoves
-take hold of it as they do of a champion, and killed, it drops its champion where it was. The blows are its champion's own: they
-draw blood and feed the vein. Left, it carries home what it drank. From its patrol it stops and waits while its champion winds
-the lunge up with the cursor by it.
+where they say at its own speed and has more health. Its basic attack fires the same projectile as its champion, from
+the bat's position, with the usual damage, range, cooldown, blood and heal. It keeps `castMoveMultiplier` of its
+flight speed while winding up; control or leaving the bat interrupts that shot. Control, slows and shoves take hold of
+it as of a champion, and killed, it drops its champion where it was. Left, it carries home the blood already drunk
+during its autonomous bites. When the clamped endpoint of the lunge is within `call` meters of it, the bat quickly
+flies to that point for the physical meeting; both paths must be free of solids, and a champion or the orb reached
+earlier still takes the lunge.
 
 ### A spirit that hangs or sits
 

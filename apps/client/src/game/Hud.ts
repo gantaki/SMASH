@@ -490,7 +490,9 @@ export class Hud {
       // so a press that does nothing is explained before it is made.
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
       const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
-      const blocker = me.dead ? null : (abilityBlocker(me, slot, shown) ?? (dry ? "reload" : null));
+      const host = possessedBy(state, me);
+      const ridingBat = host?.kind === "companion" && host.def === "bat" && host.mode === "ridden" ? host : null;
+      const blocker = me.dead ? null : (abilityBlocker(slot === "primary" && ridingBat ? ridingBat : me, slot, shown) ?? (dry ? "reload" : null));
       // So does a weapon that is out of her hand (Solara's hammer, thrown).
       // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
       // them out): struck through in the ability's own colour, as no status is behind it.
@@ -502,8 +504,8 @@ export class Hud {
         // (The next status that forbids it sets its own colour again.)
         view.blocker = null;
       }
-      // While it is full the basic attack's button spits, and inside her own bat it bites: lit like a button being cast.
-      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp") || possessedBy(state, me)?.kind === "companion");
+      // While it is full the basic attack's button spits; inside her own bat its actual ranged wind-up lights the button.
+      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp") || (!!ridingBat && ridingBat.attackTimer > 1e-9));
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;

@@ -1563,10 +1563,10 @@ export interface SlowDomeAbility extends AbilityCommon {
  *   `enemy.onHit`. With `enemy.puppet` it is not stunned but walked: where the caster's movement keys say, at its own
  *   pace (status `puppet`). Freed of the hold by somebody, it is left at once. One that cannot be held (unstoppable) takes that at once and is not entered.
  * - An allied champion: inside for up to `ally.time`, and it has `ally.status` meanwhile.
- * - Its own bat (`intoCompanion`), which hangs still from its patrol while its owner winds up and lunges with the cursor within
- *   `call` meters of it, caught within `touch` meters more than a body: inside for up to `time`, and the bat is
+ * - Its own bat (`intoCompanion`), which quickly meets the clear lunge endpoint when that endpoint is within `call` meters of it.
+ *   It is caught within `touch` meters more than a body: inside for up to `time`, and the bat is
  *   its to play as a fighter. It has `hp` more health, walks where its champion's keys say at `speed`, and the basic attack's
- *   button is its `bite`, a swing ahead every `interval` seconds. Control, slows and shoves take hold of it as of a
+ *   button fires its owner's ordinary ranged projectile with `castMoveMultiplier` of that flight speed during wind-up. Control, slows and shoves take hold of it as of a
  *   champion. Left, it carries home what it drank (the `bat` command).
  * The same key again lets the caster out of either at once. Out, it slides up to `out.distance` toward the cursor in `out.duration`, past bodies, not through walls. Its host gone
  * from the field (dead, swallowed), it is out where the host was.
@@ -1579,7 +1579,7 @@ export interface PossessAbility extends AbilityCommon {
   enemy: { hold: number; onHit: OnHit; puppet?: boolean };
   ally: { time: number; status: readonly StatusSpec[] };
   out: { distance: number; duration: number };
-  intoCompanion?: { time: number; hp: number; speed: number; call: number; touch: number; bite: { range: number; halfAngleDeg: number; interval: number; onHit: OnHit } };
+  intoCompanion?: { time: number; hp: number; speed: number; call: number; touch: number; meetSpeed: number; castMoveMultiplier: number };
 }
 
 /**

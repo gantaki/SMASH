@@ -24,7 +24,9 @@ champion inside another who did not swallow it, an enemy for a host, and health 
    other (`secondPressOf`), and the stun she brought ends as she leaves: staying is the hold, leaving is the dash. Where
    she would come out (`possessExit`) is shown to her side alone.
 5. **Her own bat is a host she plays** (`intoCompanion`). Her champion stays inside, as in any body, and her input moves the
-   bat (`mode: "ridden"`, `bat.ts`): `move` walks it, the basic attack's press bites. Nobody is turned into a bat, so a stun on it is
+   bat (`mode: "ridden"`, `bat.ts`): `move` flies it. Its primary winds up and fires her ordinary ranged Blood Orb with a 70%
+   cast-move factor. Updated 2 January 2027: when the clamped lunge endpoint is within its three-metre call radius, the bat
+   quickly flies to meet it along a clear path. Earlier hosts and walls still stop the lunge. Nobody is turned into a bat, so a stun on it is
    the bat's, its death is not hers, and no other kit had to learn that a champion can change shape.
 6. **An enemy can be walked in place of stunned** (`enemy.puppet`). It is a status of its own (`puppet`, `walks: "led"`), read where a
    fear and a lure are: the host walks on its own legs, over the floor as it is, and its keys are not read. Her input is the only thing lent.

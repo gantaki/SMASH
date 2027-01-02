@@ -30,6 +30,7 @@ export const varga: Champion = {
     primary: {
       kind: "projectile",
       id: "varga.orb",
+      vfx: { code: "varga_orb" },
       name: "Blood Orb",
       description: "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb heals her {2 health} and gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
       details: [
@@ -54,6 +55,7 @@ export const varga: Champion = {
     secondary: {
       kind: "vein",
       id: "varga.vein",
+      vfx: { code: "varga_vein" },
       name: "Vein",
       description: "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, then {5 health} per hit of hers. Enemy: {10 damage}, [slow] {20%}, her hits on them heal her {3 health}. Takes her blood.",
       details: [
@@ -84,13 +86,14 @@ export const varga: Champion = {
       {
         kind: "possess",
         id: "varga.possession",
+        vfx: { code: "varga_possess" },
         name: "Possession",
         description: "After {0.3 s} lunges {7 m} into the first champion. Enemy: [stun] to {0.6 s}, {10 damage} as she leaves. Ally: {1.5 s}, [guard] {40%}. *Bat*: {3.5 s}, she flies it. Again: out, {5 m}.",
         details: [
           "Inside nothing reaches her. An arrow shows where she would come out: toward the cursor.",
           "The [stun] ends as she leaves. Leaving an enemy gives a charge of blood.",
-          "In the *Bat* she steers it: {9 m/s}, {40 health} more, and the basic attack bites ({2.2 m}, {8 damage}, a charge).",
-          "The *Bat* killed, she is out where it was. Left, it carries home what it drank.",
+          "In the *Bat* she steers it: {9 m/s}, {40 health} more. Its basic attack fires her own *Blood Orb*; it keeps {70%} of its flight speed during the wind-up.",
+          "The *Bat* killed, she is out where it was. Left, it carries home what it had bitten.",
           "An enemy who cannot be held, or the orb, is only hurt. Meeting nobody, it is a dash.",
         ],
         icon: "possession",
@@ -104,12 +107,13 @@ export const varga: Champion = {
         ally: { time: 1.5, status: [{ id: "guard", amount: 0.4, duration: 0.3 }] },
         out: { distance: 5, duration: 0.2 },
         // A fighter's pace and blows for a while, in a body that can be shot down: her dash and her R are both spent on it.
-        intoCompanion: { time: 3.5, hp: 40, speed: 9, call: 3, touch: 0.6, bite: { range: 2.2, halfAngleDeg: 55, interval: 0.5, onHit: { damage: 8, drawsBlood: 1 } } },
+        intoCompanion: { time: 3.5, hp: 40, speed: 9, call: 3, touch: 0.6, meetSpeed: 30, castMoveMultiplier: 0.7 },
         color: GARNET,
         sfx: { cast: "mask_wind", fire: "mask_rush", hit: "mask_strike" },
       },
       {
         id: "varga.possession.ex",
+        vfx: { code: "varga_possess" },
         name: "Puppeteer",
         description: "As *Possession*, but the enemy is not stunned and not hurt: for up to {1.5 s} she walks them where she wants ([puppet]). Again: out at once.",
         details: [
@@ -125,6 +129,7 @@ export const varga: Champion = {
     q: {
       kind: "buff",
       id: "varga.pact",
+      vfx: { code: "varga_pact" },
       name: "Blood Pact",
       description: "On the ally nearest the cursor within {8 m}, or on herself: [pact] {2.5 s}. {33%} of every hit goes back to whoever struck. On an ally, it heals her by as much.",
       details: [
@@ -143,6 +148,7 @@ export const varga: Champion = {
     e: {
       kind: "projectile",
       id: "varga.wound",
+      vfx: { code: "varga_wound" },
       name: "Open Wound",
       description: "Shot ({10 m}): {8 damage}, [wound] {3 s}: whoever strikes it heals {25%} of the damage. *Knockback* {4 m} up close, down to a {weak} {1.5 m} at {8 m}.",
       details: [
@@ -167,12 +173,13 @@ export const varga: Champion = {
     companion: {
       kind: "companionCommand",
       id: "varga.bat",
+      vfx: { code: "varga_bat" },
       name: "Bat",
       description: "Flies ({11 m}) and circles there for {5 s}. The first enemy within {4.5 m} is bitten {3} times: {5 damage}. It brings {6 health} a bite to the one of her side nearest the cursor.",
       details: [
         "Where the blood goes is chosen by the cursor as it turns back. She counts as one of her side.",
         "It has {30 health}. Shot down on the way, it brings nothing.",
-        "It stops and waits while she casts *Possession* with the cursor within {3 m} of it.",
+        "It flies swiftly to meet her *Possession* if the lunge endpoint is within {3 m} of it and the paths are clear. A wall or another host can still stop her.",
         "After {4 s} on its prey it turns back with what it has. Finding nobody, it is gone.",
       ],
       icon: "bat",
@@ -184,6 +191,7 @@ export const varga: Champion = {
     ultimate: {
       kind: "groundAoe",
       id: "varga.rite",
+      vfx: { code: "varga_rite" },
       name: "Blood Rite",
       description: "After {0.3 s} a sign of blood opens round her ({6 m}). {1 s} later enemies in it take {30 damage}, and {3} spheres fly out of each to her side within {9 m}: {6 health} a sphere.",
       details: [
@@ -201,7 +209,7 @@ export const varga: Champion = {
       // Time to walk out of it: the ones it strikes are held there, by her lunge or by a friend.
       delay: 1,
       onHit: { damage: 30 },
-      spheres: { count: 3, heal: 6, radius: 9, speed: 12 },
+      spheres: { count: 3, heal: 6, radius: 9, speed: 10 },
       cratePush: 8,
       color: GARNET,
       sfx: { cast: "ult_cast", fire: "moon_collapse", hit: "moon_ebb" },

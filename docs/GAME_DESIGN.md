@@ -812,7 +812,7 @@ buttons use**: a wall to slam into, a ball to knock on, a lens to shoot through,
 | Shuttle | [Zari](champions/zari.md) | stands 6 s as hard cover, splits shots, returns needles and anchors a blink |
 | Anchor | [Rosmar](champions/rosmar.md) | thrown along the ground: stuns and shoves the first enemy, lies as cover 6 s |
 | Spirit (flies) | [Efua](champions/efua.md) | hangs 5 s, sits 3 s: sits on the fighter it lands on or that comes near (an enemy, within 3 m, is weakened; she or an ally is hastened and gains 5 energy a second), or hangs; her Dread bursts round it, her Spirit Rush leaves from it while it hangs and her Shroud goes to it; further than 15 m from her the link snaps and it is gone |
-| Bat (flies) | [Varga](champions/varga.md) | patrols a 4.5 m circle for 5 s, bites the first enemy there three times, then carries the blood to one of her side; shot down on the way, it brings nothing. Possession takes her into it: 3.5 s as a fast melee fighter |
+| Bat (flies) | [Varga](champions/varga.md) | patrols a 4.5 m circle for 5 s, bites the first enemy there three times, then carries the blood to one of her side; shot down on the way, it brings nothing. Possession takes her into it: 3.5 s as a fast ranged Blood Orb fighter, 70% flight pace on cast; a clear endpoint within 3 m calls the bat to meet her |
 
 The **Owl** has no champion: a flying sentry that sees veiled champions within 6 m, kept in
 `packages/content/src/companions.ts` with its model and a test.
@@ -960,7 +960,7 @@ portrait, a tile and drawn icons, starting values, and no playtest or bot batch 
 | Ferro | Magnetic automaton · ranged | Core | First draft with animated model | [ferro](../packages/content/src/champions/ferro.ts) |
 | Solara | Sun paladin · melee support | Second Sun | First draft with animated model | [solara](champions/solara.md) |
 | Efua | Spirit sorceress · controller | Spirit | First draft: portrait and select tile, line icons, animated model (Tripo) with swinging braids | [efua](champions/efua.md) |
-| Varga | Blood priestess · support | Bat | First draft to try the kit: code placeholder, line icons, no portrait | [varga](champions/varga.md) |
+| Varga | Blood priestess · support | Bat | Animated Tripo body and bat, painted portrait and icons, living blood V5 effects | [varga](champions/varga.md) |
 
 ---
 

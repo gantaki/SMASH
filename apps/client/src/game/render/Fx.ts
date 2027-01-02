@@ -490,8 +490,8 @@ export class Fx {
         add(() => this.makeCast(u, a));
         const ex = "ex" in a ? (a.ex as Ability | undefined) : undefined;
         if (ex) add(() => this.makeCast(u, ex));
-        if (a.kind === "groundAoe" && a.spheres) add(() => new RiteSign(a.radius, a.color, 1));
-        if (a.kind === "vein") add(() => this.makeVein(a.color));
+        if (a.kind === "groundAoe" && a.spheres && !this.kitCode(a.id)) add(() => new RiteSign(a.radius, a.color, 1));
+        if (a.kind === "vein" && !this.kitCode(a.id)) add(() => this.makeVein(a.color));
       }
     }
     add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
@@ -1464,7 +1464,8 @@ export class Fx {
         }
       }
       const rite = abilityById(g.abilityId);
-      if (rite?.kind === "groundAoe" && rite.spheres) {
+      if (rite?.kind === "groundAoe" && rite.spheres && this.kitCode(rite.id)) v.fill.material.opacity = .1 * v.voice;
+      if (rite?.kind === "groundAoe" && rite.spheres && !this.kitCode(rite.id)) {
         // The sign of a rite is its clock: the fill under it stays faint.
         let sign = this.rites.get(g.id);
         if (!sign) {
@@ -2250,6 +2251,7 @@ export class Fx {
     // Spheres of blood flying to friends: a dark drop in a pale one, swinging out on its way and in again.
     seen.clear();
     for (const f of state.spheres) {
+      if (this.kitCode(f.abilityId)) continue;
       const to = championById(state, f.to);
       if (!to || (f.team !== this.viewerTeam && !(this.seenAt?.(state, f.owner, f.x, f.z) ?? true))) continue;
       seen.add(f.id);
@@ -2282,7 +2284,7 @@ export class Fx {
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.vein) continue;
       const a = abilityById(u.vein.abilityId);
-      if (a?.kind !== "vein") continue;
+      if (a?.kind !== "vein" || this.kitCode(a.id)) continue;
       for (const id of u.vein.from !== undefined ? [u.vein.from] : u.vein.to) {
         const t = id === -1 ? { id, ...state.orb } : championById(state, id);
         if (!t || this.hidden.has(u.id) || this.hidden.has(id)) continue;

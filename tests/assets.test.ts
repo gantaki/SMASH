@@ -38,12 +38,12 @@ describe("models", () => {
 
   // Played on the code placeholder of Units.ts on the owner's call, to try the kit before its model is made. A champion
   // leaves this list with its model.
-  const PLACEHOLDERS = new Set(["varga"]);
+  const PLACEHOLDERS = new Set<string>();
   const painted = [
     ...playableChampions.filter(c => !PLACEHOLDERS.has(c.id)).map(c => join("assets/characters", c.id + ".glb")),
     "assets/props/orb.glb",
     "assets/props/powder_barrel.glb",
-    ...["standard", "kimchiJar", "stake", "shuttle", "anchor", "hystrixQuill", "zariNeedle", "borzaTrap", "effigy", "votive", "boulder"].map(id => join("assets/characters", id + ".glb")),
+    ...["bat", "standard", "kimchiJar", "stake", "shuttle", "anchor", "hystrixQuill", "zariNeedle", "borzaTrap", "effigy", "votive", "boulder"].map(id => join("assets/characters", id + ".glb")),
   ];
   it("a champion with a model of its own is no placeholder any more", () => {
     for (const id of PLACEHOLDERS) expect(existsSync(join(ROOT, "assets/characters", `${id}.glb`)), id).toBe(false);
@@ -59,6 +59,26 @@ describe("models", () => {
       const image = json.textures?.[map.index]?.source;
       return image !== undefined && json.images?.[image]?.bufferView !== undefined;
     })).toBe(true);
+  });
+
+  it("Varga and her bat preserve their full textured meshes and named actions", () => {
+    const body = glbJson(join(ROOT, "assets/characters/varga.glb"));
+    const bat = glbJson(join(ROOT, "assets/characters/bat.glb"));
+    for (const [model, triangles, joints] of [[body, 19_295, 64], [bat, 7_080, 17]] as const) {
+      expect(model.materials).toHaveLength(1);
+      expect(model.skins).toHaveLength(1);
+      expect(model.skins![0]!.joints).toHaveLength(joints);
+      expect(model.meshes.flatMap(m => m.primitives).reduce((n, p) =>
+        n + model.accessors![p.indices!]!.count / 3, 0)).toBe(triangles);
+    }
+    expect(body.animations!.map(a => a.name).sort()).toEqual([
+      "emerge", "hit", "idle", "lunge", "orb", "pact", "possess", "rite", "run", "summon", "vein", "walk", "wound",
+    ]);
+    expect(bat.animations!.map(a => a.name).sort()).toEqual(["bite", "hit", "idle", "run", "walk"]);
+    expect(bat.skins![0]!.joints.map(i => bat.nodes![i]!.name)).toEqual(expect.arrayContaining([
+      "WingL", "WingForeL", "WingTipL", "WingDigitMidL", "WingDigitInnerL",
+      "WingR", "WingForeR", "WingTipR", "WingDigitMidR", "WingDigitInnerR",
+    ]));
   });
 
   it("Pyra keeps a single skinned atlas, the rigid left-hand staff, and all eleven clips", () => {

@@ -66,7 +66,8 @@ const VEIN_SELF = 0.6;
 const RITE_INSIDE = 0.55;
 /** It goes into its bat with the enemy this near the bat; in it: how near the enemy it flies, and it gets out when the bat has less than this share of its health. */
 const BAT_NEAR = 6;
-const BAT_CLOSE = 1.2;
+const BAT_CLOSE = 4.5;
+const BAT_FAR = 8;
 const BAT_SPENT = 0.25;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
@@ -939,10 +940,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const out = { x: b.x - nx * OUT_AWAY, z: b.z - nz * OUT_AWAY };
     const host = possessedBy(state, b);
     if (host?.kind === "companion") {
-      // In its bat: at the enemy's throat, and out before the bat falls.
+      // In its bat: stay at ranged attacking distance and use its ordinary aimed projectile, not a close bite.
       if (host.hp < host.maxHp * BAT_SPENT) return press(b.possess.slot, out);
-      const near = d < p.radius + host.radius + BAT_CLOSE;
-      return { ...input, aim: { x: p.x, z: p.z }, move: near ? { x: 0, z: 0 } : { x: nx, z: nz }, holdPrimary: true };
+      const shot = kitAbility(b, "primary");
+      const clear = clearLine(state, host, p);
+      const pace = !clear || d > BAT_FAR ? 1 : d < BAT_CLOSE ? -1 : 0;
+      const aim = shot?.kind === "projectile" ? leadAim(b, ai, D, p, (shot.castTime ?? 0) + d / shot.speed) : p;
+      return { ...input, aim: { x: aim.x, z: aim.z }, move: { x: nx * pace, z: nz * pace },
+        holdPrimary: clear && !sleeper && shot?.kind === "projectile" && d <= shot.range };
     }
     if (host && host.team !== b.team && hasStatus(host, "puppet")) {
       // Walking an enemy: to its friend, or alone away from the middle of the arena.

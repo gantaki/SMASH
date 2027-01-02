@@ -5,6 +5,7 @@ import { ARENA_IDS, type ArenaId } from "@smash/content";
 import { asset } from "../asset.ts";
 
 const ABILITY_ICON_IDS = [
+  ...["bloodOrb", "vein", "possession", "bloodPact", "openWound", "bat", "bloodRite"],
   ...["cowrie", "spiritRush", "shroud", "dread", "maskCircle", "spirit", "masquerade"],
   ...["crossbolt", "windlass", "netbolt", "bound", "chase", "snare", "paw", "pack"],
   ...["nagiNeedle", "nagiBaste", "nagiBackstitch", "nagiSnare", "nagiSeam", "nagiSpool", "nagiCut"],
@@ -37,7 +38,7 @@ const ABILITY_ICON_IDS = [
 ] as const;
 // Every champion has a portrait and a tile (for Chanchu to Rosmar, the owner's pick of two concepts each,
 // art-source/characters/<id>/) and drawn ability icons (above).
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul", "borza", "ferro", "solara", "nagi", "efua"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul", "borza", "ferro", "solara", "nagi", "efua", "varga"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, asset(`/art/${dir}/${id}.webp`)]));
 

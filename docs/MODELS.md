@@ -84,6 +84,72 @@ blender -b --factory-startup --python tools/blender/phalena_clips.py -- /tmp/hus
 pnpm models:pack hush
 ```
 
+**Varga and her bat.** The four-view image references, stripped source and unpacked builds are under
+`art-source/characters/varga` and `art-source/characters/bat`. Varga keeps all 19,295 triangles, with a single
+1024 colour atlas, 64 joints including fingers, her own two foot-contact gaits and 13 hand-keyed clips. The bat
+keeps 7,080 triangles, 17 joints, single 1024 atlas, independently articulated wing roots, forewings, tips and
+membrane fingers. The bite clip begins on contact for the simulation's bite event. Runtime fitting preserves the
+ground pivot and the larger ridden silhouette. Both use meshopt-packed GLBs; build with:
+
+```sh
+p=art-source/characters/varga
+blender -b --factory-startup --python tools/blender/tripo_rig.py -- varga "$p/tripo/varga_tripo.glb" "$p/tripo/rig.glb"
+# Correct the four-view source rig before keying; the weight-only pass preserves UVs, all faces and bone transforms.
+python tools/characters/varga_skin.py body "$p/tripo/rig.glb" /tmp/varga-skin.glb
+cp /tmp/varga-skin.glb "$p/tripo/rig.glb"
+blender -b --factory-startup --python tools/blender/key_clips.py -- varga "$p/tripo/rig.glb" "$p/build/varga.glb"
+cp "$p/build/varga.glb" assets/characters/varga.glb
+p=art-source/characters/bat
+blender -b --factory-startup --python tools/blender/bat_rig.py -- "$p/tripo/bat_tripo.glb" /tmp/bat-build
+python tools/characters/varga_skin.py bat /tmp/bat-build/bat.glb "$p/build/bat.glb"
+cp "$p/build/bat.glb" assets/characters/bat.glb
+pnpm models:pack varga bat
+```
+
+The body wind-up clips use release fractions from `varga_clips.py` and `characters.ts`. Possession's lunge and
+exit are timed by the actual travel state rather than gait or a fixed animation length. Blood Rite's sign placement
+is the body's release; damage and spheres come later from simulation events. No extra decimation is applied to
+the face, fingers or coat.
+
+**Animation readability pass.** The thirteen body clips use the same release frames and
+durations, but have deliberately different silhouettes in the game camera: a low outside
+scoop and unilateral snap (Blood Orb), a left-arm reaching line and low right-hand anchor
+(Vein), a distinct protective palm (Pact), a larger coil and rake (Open Wound), a low
+contraction and swept-back arms (Possession travel), a diagonal summons and a broad
+overhead-to-low V (Blood Rite). The gait's feet and contact timing stay unchanged; the
+hands now stay lower during ordinary locomotion. Recovery ends on the shared idle pose
+except the state-owned lunge. No damage or healing event timing changed.
+
+For an animation-only rebuild on the corrected body, preserve its original non-animation
+buffers and graft new clip channels from a fresh Blender export (both layouts and bind
+transforms must match, checked by the tool). Before the pass the corrected unpacked body
+had 14 unique sampled edges over 2× and a 2.44 peak. The new packed/decoded body has 19
+over 2× and a 2.44 peak; zero over 3× and no face areas above 4×. The bat's 5 clips are
+unchanged (258 samples, four edges over 2×, 2.15 maximum).
+
+```sh
+p=art-source/characters/varga
+blender -b --factory-startup --python tools/blender/key_clips.py -- varga "$p/tripo/rig.glb" /tmp/varga-new-clips.glb
+python tools/characters/varga_animation_graft.py "$p/build/varga.glb" /tmp/varga-new-clips.glb /tmp/varga-preserved.glb
+cp /tmp/varga-preserved.glb "$p/build/varga.glb"
+cp "$p/build/varga.glb" assets/characters/varga.glb
+pnpm models:pack varga
+```
+The weight-only correction reassigns the hanging sleeve fabric from the pelvis to its own arm, smooths the shoulder
+transition and the trouser seam, and lets the separate skirt and sash panels follow the hips with a bounded thigh share.
+On the bat the connected head/ear surfaces have no wing influences; the membrane root uses a wider blend. The source
+and built GLBs have corrected weights; apply the correction once to a freshly generated rig (not again to a corrected rig).
+The test below samples every action at quarter frames on the real skinned surface. On the unpacked body (1,085 samples)
+edges longer than 1.5 mm that stretched beyond 2× rest length dropped from 751 to 14 (per-file unique edges incl. UV seams),
+and the maximum ratio from 26.25 to 2.44. On the bat (258 samples), 92 to 4 and 3.26 to 2.15. No triangle increased its area
+by more than 4× on either corrected build; small compressed edges remain at ordinary folds.
+
+```sh
+blender -b -P tools/blender/varga_skin_audit.py -- art-source/characters/varga/build/varga.glb /tmp/varga-qa
+blender -b -P tools/blender/varga_skin_audit.py -- art-source/characters/bat/build/bat.glb /tmp/bat-qa
+```
+
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of

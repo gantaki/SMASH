@@ -1752,7 +1752,8 @@ export class GameView {
           const u = unit(e.unit);
           if (privateCast(a) && u?.team !== this.viewerTeam) break;
           const at = u && this.volleyOrigin(state, u, e.slot, u);
-          const stop = at && this.sound(a?.sfx?.cast, at.x, at.z, 1, e.unit, focus(e.unit));
+          const cue = u?.kind === "companion" && u.def === "bat" && a?.id === "varga.orb" ? "windup_fire" : a?.sfx?.cast;
+          const stop = at && this.sound(cue, at.x, at.z, 1, e.unit, focus(e.unit));
           if (stop) this.castSounds.set(e.unit, stop);
           break;
         }
@@ -1789,6 +1790,8 @@ export class GameView {
           if (privateCast(a) && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
           this.champs.get(e.unit)?.attack(a, e.slot);
+          // Its open-mouth contact clip releases the ranged orb, rather than a melee cone.
+          if (u.kind === "companion" && u.def === "bat" && a.id === "varga.orb") this.pets.get(e.unit)?.attack();
           const drum = a.kind === "projectile" && !a.unload ? a.magazine : undefined;
           let cue = a.sfx?.fire;
           if (drum && cue === "brass_1" && e.ammoBefore !== undefined) cue = `brass_${drum.rounds - e.ammoBefore + 1}`;
@@ -2080,6 +2083,8 @@ export class GameView {
           if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
           const u = unit(e.unit);
           const a = u?.kind === "champion" ? getChampion(u.champion).abilities.mobility : undefined;
+          if (e.t === "possessOut" && u?.kind === "champion" && u.champion === "varga" && u.possess?.phase !== "out")
+            this.champs.get(e.unit)?.emergeFromPossession();
           fx.wave(e.x, e.z, 1.6, a?.color ?? "#d84a62", 0.3, true);
           p.emit(e.x, 1.1, e.z, { n: 22, spd: 4, vy: 1.4, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.4, size: 0.3 });
           this.sound(e.t === "possessIn" ? a?.sfx?.hit : "mask_shroud", e.x, e.z, 1, e.unit, focus(e.unit));
@@ -2117,14 +2122,6 @@ export class GameView {
           if (d > 0.5) p.emit(from.x, 1.2, from.z, { n: e.t === "vein" ? 16 : 10, spd: d / 0.25, dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.06, col: rgb("#ffb0b8"), col2: rgb("#d84a62"), life: 0.25, size: 0.34 });
           p.emit(to.x, 1.3, to.z, { n: 8, spd: 1.6, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.45, size: 0.28, jit: 0.3 });
           if (e.t === "vein") this.sound(abilityById(e.abilityId)?.sfx?.hit, to.x, to.z, 0.8, seen.id, focus(seen.id));
-          break;
-        }
-        case "batBite": {
-          // A snap ahead of it: a fan of red, and a strike's sound when it met somebody.
-          const c = unit(e.unit);
-          if (!c || this.unseen(state, c)) break;
-          p.emit(e.x, 1.5, e.z, { n: e.hit ? 20 : 10, spd: e.range * 5, dx: Math.sin(e.face), dz: Math.cos(e.face), cone: 0.75, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.2, size: 0.36 });
-          this.sound(e.hit ? "hunt_bleed" : "gaff_sweep", e.x, e.z, e.hit ? 0.9 : 0.5, e.owner, focus(e.owner));
           break;
         }
         case "spheres": {
