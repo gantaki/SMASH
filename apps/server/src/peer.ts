@@ -3,6 +3,7 @@
 // libdatachannel (node-datachannel) runs every connection on one UDP port (ICE UDP mux), so the host needs one port
 // open, not a range: Fly.io routes UDP only to the ports it is told of.
 
+import { deflateRawSync } from "node:zlib";
 import nodeDataChannel from "node-datachannel";
 import { SERVER_CHANNELS } from "@smash/protocol";
 
@@ -65,6 +66,8 @@ export class ServerPeer {
   private readonly input: DataChannel;
   private readonly snap: DataChannel;
   private closed = false;
+  /** The player's page unpacks its snapshots: they go packed (ADR 0072). */
+  private packed = false;
 
   constructor(name: string, private readonly udp: UdpConfig, private readonly on: PeerSignals) {
     tuneSctp();
@@ -114,8 +117,9 @@ export class ServerPeer {
   }
 
   /** The player's answer or one of its candidates. Malformed ones are dropped. */
-  signal(msg: { sdp?: unknown; candidate?: unknown; mid?: unknown }): void {
+  signal(msg: { sdp?: unknown; packed?: unknown; candidate?: unknown; mid?: unknown }): void {
     if (this.closed) return;
+    if (typeof msg.sdp === "string") this.packed = msg.packed === true;
     try {
       if (typeof msg.sdp === "string" && msg.sdp.length < 16_384) this.pc.setRemoteDescription(msg.sdp, "answer");
       if (typeof msg.candidate === "string" && msg.candidate.length < 1024 && msg.candidate.length > 0) {
@@ -130,9 +134,15 @@ export class ServerPeer {
     return this.isOpen && this.snap.bufferedAmount() <= SNAP_BACKLOG_BYTES;
   }
 
-  /** False when the channel is not open (the caller sends it over the WebSocket). */
-  sendSnap(json: string): boolean {
-    return this.send(this.snap, json);
+  /**
+   * The bytes it went out as, 0 when the channel is not open (the caller sends it over the WebSocket). Packed it is a
+   * third of its JSON: a snapshot is lost when any of its packets is, and waits while they do not fit SCTP's window, so
+   * what counts is how many packets it takes (ADR 0072).
+   */
+  sendSnap(json: string): number {
+    if (!this.packed) return this.send(this.snap, json) ? json.length : 0;
+    const packed = deflateRawSync(json);
+    return this.send(this.snap, packed) ? packed.length : 0;
   }
 
   sendInputChannel(json: string): boolean {
@@ -161,10 +171,10 @@ export class ServerPeer {
     }
   }
 
-  private send(dc: DataChannel, json: string): boolean {
+  private send(dc: DataChannel, data: string | Buffer): boolean {
     if (this.closed || !dc.isOpen()) return false;
     try {
-      return dc.sendMessage(json);
+      return typeof data === "string" ? dc.sendMessage(data) : dc.sendMessageBinary(data);
     } catch {
       return false;
     }

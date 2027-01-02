@@ -3,13 +3,14 @@
 // and a UDP proxy between them that adds delay, jitter and loss. Measures what the player sees: how late its snapshots
 // are, the stalls between them, how far its own champion is corrected, and what the server plays without a command.
 //
-//   tsx bench/lossbench.ts --loss 0.02 --rtt 120 --jitter 10 --seconds 60 [--burst 1] [--way both|up|down]
+//   tsx bench/lossbench.ts --loss 0.02 --rtt 120 --jitter 10 --seconds 60 [--burst 1] [--size 1] [--packed 1] [--way both|up|down]
 //
 // It plays whatever the tree it runs in does: run it on main for "before" and on a branch for "after". Before ADR
 // 0063 that is a reliable, ordered snap channel and commands as JSON objects; after it, an unreliable, unordered snap
 // channel whose deltas build on the snapshot the player confirmed, and compact input packets carrying that tick.
 
 import dgram from "node:dgram";
+import { inflateRawSync } from "node:zlib";
 import nodeDataChannel from "node-datachannel";
 import { playableChampions, type ChampionId } from "@smash/content";
 import { GuestSession, isFinalSnapshot, snapshotJson, type GameSnapshot } from "@smash/netcode";
@@ -30,6 +31,10 @@ const BURST = Number(arg("burst", "1")); // mean length of a run of lost packets
 const RTT = Number(arg("rtt", "120"));
 const JITTER = Number(arg("jitter", "10"));
 const SECONDS = Number(arg("seconds", "60"));
+/** The player unpacks its snapshots, as a browser does (ADR 0072); 0: it is sent plain JSON. */
+const PACKED = arg("packed", "1") === "1";
+/** Champions a side: the player and bots. The bigger the fight, the more packets a snapshot takes. */
+const SIZE = Number(arg("size", "1"));
 const SERVER_PORT = Number(arg("port", "3478"));
 const WAY = arg("way", "both") as "both" | "up" | "down";
 const PROXY_PORT = SERVER_PORT + 1000;
@@ -114,7 +119,7 @@ const speer = new ServerPeer("bench", { port: SERVER_PORT, bindAddress: HOST }, 
   openChanged() {},
 });
 cpc.onLocalDescription((sdp, type) => {
-  if (type === "answer") speer.signal({ sdp });
+  if (type === "answer") speer.signal({ sdp, packed: PACKED });
 });
 
 // ---- the player's side, its channels as the browser makes them (serverLink.ts) ----
@@ -136,7 +141,7 @@ await new Promise<void>((resolve, reject) => {
 
 // ---- the match ----
 const ids = playableChampions.map((c) => c.id as ChampionId);
-const cfg: OnlineMatchConfig = { matchId: 1, seed: 7, champions: [ids[0]!, ids[1]!], bots: [1], difficulty: "hard" };
+const cfg: OnlineMatchConfig = { matchId: 1, seed: 7, champions: ids.slice(0, SIZE * 2), bots: Array.from({ length: SIZE * 2 - 1 }, (_, i) => i + 1), difficulty: "hard" };
 
 let snapSizes: number[] = [];
 /** When the server sent each snapshot (same process, same clock): what the player's lateness is measured from. */
@@ -196,7 +201,7 @@ function arrived(m: string): void {
   lastUseful = now;
 }
 cSnap.onMessage((m) => {
-  if (typeof m === "string") arrived(m);
+  arrived(typeof m === "string" ? m : inflateRawSync(m as Buffer).toString());
 });
 
 const recent: NetInput[] = [];

@@ -186,7 +186,7 @@ rooms' signaling relay ([ADR 0050](adr/0050-signaling-relay-on-fly.md)), on Fly.
   a JSON line in the server's log, with the close code, the heartbeat and the client's own report of the drop.
 - **Transport** (`game.ts`, `peer.ts`): a WebSocket per player at `/play` for the room and control
   (`packages/protocol/src/server.ts`); commands and snapshots on two WebRTC data channels over one UDP port (3478), both
-  unordered, commands never resent and snapshots dropped after 150 ms (ADR 0063, ADR 0064), or on the WebSocket until
+  unordered, commands never resent and snapshots packed (raw deflate, [ADR 0072](adr/0072-packed-snapshots.md)) and dropped after 150 ms (ADR 0063, ADR 0064), or on the WebSocket until
   they open or where they never do. The HUD tags the path (UDP, TCP, P2P). `bench/lossbench.ts` runs a match through a
   lossy UDP proxy and measures what the player sees.
 - **Accounts and the match history** ([ADR 0068](adr/0068-accounts-and-match-history.md)): a player shows its account's
