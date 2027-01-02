@@ -56,3 +56,17 @@ While it stands for nobody it carries nothing: `hittables` leaves it out for its
 it; it is still solid, still breakable by the other side. It rises `distance` in front of her toward her aim, and the
 press is refused when nobody would be taken there (`effigyVictim`). The thread and a faint ring of its link are drawn
 round it. Not done: the doll does not tell a Double from the champion; it holds only champions.
+
+## Amended: one victim, held to the end, and a price for leaving (January 2027)
+
+The owner's call, in place of the amendment above: letting go of whoever walked 6 m off made the ultimate something to
+stroll out of. The doll takes **one** enemy champion, the nearest within `link` as it rises (`effigyTakes`, asked once),
+and holds that one until it ends, whether her side sees them or not. While it stands the victim has the statuses in
+`EffigyAbility.holds` (`ground`), put back every tick if something takes them off. A victim found on the ground outside
+`link`, however they got there, takes `onLeave` (16 damage, a 1 s stun; not an attack, so no stance answers it) and the
+doll is gone: an `effigy` event of phase `snap`, in place of `link`. One in the air is asked where it lands, one inside
+another unit where it is let out.
+
+Every way it ends goes through `endEffigy` (`combat.ts`), which takes the hold off the victim. Broken, out of time, or
+with its owner or its victim dead, it lets go and `onLeave` does not land. It always stands for somebody now, so
+`hittables` no longer asks whether it does.

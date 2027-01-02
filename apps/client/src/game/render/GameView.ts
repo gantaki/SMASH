@@ -1097,7 +1097,7 @@ export class GameView {
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
-          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, !!victim && !victim.dead, time);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !seenBy(state, me, victim)) ? this.pose(victim) : null, time);
         }
       }
       if (fogTeam !== null && u.team !== fogTeam && !u.dead && view.root.visible && (u.kind === "champion" || twin)) {
@@ -3417,15 +3417,17 @@ export class GameView {
         case "effigy": {
           const c = unit(e.unit);
           const col = this.palette(c, state);
-          if (e.phase === "link") {
-            // It took somebody (or let go): a ripple through the wax, nothing more.
-            fx.wave(e.x, e.z, 0.9, teamHex(c?.team ?? 0), 0.25, true);
-            break;
+          if (e.phase === "snap") {
+            // Its victim stepped out of its link: the stun lands on them as the wax goes.
+            const t = unit(e.victim);
+            if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);
+            this.sound("stun", e.x, e.z, 1, undefined, focus(e.unit));
           }
+          const shattered = e.phase === "break" || e.phase === "snap";
           const h = e.phase === "rise" ? 0.3 : 0.9;
-          p.emit(e.x, h, e.z, { n: e.phase === "break" ? 46 : 28, spd: e.phase === "break" ? 5 : 3, up: 0.8, vy: e.phase === "rise" ? 2.5 : 0.5, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 2, grav: e.phase === "rise" ? 0 : 5, jit: 0.4 });
+          p.emit(e.x, h, e.z, { n: shattered ? 46 : 28, spd: shattered ? 5 : 3, up: 0.8, vy: e.phase === "rise" ? 2.5 : 0.5, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 2, grav: e.phase === "rise" ? 0 : 5, jit: 0.4 });
           if (e.phase === "rise") fx.wave(e.x, e.z, 1.2, teamHex(c?.team ?? 0), 0.35, true);
-          if (e.phase === "break") this.sound("wax_crack", e.x, e.z, 1, undefined, focus(e.unit));
+          if (shattered) this.sound("wax_crack", e.x, e.z, 1, undefined, focus(e.unit));
           break;
         }
         case "explosion":

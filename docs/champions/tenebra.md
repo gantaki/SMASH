@@ -24,7 +24,7 @@ own, `jinx`. Her damage is low and comes late: the candle's burst, which heals h
 | Q | Wax Seal | `block` with `punishShots`: a seal of wax held toward the cursor. Every hit from in front (±60°), shot or blow, stops in it, and whoever dealt it gets her candle; one already burning on them is fed to the full at once (`fillsDoom`; its clock is not restarted). It is not spent by a hit: two shooters both get candles. No damage. Hits from behind land; ground strikes come from below it | Raised in 0.1 s (move ×0.3), then 1 s at move ×0.3, turning 150°/s; cd 10 s |
 | E | Jinx | Projectile that lays `jinx`: the next ability the target starts (not the basic attack) is lost, its button waits 3 s (or what is left of its cooldown if longer: a second leap), and the target is silenced. A press that could not have started anyway spends no jinx | Wind-up 0.3 s (move ×0.2), 34 m/s, 9 m, r 0.35 m, 10 dmg + `jinx` 1.5 s; `silence` 2 s; cd 9 s |
 | R | Votives | Companion, flies (30 HP): a cluster of candles on a pewter dish, called up beside her. Flies to a point, sets down there and draws a circle round itself, a glyph of light. Whoever walks out while it closes is free. The first enemy champion to cross its line on the ground, either way, is stunned, her candle on them goes off, and the circle breaks. Blocks nothing, no attack | 25 energy, cd 12 s; up to 10 m at 14 m/s; r 2.8 m, 0.6 s to close, stands 3 s; `stun` 1 s |
-| X | Effigy | Effigy raised 2.5 m in front of her, toward her aim. It stands for the nearest enemy champion within 6 m of it that her side sees, looked for again every moment: walk out of the 6 m and you are free, walk back in and you are taken again, and a nearer enemy takes your place. A veil does not loosen it; the fog (out of sight, tall grass) does. What her side does to it is done to the victim: 75% of the damage, every status, every shove and pull as the same displacement. Standing for nobody, it carries nothing and her shots fly through it. Solid and never moved; a body thrown into it is slammed. The victim's side breaks it by hitting it ([ADR 0033](../adr/0033-effigy-forwarded-hits.md)) | 100 energy, wind-up 0.5 s (move ×0), link 6 m, 2.5 m in front, 4 s, 50 HP; refused when nobody is within 6 m of where it would rise |
+| X | Effigy | Effigy raised 2.5 m in front of her, toward her aim, tied to one enemy champion: the nearest within 6 m of it that her side sees as it rises. It holds that one to its end, seen or not: they are on foot meanwhile (`ground`, back on after a cleanse), and what her side does to the doll is done to them: 75% of the damage, every status, every shove and pull as the same displacement. Out of the 6 m, on their own feet or shoved, carried or thrown there, they are hurt and stunned, and the doll is gone. Solid and never moved; a body thrown into it is slammed. The victim's side breaks it by hitting it, and that frees the victim unharmed, as her death and its time running out do ([ADR 0033](../adr/0033-effigy-forwarded-hits.md)) | 100 energy, wind-up 0.5 s (move ×0), link 6 m, 2.5 m in front, 4 s, 50 HP; leaving: 16 dmg + `stun` 1 s; refused when nobody is within 6 m of where it would rise |
 
 ## How it plays
 
@@ -39,9 +39,13 @@ for the next drop of wax. The Jinx leaves the candle alone: its price is the ene
 - **The Votives and the Melt**: with them within 10 m she rises beside them, in the middle of her own circle.
 - **The effigy** forwards what goes through an ability's hit: abilities, a companion's shots, a mine's blast. A zone,
   a firewall or a companion that rolls over enemies passes it by, and a charge's carry stays with the doll. Her
-  side's shots stop on it while it stands for somebody. An area that covers both the doll and the victim hits the
-  victim twice. It ends when broken, burnt down, or when Tenebra dies; the victim's death only leaves it standing for
-  whoever is next in reach.
+  side's shots stop on it. An area that covers both the doll and the victim hits the
+  victim twice. It ends when broken, burnt down, or when Tenebra or the victim dies.
+- **The effigy is a choice for the victim**: stay and be struck through the wax, turn and break it (50 HP), or walk out
+  and pay 16 and a stun. It cannot leap out. A victim in the air as it rises is asked where it lands, one in a friend's
+  mouth where it is let out.
+- **The effigy and Short Wick**: shot at the doll near the edge of its circle, it throws the victim 3 m and can put them
+  over the line: the stun with a short candle already burning.
 - **The Melt is invulnerable, not immaterial**: shots that reach the puddle are spent on it.
   [ADR 0047](../adr/0047-immaterial-frames.md) holds immaterial frames to a moment, and 1.2 s under the floor is not
   one.
@@ -52,8 +56,8 @@ for the next drop of wax. The Jinx leaves the candle alone: its price is the ene
 
 How she is beaten: get on top of her once the Melt is spent (her seal faces one way, hurts nobody and only lights
 a candle; walk round it, or strike the ground under it); cleanse the candle (Tala's Overwind); kill the Votives (30 HP) or simply
-stand still in their circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button on it; walk
-more than 6 m from the effigy, or break it (50 HP).
+stand still in their circle for 3 s; under a jinx press nothing but the basic attack for 1.5 s, or spend a cheap button on it; break
+the effigy (50 HP), or leave it at once, while her burst is not ready to follow the stun.
 
 ## Open
 
@@ -66,6 +70,8 @@ more than 6 m from the effigy, or break it (50 HP).
   candle's burst in one press. To watch in play.
 - The effigy rises 2.5 m in front of her, so its 6 m link reaches about 8.5 m from her: should it be set at the cursor
   instead, as a trap?
+- The effigy and the Votives both stun for 1 s whoever crosses their line: two buttons with one answer. Should the
+  Votives do something else?
 - A stun that ends with the jinx still on (her circle's) leaves little time to read the tag: should the jinx wait out a stun?
 - Is a root of 1 s and 10 damage on the Melt's rise too much for a mobility, with the candle going off in the same
   moment?

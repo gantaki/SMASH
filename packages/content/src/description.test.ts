@@ -100,7 +100,7 @@ const claims: Record<string, string> = {
   "wick.waxSeal": "duration:s punish.fillsDoom.times",
   "wick.jinx": "range:m onHit.damage:damage onHit.status.0.duration:s onHit.status.0.fizzle.cooldown:s onHit.status.0.fizzle.silence:s",
   "wick.votives": "hero.companion.command.maxRange:m hero.companion.command.radius:m hero.companion.command.closeTime:s hero.companion.command.duration:s hero.companion.command.onCross.status.0.duration:s",
-  "wick.effigy": "duration:s link:m share:%",
+  "wick.effigy": "duration:s link:m share:% link:m onLeave.damage:damage onLeave.status.0.duration:s",
   "latch.fang": "range:m castTime:s onHit.damage:damage empoweredCastTime:s empoweredOnHit.damage:damage empoweredOnHit.healsCaster:health",
   "latch.dragline": "range:m tether.perch:s onHit.damage:damage",
   "latch.pounce": "maxRange:m landing.onHit.damage:damage landing.onHit.status.0.amount:% landing.radius:m recast.window:s recast.maxRange:m offWall.reach:m offWall.status.0.duration:s",

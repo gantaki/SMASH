@@ -2569,9 +2569,8 @@ const VOTIVE_BOB = 0.07;
 const VOTIVE_SETTLE = 6;
 /** Their flames, against the size of those on her model. */
 const VOTIVE_FLAME = 0.7;
-/** How strongly an effigy's link ring is drawn while it holds nobody, and while it holds somebody. */
-const LINK_RING_IDLE = 0.13;
-const LINK_RING_HELD = 0.28;
+/** How strongly an effigy's link ring is drawn: the line its victim must not cross. */
+const LINK_RING = 0.6;
 
 /** How far the Kimchi Jar's toss goes: its arc is drawn over it. */
 const TOSS_DISTANCE = kimchiJar.command.kind === "jar" ? kimchiJar.command.toss.distance : 1;
@@ -2613,7 +2612,7 @@ export class CompanionView {
   private votive?: { flames: CandleFlames; glyph: GlyphRing; down: number; start: number | null };
   /** An effigy's thread along the floor to the champion it stands for (tether). */
   private thread?: ReturnType<typeof waxThread>;
-  /** An effigy's link drawn on the floor round it: brighter while it holds somebody. */
+  /** An effigy's link drawn on the floor round it: the line its victim must not cross. */
   private linkRing?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** A stake in flight: what turns it end over end, and where it was thrown from (seen first), for its arc. */
   private readonly sunRays: Mats = [];
@@ -2749,9 +2748,9 @@ export class CompanionView {
         add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
       }
       this.thread = waxThread();
-      // Its link on the floor (EffigyAbility.link): who stands inside it is the one the wax takes. Faint while it holds nobody.
+      // Its link on the floor (EffigyAbility.link): the one it stands for pays for leaving it.
       const doll = getChampion("wick").abilities.ultimate;
-      this.linkRing = new THREE.Mesh(G.hairline, basic(0xf3e3b3, LINK_RING_IDLE, true));
+      this.linkRing = new THREE.Mesh(G.hairline, basic(0xf3e3b3, LINK_RING, true));
       this.linkRing.scale.setScalar(doll?.kind === "effigy" ? doll.link : 6);
       this.linkRing.position.y = 0.045;
       root.add(this.thread.mesh, this.linkRing);
@@ -3039,9 +3038,8 @@ export class CompanionView {
    * An effigy's thread: drawn along the floor from where it stands to `to`, the champion it stands for; none when
    * `to` is null (the viewer does not see that champion).
    */
-  tether(to: { x: number; z: number } | null, holds = !!to, time = 0): void {
+  tether(to: { x: number; z: number } | null, time = 0): void {
     if (!this.thread) return;
-    if (this.linkRing) this.linkRing.material.opacity = holds ? LINK_RING_HELD : LINK_RING_IDLE;
     this.thread.mesh.visible = !!to;
     if (!to) return;
     const dx = to.x - this.root.position.x;

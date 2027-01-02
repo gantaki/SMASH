@@ -137,6 +137,8 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 
 /** Abilities whose data holds damage that cannot be aimed at the orb, and why. */
 const HURT_EXEMPT: Record<string, string> = {
+  // It is tied to an enemy champion, and what hurts is leaving it.
+  "wick.effigy": "hurts the champion who leaves it",
   // A counter or a shield answers a blow (or a shot), and the orb never strikes.
   "wick.waxSeal": "answers a blow",
   "quill.bristle": "answers a blow",
