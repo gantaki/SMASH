@@ -94,11 +94,14 @@ ground pivot and the larger ridden silhouette. Both use meshopt-packed GLBs; bui
 ```sh
 p=art-source/characters/varga
 blender -b --factory-startup --python tools/blender/tripo_rig.py -- varga "$p/tripo/varga_tripo.glb" "$p/tripo/rig.glb"
+# Correct the four-view source rig before keying; the weight-only pass preserves UVs, all faces and bone transforms.
+python tools/characters/varga_skin.py body "$p/tripo/rig.glb" /tmp/varga-skin.glb
+cp /tmp/varga-skin.glb "$p/tripo/rig.glb"
 blender -b --factory-startup --python tools/blender/key_clips.py -- varga "$p/tripo/rig.glb" "$p/build/varga.glb"
 cp "$p/build/varga.glb" assets/characters/varga.glb
 p=art-source/characters/bat
 blender -b --factory-startup --python tools/blender/bat_rig.py -- "$p/tripo/bat_tripo.glb" /tmp/bat-build
-cp /tmp/bat-build/bat.glb "$p/build/bat.glb"
+python tools/characters/varga_skin.py bat /tmp/bat-build/bat.glb "$p/build/bat.glb"
 cp "$p/build/bat.glb" assets/characters/bat.glb
 pnpm models:pack varga bat
 ```
@@ -107,6 +110,20 @@ The body wind-up clips use release fractions from `varga_clips.py` and `characte
 exit are timed by the actual travel state rather than gait or a fixed animation length. Blood Rite's sign placement
 is the body's release; damage and spheres come later from simulation events. No extra decimation is applied to
 the face, fingers or coat.
+The weight-only correction reassigns the hanging sleeve fabric from the pelvis to its own arm, smooths the shoulder
+transition and the trouser seam, and lets the separate skirt and sash panels follow the hips with a bounded thigh share.
+On the bat the connected head/ear surfaces have no wing influences; the membrane root uses a wider blend. The source
+and built GLBs have corrected weights; apply the correction once to a freshly generated rig (not again to a corrected rig).
+The test below samples every action at quarter frames on the real skinned surface. On the unpacked body (1,085 samples)
+edges longer than 1.5 mm that stretched beyond 2× rest length dropped from 751 to 14 (per-file unique edges incl. UV seams),
+and the maximum ratio from 26.25 to 2.44. On the bat (258 samples), 92 to 4 and 3.26 to 2.15. No triangle increased its area
+by more than 4× on either corrected build; small compressed edges remain at ordinary folds.
+
+```sh
+blender -b -P tools/blender/varga_skin_audit.py -- art-source/characters/varga/build/varga.glb /tmp/varga-qa
+blender -b -P tools/blender/varga_skin_audit.py -- art-source/characters/bat/build/bat.glb /tmp/bat-qa
+```
+
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
