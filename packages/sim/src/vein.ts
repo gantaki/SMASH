@@ -1,4 +1,4 @@
-// A vein (VeinAbility: Varga's Vein): a tie to a friend, or to its caster, that feeds them for every hit the
+// A vein (VeinAbility: Varga's Vein): a tie to a friend that feeds them for every hit the
 // caster lands; or to an enemy, off whom such hits feed the caster.
 
 import { abilityById } from "@smash/content";
@@ -40,7 +40,8 @@ export function throwVein(ctx: Ctx, u: ChampionUnit, a: Vein, slot: AbilitySlot)
   // (What the last one held is let go first: the throw's own blow feeds nobody.)
   u.vein = null;
   const met = veinCatch(ctx.state, u, a);
-  if (met && (met === "orb" || met.team !== u.team)) {
+  if (!met) return;
+  if (met === "orb" || met.team !== u.team) {
     const at = met === "orb" ? ctx.state.orb : met;
     if (!applyOnHit(ctx, met, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id }) || u.dead) return;
     if (met !== "orb" && !onField(met)) return;
@@ -48,7 +49,7 @@ export function throwVein(ctx: Ctx, u: ChampionUnit, a: Vein, slot: AbilitySlot)
     ctx.events.push({ t: "vein", unit: u.id, to: keyOf(met), x: at.x, z: at.z, abilityId: a.id });
     return;
   }
-  const held = met ? (a.both ? [met, u] : [met]) : [u];
+  const held = a.both ? [met, u] : [met];
   u.vein = { abilityId: a.id, slot, to: held.map(keyOf), time: a.time };
   for (const t of held as ChampionUnit[]) {
     heal(ctx, t, a.heal, u, slot);
@@ -63,7 +64,7 @@ export function drip(ctx: Ctx, u: ChampionUnit, on: number): void {
   for (const id of u.vein.to) {
     const t = championById(ctx.state, id);
     if (!t || t.dead) continue;
-    heal(ctx, t, a.drip, u, u.vein.slot);
+    heal(ctx, t, u.vein.from === undefined ? a.drip : a.enemy.drip, u, u.vein.slot);
     ctx.events.push({ t: "veinDrip", unit: u.id, to: t.id, from: u.vein.from ?? null, x: t.x, z: t.z });
   }
 }

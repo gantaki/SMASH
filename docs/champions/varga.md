@@ -18,8 +18,8 @@ she is an ally of her own.
 
 - A hit of her orb, a bite in the Bat or her burst out of an enemy gives **a charge for each enemy champion (or the orb), four at
   most**. They are drops over her health bar, seen by everyone, and go together 5 s after the latest.
-- **Vein spends them all and costs 5 health for each one short of four.** Full, it is free. Empty, it costs 20: on a friend
-  a real gift, on herself a loss until three of her hits have landed.
+- **Vein spends them all and costs 5 health for each one short of four.** Full, it is free. Empty, it costs 20: for a friend
+  a real gift, for herself a loss.
 - The price never kills her. It is not damage: no shield takes it, and the enemy gets no energy for it. The heal cap follows
   it down.
 
@@ -28,10 +28,10 @@ she is an ally of her own.
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Blood Orb | Projectile; draws a charge. On the Bat's prey it makes the Bat bite at once | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, r 0.42, 10 dmg, cd 0.35 s (14 dmg/s) |
-| RMB | Vein | Ties the first in line. **An ally**: a heal at once, and another for every hit of hers or bite of the Bat while it holds. **An enemy**: a blow at once, and every such hit on them heals her. Nobody: herself, as an ally. Paid for in blood | Wind-up 0.3 s (move ×0.6), 9 m, r 0.6. 10 health or 10 dmg, 5 health a hit for 3 s, breaks past 11 m. cd 6 s |
+| RMB | Vein | Ties the first in line. **An ally**: a heal at once, and another for every hit of hers or bite of the Bat while it holds. **An enemy**: a blow at once, and every such hit on them heals her, by less. Nobody: nothing, and nothing paid. Paid for in blood | Wind-up 0.3 s (move ×0.6), 9 m, r 0.6. 10 health or 10 dmg, then 5 health a hit to an ally or 3 to her, for 3 s, breaks past 11 m. cd 6 s |
 | Shift+RMB | Twin Vein (EX) | The same for no blood and no health; tied to an ally, it holds her too | 25 energy, 7 health a hit |
 | Space | Possession | A lunge into the first champion in the way. An enemy: stunned while she is inside; as she leaves it hurts. A friend: she rides inside, untouchable, and they are guarded. **Her Bat: she plays it** (below). Space again lets her out of any of them at once, toward the cursor: an arrow shows the way (not in the Bat), and her key stands over the host's bar. Meeting nobody, a dash | Wind-up 0.3 s (move ×0.3), 7 m in 0.3 s. Enemy up to 0.6 s, 10 dmg. Ally up to 1.5 s, `guard` 40%. Out 5 m in 0.2 s. cd 10 s |
-| Q | Blood Pact | On the ally nearest the cursor or on her: a share of every hit is not taken but dealt back to whoever struck, and heals Varga by as much | 8 m. `pact` 33% for 2.5 s. cd 9.5 s |
+| Q | Blood Pact | On the ally nearest the cursor or on her: a share of every hit is not taken but dealt back to whoever struck. Worn by an ally, it heals Varga by as much; worn by her, nobody | 8 m. `pact` 33% for 2.5 s. cd 9.5 s |
 | E | Open Wound | A shot whose shove wears off with the way, and a wound every champion of her side heals from by striking it | Wind-up 0.4 s (move ×0.1), 34 m/s, 10 m, 8 dmg, knockback 4 m within 2 m down to 1.5 m at 8 m. `wound` 25% for 3 s. cd 8.5 s |
 | R | Bat | Companion, flies, HP 30. Patrols round the point; the first enemy on its ground is bitten three times, and the blood goes to whoever of her side the cursor is nearest. Killed on the way, it is lost | 25 energy, cd 13 s. Up to 11 m, patrol 5 s within 4.5 m at 9 m/s, chase 11 m/s for 4 s. 5 dmg a bite every 0.7 s, 6 health a bite |
 | X | Blood Rite | A sign of blood opens round where she stands. When it goes off, it hurts the enemies in it, and out of each of them spheres fly to her side, each to one drawn by lot | 100 energy, wind-up 0.3 s (move ×0), delay 1 s, r 6 m, 30 dmg. 3 spheres an enemy, 6 health each, to those within 9 m of that enemy |
@@ -63,6 +63,10 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
   played by hand first. Levers: the orb's 10 damage or its 0.35 s wind-up, Vein's 10 on an enemy.
 - Is the price felt as a penalty for missing, or as a tax? With four charges and five seconds it is harder to fill than it was. Levers:
   5 health → 4, or 5 s → 7 s.
+- Does she still win every trade alone? The owner found her healing herself too much one on one (2 January 2027): Vein no longer ties
+  her when nobody is in line and gives her 3 a hit, not 5; the pact on herself heals nobody. Next levers: the wound (25%) not healing
+  her own hits, the Bat's blood not for her.
+- Twin Vein is to go: the owner wants an EX on another button, another thing to do and not more of the same.
 - Does Vein give too much with good aim? Lever: 5 a hit → 4.
 - Is she too strong in the Bat? Its blows cost her nothing and she cannot be hurt. Levers: its 40 health, its 8 damage.
 - Is the way out of an enemy at once too good an escape? Levers: 4 m out in place of 5, or a shortest stay of 0.2 s.

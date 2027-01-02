@@ -369,14 +369,14 @@
   "champion:varga.blurb": "Ties a vein to an ally and feeds them with every hit. Short of blood, she pays with her own.",
   "ability:varga.orb": "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
   "details:varga.orb": "The charges are seen over her health bar by everyone.\nA miss loses none of them. An enemy R gives none.\nOn the enemy her *Bat* hangs on, it makes the *Bat* bite at once.",
-  "ability:varga.vein": "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, {5 health} more per hit she lands. Enemy: {10 damage}, her hits on them heal her {5 health}. Takes her blood.",
-  "details:varga.vein": "It breaks when the two are more than {11 m} apart. Walls stop the throw, not the vein.\nWith nobody in line it ties herself, as an ally.\nHits on an enemy champion or the orb count, and so do the *Bat*'s bites. Burns and zones do not.\nIt takes every charge, and {5 health} for each one short of {4}. That never kills her.\nNo heal goes above the heal cap: {40 health} over the lowest health of the round.",
-  "ability:varga.vein.ex": "As *Vein*, but it costs no blood and no health, and each hit heals {7 health}. Tied to an ally, it ties her too.",
-  "details:varga.vein.ex": "The charges she holds stay with her. With nobody in line, it is a free *Vein* on herself.",
+  "ability:varga.vein": "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, {5 health} more per hit she lands. Enemy: {10 damage}, her hits on them heal her {3 health}. Takes her blood.",
+  "details:varga.vein": "It breaks when the two are more than {11 m} apart. Walls stop the throw, not the vein.\nWith nobody in line it takes nothing from her, only its cooldown.\nHits on an enemy champion or the orb count, and so do the *Bat*'s bites. Burns and zones do not.\nIt takes every charge, and {5 health} for each one short of {4}. That never kills her.\nNo heal goes above the heal cap: {40 health} over the lowest health of the round.",
+  "ability:varga.vein.ex": "As *Vein*, but it costs no blood and no health, and each hit heals an ally {7 health}. Tied to an ally, it ties her too.",
+  "details:varga.vein.ex": "The charges she holds stay with her.",
   "ability:varga.possession": "After {0.3 s} lunges {7 m} into the first champion. Enemy: [stun] to {0.6 s}, {10 damage} as she leaves. Ally: {1.5 s}, [guard] {40%}. *Bat*: {3.5 s}, she flies it. Again: out, {5 m}.",
   "details:varga.possession": "Inside nothing reaches her. An arrow shows where she would come out: toward the cursor.\nThe [stun] ends as she leaves. Leaving an enemy gives a charge of blood.\nIn the *Bat* she steers it: {9 m/s}, {40 health} more, and the basic attack bites ({2.2 m}, {8 damage}, a charge).\nThe *Bat* killed, she is out where it was. Left, it carries home what it drank.\nAn enemy who cannot be held, or the orb, is only hurt. Meeting nobody, it is a dash.",
-  "ability:varga.pact": "On the ally nearest the cursor within {8 m}, or on herself: [pact] {2.5 s}. {33%} of every hit goes back to whoever struck, and heals her by as much.",
-  "details:varga.pact": "The share that goes back is not taken by the one under [pact].\nBurns and zones are lessened too, but go back to nobody.\nIt heals Varga, not the ally who wears it, and is held by the heal cap.",
+  "ability:varga.pact": "On the ally nearest the cursor within {8 m}, or on herself: [pact] {2.5 s}. {33%} of every hit goes back to whoever struck. On an ally, it heals her by as much.",
+  "details:varga.pact": "The share that goes back is not taken by the one under [pact].\nBurns and zones are lessened too, but go back to nobody.\nWorn by an ally it heals Varga, not them. Worn by her it heals nobody.",
   "ability:varga.wound": "Shot ({10 m}): {8 damage}, [wound] {3 s}: whoever strikes it heals {25%} of the damage. *Knockback* {4 m} up close, down to a {weak} {1.5 m} at {8 m}.",
   "details:varga.wound": "Every champion of her side heals off the [wound], each by their own hits.\nBurns, zones and wall slams heal nobody.\nThe distance is measured from where she fired.",
   "ability:varga.bat": "Flies ({11 m}) and circles there for {5 s}. The first enemy within {4.5 m} is bitten {3} times: {5 damage}. It brings {6 health} a bite to the one of her side nearest the cursor.",
@@ -456,5 +456,5 @@
   "status:bleed.description": "Takes damage every half second while it lasts, twice as often while it walks.",
   "status:magnet.description": "Discs of the champion who put it on fly at it when they turn back, not at him or his Core.",
   "status:wound.description": "Whoever strikes it heals for a share of the damage.",
-  "status:pact.description": "A share of every hit goes back to whoever struck it, and heals the one who made the pact."
+  "status:pact.description": "A share of every hit goes back to whoever struck it. On an ally, it heals the one who made the pact."
 }

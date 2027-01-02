@@ -427,7 +427,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * struck for that much, which heals the champion who put the pact on. What ticks (a burn, a zone) is only lessened.
    * Champions only.
    */
-  pact: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, description: "A share of every hit goes back to whoever struck it, and heals the one who made the pact.", label: "pact", color: "#c23a78", rank: 3 },
+  pact: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, description: "A share of every hit goes back to whoever struck it. On an ally, it heals the one who made the pact.", label: "pact", color: "#c23a78", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

@@ -1884,7 +1884,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // Free of its price, and for the two of them: when it is owed and there is somebody to hit.
           if (sleeper || d > VEIN_ENEMY || b.energy >= EX_ENERGY_CAP || b.healCap - b.hp < a.heal) break;
           const friend = champions(state).find((t) => t.team === b.team && t !== b && onField(t) && t.healCap - t.hp >= a.heal && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5);
-          if (rng.next() < dt * (friend ? 4 : 1) * rate) return press(slot, friend ? { x: friend.x, z: friend.z } : d < a.range - 0.5 ? leadAim(b, ai, D, p, a.castTime ?? 0) : p, true);
+          if (!friend && d > a.range - 0.5) break;
+          if (rng.next() < dt * (friend ? 4 : 1) * rate) return press(slot, friend ? { x: friend.x, z: friend.z } : leadAim(b, ai, D, p, a.castTime ?? 0), true);
           break;
         }
         case "projectile": {
@@ -2537,10 +2538,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const to = friend && owed(friend) >= owed(b) * VEIN_SELF ? friend : owed(b) >= a.heal ? b : undefined;
         const short = a.paysBlood ? bloodMax(b.champion) - b.blood.charges : 0;
         if (!to || (to.hp >= to.maxHp * BLOOD_DIRE ? !hits || short > BLOOD_SHORT : to === b && short > BLOOD_SHORT)) break;
-        // For itself, into the enemy when the line to them is clear (it strikes, and their blood is as good); not where a
-        // friend stands otherwise.
-        if (to === b && targetIsEnemy && clear && d < a.range - 0.5) return rng.next() < dt * 4 * rate ? press(slot, leadAim(b, ai, D, p, a.castTime ?? 0)) : input;
-        if (rng.next() < dt * 4 * rate) return press(slot, to === b ? { x: b.x - nx, z: b.z - nz } : { x: to.x, z: to.z });
+        // For itself, only into the enemy (it strikes them, and hits on them feed it).
+        if (to === b && !(targetIsEnemy && clear && d < a.range - 0.5)) break;
+        if (rng.next() < dt * 4 * rate) return press(slot, to === b ? leadAim(b, ai, D, p, a.castTime ?? 0) : { x: to.x, z: to.z });
         break;
       }
       case "slowDome": {

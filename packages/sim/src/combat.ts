@@ -404,14 +404,15 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
 /**
  * A blood pact (status `pact`) sends `amount` of a blow back: `source` takes it, as it came (no stance turns it, and it
- * is not turned back again), credited to the champion who made the pact, who is healed by as much.
+ * is not turned back again), credited to the champion who made the pact, who is healed by as much if somebody else wears it.
  */
 function turnBack(ctx: Ctx, bearer: ChampionUnit, source: Unit, amount: number, maker: number): void {
   const giver = championById(ctx.state, maker);
   if (!giver) return;
   ctx.events.push({ t: "pactTurn", unit: bearer.id, to: source.id, by: giver.id, x: bearer.x, z: bearer.z });
   const hurtBack = hurt(ctx, source, amount, giver, { dot: true, exact: true, from: { x: bearer.x, z: bearer.z } });
-  if (hurtBack) heal(ctx, giver, amount, giver);
+  // (Worn by its maker it only turns the share: a guard, a blow and a heal at once was every trade won.)
+  if (hurtBack && bearer !== giver) heal(ctx, giver, amount, giver);
 }
 
 /** Revealing a champion leaves the weapon charged. */

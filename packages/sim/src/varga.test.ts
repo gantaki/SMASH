@@ -154,7 +154,7 @@ describe("Vein", () => {
     expect(healOf(ev, s.a)).toBe(0);
     expect(s.a.vein).toMatchObject({ to: [s.a.id], from: s.b.id });
     s.press(0, "primary", 0, 4.5);
-    expect(healOf(s.run(0.8), s.a)).toBe(vein.drip);
+    expect(healOf(s.run(0.8), s.a)).toBe(vein.enemy.drip);
     const before = s.a.hp;
     hurt(ctxOf(s.state), s.other, 5, s.a);
     expect(s.a.hp).toBe(before);
@@ -175,7 +175,7 @@ describe("Vein", () => {
     tie(t, -2);
     expect(t.state.orb.hp).toBe(900 - vein.enemy.onHit.damage);
     t.press(0, "primary", -2, 4.5);
-    expect(healOf(t.run(0.8), t.a)).toBe(vein.drip);
+    expect(healOf(t.run(0.8), t.a)).toBe(vein.enemy.drip);
     const u = scene();
     place(u.b, -2, 4.5);
     applyStatus(ctxOf(u.state), u.b, { id: "invulnerable", duration: 2 }, { source: u.b });
@@ -183,14 +183,17 @@ describe("Vein", () => {
     expect(u.a.vein).toBeNull();
   });
 
-  it("holds her when nobody is in line", () => {
+  it("thrown at nobody it holds nobody, and takes nothing of her", () => {
     const s = scene();
     place(s.b, 3.5, 4.5);
-    const ev = tie(s, 0);
-    expect(healOf(ev, s.a)).toBe(vein.heal);
-    expect(s.a.vein?.to).toEqual([s.a.id]);
-    s.press(0, "primary", 0, 4.5);
-    expect(healOf(s.run(1), s.a)).toBe(vein.drip);
+    const before = s.a.hp;
+    s.a.blood = { charges: 1, time: 5 };
+    s.press(0, "secondary", 0, 4.5);
+    s.run(vein.castTime! + 0.05);
+    expect(s.a.vein).toBeNull();
+    expect(s.a.hp).toBe(before);
+    expect(s.a.blood.charges).toBe(1);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
   });
 
   it("breaks when the two are too far apart, and when the friend falls", () => {
@@ -389,6 +392,16 @@ describe("Blood Pact", () => {
     expect(s.a.hp - her).toBeCloseTo(9.9);
     hurt(ctxOf(s.state), s.ally, 10, s.b, { dot: true });
     expect(foe - s.b.hp).toBeCloseTo(9.9);
+  });
+
+  it("on herself turns the blow back and heals nobody", () => {
+    const s = scene();
+    hurt(ctxOf(s.state), s.a, 30, s.b);
+    applyStatus(ctxOf(s.state), s.a, { id: "pact", amount: 0.33, duration: 2 }, { source: s.a });
+    const [foe, her] = [s.b.hp, s.a.hp];
+    hurt(ctxOf(s.state), s.a, 30, s.b);
+    expect(foe - s.b.hp).toBeCloseTo(9.9);
+    expect(her - s.a.hp).toBeCloseTo(20.1);
   });
 
   it("does not bounce between two of them", () => {

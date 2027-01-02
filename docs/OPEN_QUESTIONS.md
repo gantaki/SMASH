@@ -181,6 +181,8 @@ and weakens nobody: not played again.
 - **What a round of hers holds** (33 s on average): 30 orbs, 3 Veins, most of them on the enemy, each fed by about two hits;
   60 health healed against 200 taken. A Vein is thrown with three and a half charges of four on average, so a round costs her 8 health:
   the bots wait for the blood, and say nothing of a player who cannot.
+- **Her self-heal has been cut since** (Vein 5 → 3 a hit for her and no tie to herself, no heal off the pact she wears): not played again
+  by bots yet.
 - **Hardly played, so hardly measured**: she goes into the Bat once in seven rounds, and casts Blood Rite once in four (it
   strikes about half the time on normal and a third on hard).
 

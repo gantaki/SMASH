@@ -38,7 +38,7 @@ import {
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { payBlood } from "./blood.ts";
 import { lunge, possessPress } from "./possess.ts";
-import { throwVein } from "./vein.ts";
+import { throwVein, veinCatch } from "./vein.ts";
 import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
@@ -1383,7 +1383,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   vein(ctx, u, a, slot) {
-    if (a.paysBlood) payBlood(ctx, u);
+    if (a.paysBlood && veinCatch(ctx.state, u, a)) payBlood(ctx, u);
     throwVein(ctx, u, a, slot);
   },
 

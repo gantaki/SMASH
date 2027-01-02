@@ -1580,10 +1580,11 @@ export interface PossessAbility extends AbilityCommon {
 
 /**
  * A vein: a tie of blood. At the end of the wind-up it takes hold of the first champion within `radius` of the line to
- * the cursor, up to `range`, nothing tall in between, friend or foe (or the orb); meeting nobody, of the caster.
- * - A friend, or the caster: heals `heal` at once and `drip` for every hit of the caster's (or of its bat's) on an enemy
+ * the cursor, up to `range`, nothing tall in between, friend or foe (or the orb). Meeting nobody, it is
+ * thrown for nothing, and nothing is paid for it.
+ * - A friend: heals `heal` at once and `drip` for every hit of the caster's (or of its bat's) on an enemy
  *   champion or the orb.
- * - An enemy, or the orb: takes `enemy.onHit` at once (turned, it holds nobody), and every such hit on them heals the caster `drip`.
+ * - An enemy, or the orb: takes `enemy.onHit` at once (turned, it holds nobody), and every such hit on them heals the caster `enemy.drip`.
  * It holds for `time` seconds, and breaks when the two are more than `leash` apart, or one of them leaves the field.
  */
 export interface VeinAbility extends AbilityCommon {
@@ -1594,10 +1595,10 @@ export interface VeinAbility extends AbilityCommon {
   drip: number;
   time: number;
   leash: number;
-  enemy: { onHit: OnHit };
+  enemy: { onHit: OnHit; drip: number };
   /** It holds the caster as well as the friend it meets. */
   both?: boolean;
-  /** As it goes off the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
+  /** As it takes hold the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
   paysBlood?: boolean;
 }
 
