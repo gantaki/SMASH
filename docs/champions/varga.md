@@ -65,9 +65,9 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
   played by hand first. Levers: the orb's 10 damage or its 0.35 s wind-up, Vein's 10 on an enemy.
 - Is the price felt as a penalty for missing, or as a tax? With four charges and five seconds it is harder to fill than it was. Levers:
   5 health → 4, or 5 s → 7 s.
-- Does she still win every trade alone? The owner found her healing herself too much one on one (2 January 2027): Vein no longer ties
-  her when nobody is in line and gives her 3 a hit, not 5; the pact on herself heals nobody. Next levers: the wound (25%) not healing
-  her own hits, the Bat's blood not for her.
+- Is she alone too weak now? The owner found her healing herself too much one on one; cut, she heals half of what she did and wins 40% of the
+  duels between bots where it was 55% ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)). To be played by hand first. Back up: the orb's damage
+  10 → 11, not the heal.
 - Is 1.5 s of an enemy's legs fair? It is the longest hold that damage does not break. Lever: 1.5 s → 1.2. (The owner wants
   their pace left as it is.)
   The rite takes the whole bar, so the two are not paid for together: a friend's ultimate is what she walks them into.
