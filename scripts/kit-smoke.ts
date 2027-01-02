@@ -8,7 +8,7 @@
 // bot matches, so it is run only when the user asks for one (CLAUDE.md rule 6).
 //   seconds: simulated seconds a match is played for (90).
 //   new: the kits of December 2026 with each other and with the older ones (default); all: every pairing of the roster;
-//   a champion id: only the matches that kit is in.
+//   a champion id: the matches of `new` that kit is in, and it with every other kit once as an ally and once as an enemy.
 //   shard: `2/4` plays every fourth match starting with the second (to run several at once).
 import { ARENA_IDS, playableChampions } from "@smash/content";
 import { TICK_DT, createMatch, step, type MatchState, type Unit } from "@smash/sim";
@@ -26,7 +26,7 @@ const which = asked === "new" || asked === "all" ? asked : playableChampions.fin
 if (!which) throw new Error(`Unknown champion: ${asked} (ids: ${ids.join(", ")})`);
 
 /** The longest a champion may stay in one of these states before it counts as stuck (seconds; far above any kit's own time). */
-const STUCK: Record<string, number> = { inside: 8, forced: 4, perch: 4, reel: 2, melt: 3, heave: 3, leap: 3, brace: 4, cast: 6, channel: 6 };
+const STUCK: Record<string, number> = { inside: 8, forced: 4, perch: 4, reel: 2, melt: 3, heave: 3, leap: 3, brace: 4, cast: 6, channel: 6, possess: 6 };
 /** Events of the new mechanics: a count at or near zero means the bots never got there, so the run says nothing about it. */
 const WATCHED = [
   ...["swallow", "spit", "mawBlock", "companionRide"],
@@ -40,9 +40,11 @@ const WATCHED = [
   ...["counter", "counterBroken"],
   // The Q/E/Space pass: a shield struck (Shield Wall, Wax Seal), a shot through the Pleat to the Crane's gate.
   ...["shieldBlock", "wellPass"],
+  // Varga: her vein and what it feeds, a body entered and left, the bat played from inside, a pact, the rite's spheres.
+  ...["vein", "veinDrip", "possessIn", "possessOut", "batBite", "batHome", "pactTurn", "sphereHome"],
 ];
 /** Counted off other events or off the state: the Lasso's rope put on and snapped, an enemy sunk in the Bog. */
-const DERIVED = ["tied", "tiedSnapped", "bogSink"];
+const DERIVED = ["tied", "tiedSnapped", "bogSink", "intoFoe", "intoFriend", "intoBat", "puppet"];
 
 const problems = new Map<string, string>();
 const report = (kind: string, label: string, detail: string) => {
@@ -68,7 +70,7 @@ const stateOf = (u: Unit): string[] => {
   if (u.inside >= 0) s.push("inside");
   if (u.forced) s.push("forced");
   if (u.kind !== "champion") return s;
-  for (const k of ["perch", "reel", "melt", "heave", "leap", "brace", "cast", "channel"] as const) if (u[k]) s.push(k);
+  for (const k of ["perch", "reel", "melt", "heave", "leap", "brace", "cast", "channel", "possess"] as const) if (u[k]) s.push(k);
   return s;
 };
 
@@ -84,6 +86,12 @@ function play(champions: readonly string[], arena: (typeof ARENA_IDS)[number], s
       for (const e of step(a, [])) {
         if (WATCHED.includes(e.t)) used[e.t] = (used[e.t] ?? 0) + 1;
         if (e.t === "status" && e.status === "tied") used.tied = (used.tied ?? 0) + 1;
+        if (e.t === "status" && e.status === "puppet") used.puppet = (used.puppet ?? 0) + 1;
+        if (e.t === "possessIn") {
+          const host = a.units.find((u) => u.id === e.host);
+          const into = host?.kind === "companion" ? "intoBat" : host?.team === a.units.find((u) => u.id === e.unit)?.team ? "intoFriend" : "intoFoe";
+          used[into] = (used[into] ?? 0) + 1;
+        }
         if (e.t === "statusEnd" && e.status === "tied" && e.reason === "snapped") used.tiedSnapped = (used.tiedSnapped ?? 0) + 1;
       }
       for (const z of a.zones) for (const id of z.sunk) sunk.add(`${seed}.${arena}.${z.id}.${id}`);
@@ -95,6 +103,9 @@ function play(champions: readonly string[], arena: (typeof ARENA_IDS)[number], s
           const holder = a.units.find((h) => h.id === u.inside);
           if (!holder || holder.dead) report(`inside a ${holder ? "dead" : "missing"} holder (${u.kind === "champion" ? u.champion : u.def})`, label, `unit ${u.id} at tick ${a.tick}`);
         }
+        // Inside by its own lunge and inside at all are the same thing, and a bat is played only by who is in it.
+        if (u.kind === "champion" && u.possess?.phase === "in" && u.inside < 0 && !u.dead) report(`possesses nobody (${u.champion})`, label, `unit ${u.id} at tick ${a.tick}`);
+        if (u.kind === "companion" && u.mode === "ridden" && !u.dead && !a.units.some((h) => h.inside === u.id)) report(`ridden by nobody (${u.def})`, label, `unit ${u.id} at tick ${a.tick}`);
         const now = stateOf(u);
         for (const k of Object.keys(STUCK)) {
           const key = `${u.id}.${k}`;
@@ -133,6 +144,16 @@ if (which !== "all") {
     for (let k = 0; k < old.length; k++) matches.push([c, old[k]!, old[(k + 1 + n) % old.length]!, old[(k + 3 + n) % old.length]!]);
     matches.push([c, c, c, c]);
   }
+}
+// One kit asked for: with every other once as an ally and once as an enemy, and its mirror.
+if (which !== "new" && which !== "all") {
+  const others = ids.filter((id) => id !== which);
+  for (const [n, o] of others.entries()) {
+    const x = others[(n + 5) % others.length]!;
+    const y = others[(n + 11) % others.length]!;
+    matches.push([which, o, x, y], [which, x, o, y]);
+  }
+  matches.push([which, which, which, which]);
 }
 const mine = matches.filter((m, i) => i % shards === shard - 1 && (which === "new" || which === "all" || m.includes(which)));
 

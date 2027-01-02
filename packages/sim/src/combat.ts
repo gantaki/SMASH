@@ -11,7 +11,7 @@ import { nearestRepeater, popDouble, riderOf } from "./companions.ts";
 import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { drawBlood } from "./blood.ts";
-import { endLunge } from "./possess.ts";
+import { endLunge, leaveDead } from "./possess.ts";
 import { drip } from "./vein.ts";
 import { breakJar, jarCommand } from "./jar.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
@@ -532,6 +532,7 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
   c.forced = null;
   c.target = -1;
   ctx.events.push({ t: "companionDeath", unit: c.id, killer: credit?.id ?? -1 });
+  leaveDead(ctx, c);
   if (credit && credit.team !== c.team) {
     addEnergy(credit, rules.companion.killEnergy);
     ctx.events.push({ t: "energy", unit: credit.id, amount: rules.companion.killEnergy });
@@ -574,6 +575,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
+  leaveDead(ctx, u);
 }
 
 // ---------- an effigy (EffigyAbility, ADR 0033) ----------

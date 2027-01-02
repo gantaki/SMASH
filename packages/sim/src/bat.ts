@@ -90,7 +90,7 @@ export function updateBat(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: 
     const sent = championById(state, c.target);
     const to = sent && !sent.dead ? sent : owner;
     if (!fly(ctx, c, to, cmd.chaseSpeed, to.radius + c.radius)) return;
-    const healed = heal(ctx, to, (c.sips ?? 0) * cmd.heal, owner);
+    const healed = heal(ctx, to, c.sips * cmd.heal, owner);
     ctx.events.push({ t: "batHome", unit: c.id, to: to.id, healed, x: to.x, z: to.z });
     return leave(ctx, c);
   }
@@ -114,8 +114,8 @@ export function updateBat(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: 
   const landed = applyOnHit(ctx, t, cmd.bite, c, c.x, c.z);
   ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: false, x: t.x, z: t.z });
   if (c.dead) return;
-  if (landed) c.sips = (c.sips ?? 0) + 1;
-  if ((c.sips ?? 0) >= cmd.bites) carry(ctx, c, owner);
+  if (landed) c.sips = c.sips + 1;
+  if (c.sips >= cmd.bites) carry(ctx, c, owner);
 }
 
 /** A shot of `owner`'s with ProjectileAbility.hurriesCompanion struck `t`: a bat hanging on it bites at once. */
@@ -188,7 +188,7 @@ export function biteRidden(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec
     // (The bat's own blow, credited to its owner: what answers it answers the bat, which can be reached.)
     if (!applyOnHit(ctx, t, onHit, c, c.x, c.z, { directed: true, impactId: abilityId })) continue;
     hit = true;
-    if (t !== "orb" && t.kind === "champion") c.sips = Math.min(most, (c.sips ?? 0) + 1);
+    if (t !== "orb" && t.kind === "champion") c.sips = Math.min(most, c.sips + 1);
     // (A counter or a fall of its own may have thrown it out.)
     if (c.dead) break;
   }
