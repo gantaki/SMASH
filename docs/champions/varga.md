@@ -4,7 +4,7 @@
 > [`companions.ts`](../../packages/content/src/companions.ts) (`bat`) · sim [`blood.ts`](../../packages/sim/src/blood.ts),
 > [`vein.ts`](../../packages/sim/src/vein.ts), [`possess.ts`](../../packages/sim/src/possess.ts),
 > [`bat.ts`](../../packages/sim/src/bat.ts), [`spheres.ts`](../../packages/sim/src/spheres.ts) · tests
-> `packages/sim/src/varga.test.ts` · [ADR 0072](../adr/0072-a-champion-inside-another-by-its-own-lunge.md) · status: first
+> `packages/sim/src/varga.test.ts` · [ADR 0073](../adr/0073-a-champion-inside-another-by-its-own-lunge.md) · status: first
 > draft to try the kit: a code placeholder for a model, line icons, borrowed sounds; duels between bots played once
 > ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)) · HP 180
 

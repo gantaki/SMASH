@@ -1553,7 +1553,7 @@ export interface SlowDomeAbility extends AbilityCommon {
 }
 
 /**
- * A lunge into a body (Battlerite's Infest, Bloodline Champions' Possession; ADR 0072). After the wind-up the caster
+ * A lunge into a body (Battlerite's Infest, Bloodline Champions' Possession; ADR 0073). After the wind-up the caster
  * lunges up to `range` in `duration` seconds, no further than the cursor; it stops at what is solid. The first champion in
  * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
  * - An enemy: stunned while the caster is inside, `enemy.hold` at most. As the caster bursts out the host takes

@@ -180,7 +180,7 @@ follows it down. Everyone sees the charges, as drops over the health bar.
 
 ### Into a body
 
-A `possess` (Varga's Possession; `packages/sim/src/possess.ts`, [ADR 0072](adr/0072-a-champion-inside-another-by-its-own-lunge.md))
+A `possess` (Varga's Possession; `packages/sim/src/possess.ts`, [ADR 0073](adr/0073-a-champion-inside-another-by-its-own-lunge.md))
 is a lunge in plain sight: it can be struck, shoved off its way or stopped by what is solid. Once in, the champion is **inside**, as
 in a mouth: nothing reaches it, and it goes wherever its host goes. Its host dead, swallowed or hidden, it is out where
 the host was. An enemy who cannot be held (`unstoppable`) is only struck; what stops a blow from in front stops the
