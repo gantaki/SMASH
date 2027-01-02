@@ -33,6 +33,7 @@ export const castLight = /* glsl */ `
     if (shape == 17.) return stroke(length(vec2(x*1.62,p.y))-.66)*smoothstep(.08,.23,x) + petal(vec2(x-.6,p.y),vec2(.2,.095));
     if (shape == 18.) return max(stroke(r-.35),stroke(min(min(x,p.y),abs(x-p.y)*.71))*smoothstep(.28,.46,r));
     if (shape == 19.) return stroke(abs(y)-.26*sin(4.5*x+.44*k))*(1.-smoothstep(.48,.8,x));
+    if (shape == 21.) return petal(v-vec2(0.,-.3+.2*k),vec2(.3,.34))*(1.-smoothstep(.2,.5,y)) + stroke(x-.3*(.5-y))*smoothstep(-.3,0.,y)*(1.-smoothstep(.36,.52,y)); // a drop of blood
     return stroke(length(vec2(x*1.5,p.y))-.59)*.84 + stroke(x)*(1.-smoothstep(.23,.5,p.y));
   }
 `;

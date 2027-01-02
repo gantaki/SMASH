@@ -17,6 +17,7 @@ import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statu
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 import { countStreak, streakOf } from "./streak.ts";
+import { flyRidden, startHunt, updateBat } from "./bat.ts";
 import { settleSpirit, updateSpirit } from "./spirit.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -1084,6 +1085,22 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
+  // A bat at its prey or on its way home (bat.ts): nothing moves or holds it either.
+  if (c.mode === "hunt" || c.mode === "carry") {
+    const cmd = def.command;
+    if (cmd.kind !== "bat") return leave(ctx, c);
+    updateBat(ctx, c, owner, cmd);
+    finish();
+    return;
+  }
+  // Its owner inside it, playing it (PossessAbility.intoCompanion).
+  if (c.mode === "ridden") {
+    const a = getChampion(owner.champion).abilities.mobility;
+    if (a?.kind !== "possess" || !a.intoCompanion || owner.inside !== c.id) return leave(ctx, c);
+    flyRidden(ctx, c, owner, a.intoCompanion);
+    finish();
+    return;
+  }
   // Swung round its owner on his line: nothing that takes hold of a unit takes hold of it until the swing ends.
   if (c.mode === "fling") {
     fly(ctx, c, enemiesOf(state, c.team));
@@ -1218,6 +1235,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "engage";
           c.modeTime = cmd.searchEngageTime;
           c.target = t.id;
+        } else if (cmd.kind === "bat") {
+          startHunt(ctx, c, cmd);
+          finish();
+          return;
         } else if (cmd.kind === "spirit") {
           // Where it was sent it sits on whoever is there, or hangs (spirit.ts).
           settleSpirit(ctx, c, owner, cmd);

@@ -2,6 +2,7 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
+import { endLunge } from "./possess.ts";
 import { STATUSES, STATUS_IDS, getChampion, hound, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { addEnergy, breakVeil, burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -162,7 +163,8 @@ export const sightRange = (u: Unit): number => Math.min(rules.vision.range, stat
  * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no
  * status does. A fear walks away from the champion that put it on (or from the unit it was put on from,
  * ApplyOptions.from: Efua's hanging Spirit); with nobody to run from, it stands. A lure walks
- * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there.
+ * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there. A puppet
+ * walks where the champion inside it would.
  */
 export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
   for (const id of WALKING) {
@@ -174,6 +176,8 @@ export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: 
     const origin = s.from === undefined ? undefined : unitById(state, s.from);
     const from = origin && onField(origin) ? origin : unitById(state, s.source);
     if (!from) return { x: 0, z: 0 };
+    // Whoever is inside it walks it by their own keys (the `puppet`); with nobody in there it stands.
+    if (way === "led") return from.kind === "champion" && from.inside === u.id ? { x: from.move.x, z: from.move.z } : { x: 0, z: 0 };
     if (way === "toward") {
       const pet = from.kind === "champion" ? companionOf(state, from) : undefined;
       const to = pet && !pet.dead && isDouble(state, pet) ? pet : from;
@@ -327,7 +331,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
  * that carries it faster than it walks (Tenebra's Smoke); one it only crawls in (her Melt) is a guard, not a way out.
  */
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1);
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || a.kind === "possess" || (a.kind === "melt" && a.moveMultiplier > 1);
 
 /** Its weapon lies where it threw it (ProjectileSpec.thrown): nothing to strike with, nothing to throw. */
 export const lacksWeapon = (u: ChampionUnit, slot: AbilitySlot, a: Ability): boolean =>
@@ -656,6 +660,7 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   if (blocks.move) {
     u.dash = null;
     u.scurry = null;
+    endLunge(u);
     endRoll(ctx, u);
   }
   if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u, "interrupted", source);
@@ -719,7 +724,7 @@ function holdTethers(ctx: Ctx, u: Unit): void {
  * or being carried inside another unit (asked by name, not left to `mvx` being cleared when each starts).
  */
 function walking(u: Unit): boolean {
-  if (u.kind !== "champion" || u.inside >= 0 || u.forced || u.leap || u.dash || u.scurry || u.roll || blocked(u, "move")) return false;
+  if (u.kind !== "champion" || u.inside >= 0 || u.forced || u.leap || u.dash || u.scurry || u.possess || u.roll || blocked(u, "move")) return false;
   return Math.hypot(u.mvx, u.mvz) > WALK_EPS;
 }
 

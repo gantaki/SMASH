@@ -152,6 +152,10 @@ const HURT_EXEMPT: Record<string, string> = {
   "trill.fork": "hurts when rung",
   // Standing, it hurts nobody: its brine spills when it breaks, and its toss is Pinch Toss's.
   "gochu.kimchiJar": "hurts when broken",
+  // It hunts an enemy champion and bites nobody else.
+  "varga.bat": "picks a champion",
+  // It walks an enemy champion and hurts nobody: the damage in its data is the bite of her bat.
+  "varga.possession.ex": "walks a champion, without a blow",
   // Only yanks an enemy champion it sits on (not the orb).
   "efua.spirit": "yanks the enemy champion it sits on",
 };

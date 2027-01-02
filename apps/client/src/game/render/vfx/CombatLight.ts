@@ -36,6 +36,7 @@ const looks = {
   solara: style("solara", 8, 5.4, 1.6),
   nagi: style("nagi", 4, 6.8, 0.75),
   efua: style("efua", 4, 4.4, 2.2),
+  varga: style("varga", 5, 4.6, 1.1),
 } satisfies Record<Exclude<ChampionId, "dummy">, ReturnType<typeof style>>;
 
 type Look = ReturnType<typeof style>;

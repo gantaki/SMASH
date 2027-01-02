@@ -99,6 +99,11 @@ const onHits = (a: Ability): OnHit[] => {
     case "gust":
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
+    case "vein":
+      return [{ ...a.enemy.onHit, status: a.enemy.status }];
+    case "possess":
+      // What its host takes: held while she is inside, struck as she bursts out.
+      return [{ ...a.enemy.onHit, status: [{ id: a.enemy.puppet ? "puppet" : "stun", duration: a.enemy.hold }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];
     default:
       return [];
   }
@@ -137,10 +142,10 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
-        expect(["projectile", "cone", "faultLine", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
+        expect(["projectile", "cone", "faultLine", "groundAoe", "encore", "vein"], secondary!.id).toContain(secondary!.kind);
         // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt", "possess"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && (!!q!.cleanse || !!q!.frees);
@@ -158,7 +163,7 @@ describe("champion content", () => {
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
         // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
-        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield");
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard" || s.id === "shield" || s.id === "pact");
         // A burst round her that sends whoever is on her running from her defends as a shove does, without the slam
         // (Efua's Dread).
         const dread = q!.kind === "nova" && !!q!.onHit.status?.some((s) => s.id === "fear");
@@ -170,7 +175,7 @@ describe("champion content", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
         // (A rope holds the enemy within its reach and snaps into a root past it: control of where it can go, Tala's Lasso.)
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog", "tied"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "puppet", "frog", "tied"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).

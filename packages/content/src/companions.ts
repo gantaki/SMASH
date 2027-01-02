@@ -582,3 +582,23 @@ export const spirit: CompanionDef = {
   vfx: { code: "efua_spirit" },
   color: "#19d3da",
 };
+
+/**
+ * Varga's Bat: it drinks from an enemy and carries the blood to whoever she points at. A third of its worth is the
+ * bites, the rest the heal, and that has to get home: small, in plain sight, and shot down in three hits on the way.
+ */
+export const bat: CompanionDef = {
+  id: "bat",
+  name: "Bat",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 12,
+  commandSpeed: 15,
+  flying: true,
+  follow: { angleDeg: 90, distance: 0.8 },
+  attack: { kind: "none" },
+  // (Its bites drip into her Vein: nothing in the data says so.)
+  links: ["secondary"],
+  command: { kind: "bat", maxRange: 11, patrol: { radius: 4.5, orbit: 3, speed: 9, time: 5 }, hunt: 4, chaseSpeed: 11, interval: 0.7, bites: 3, bite: { damage: 5 }, heal: 6 },
+  color: "#d84a62",
+};
