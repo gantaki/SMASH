@@ -26,11 +26,10 @@ const EXIT_MIN = 1.2;
 /** How big a sphere of blood is drawn, and how far to its side it swings on its way (m). */
 const SPHERE_SIZE = 0.26;
 const SPHERE_SWING = 1.4;
-/** How high a vein runs, how wide it and the glow round it are, and the ring of one that holds her herself (m). */
+/** How high a vein runs, and how wide it and the glow round it are (m). */
 const VEIN_Y = 1.15;
 const VEIN_WIDTH = 0.09;
 const VEIN_GLOW = 0.34;
-const VEIN_RING = 1;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { characterModel, modelAnim, propModel } from "./characters.ts";
@@ -351,8 +350,8 @@ export class Fx {
   private readonly patrols = new Map<number, AreaView>();
   /** Spheres of blood on their way to friends (GroundAoeAbility.spheres): each swings out to its own side on the way. */
   private readonly spheres = new Map<number, { group: THREE.Group; from: number; side: number }>();
-  /** Veins (VeinAbility), by `<her id>:<whom it holds>`: a line between the two, or a ring round her when it holds herself. */
-  private readonly veins = new Map<string, { group: THREE.Group; line?: THREE.Object3D }>();
+  /** Veins (VeinAbility), by `<her id>:<whom it holds>`: a line between the two, friend or foe. */
+  private readonly veins = new Map<string, { group: THREE.Group; line: THREE.Object3D }>();
   /** The sign of a rite being drawn (bloodRite.ts), by the id of its ground effect. */
   private readonly rites = new Map<number, RiteSign>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
@@ -492,7 +491,7 @@ export class Fx {
         const ex = "ex" in a ? (a.ex as Ability | undefined) : undefined;
         if (ex) add(() => this.makeCast(u, ex));
         if (a.kind === "groundAoe" && a.spheres) add(() => new RiteSign(a.radius, a.color, 1));
-        if (a.kind === "vein") for (const self of [false, true]) add(() => this.makeVein(u, a.color, self));
+        if (a.kind === "vein") add(() => this.makeVein(a.color));
       }
     }
     add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
@@ -702,9 +701,8 @@ export class Fx {
     return view;
   }
 
-  /** A vein of `u`'s: a line to be stretched along +z from 0 to 1, or a ring when it holds herself. */
-  private makeVein(u: ChampionUnit, color: string, self: boolean): { group: THREE.Group; line?: THREE.Object3D } {
-    if (self) return this.makeArea(VEIN_RING, u.team, color, true);
+  /** A vein: a line to be stretched along +z from 0 to 1. */
+  private makeVein(color: string): { group: THREE.Group; line: THREE.Object3D } {
     const group = new THREE.Group();
     const line = new THREE.Group();
     const glow = new THREE.Mesh(G.line, basic(color, 0.4));
@@ -2220,8 +2218,8 @@ export class Fx {
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || u.team !== this.viewerTeam) continue;
       const host = possessedBy(state, u);
-      // (Not in her bat: there she is the one who flies, and the arrow would be in the way of it all along.)
-      const way = host?.kind === "champion" ? possessExit(state, u) : undefined;
+      // (Not where she is the one who walks the body, her bat or a puppet: the arrow would be in the way of it all along.)
+      const way = host?.kind === "champion" && !statusOf(host, "puppet") ? possessExit(state, u) : undefined;
       if (!host || !way) continue;
       seen.add(u.id);
       let v = this.exits.get(u.id);
@@ -2279,7 +2277,7 @@ export class Fx {
     }
     this.prune(this.spheres, seen);
 
-    // Veins: a red line from her to whoever it holds, friend or foe, thinner as its time runs out; on herself, a ring at her feet.
+    // Veins: a red line from her to whoever it holds, friend or foe, thinner as its time runs out.
     const held = new Set<string>();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.vein) continue;
@@ -2291,18 +2289,13 @@ export class Fx {
         const key = `${u.id}:${id}`;
         held.add(key);
         let v = this.veins.get(key);
-        if (!v) this.veins.set(key, (v = this.makeVein(u, a.color, id === u.id)));
+        if (!v) this.veins.set(key, (v = this.makeVein(a.color)));
         const p = pos(u);
         const q = id === -1 ? t : pos(t);
         const left = Math.max(0, Math.min(1, u.vein.time / a.time));
-        if (v.line) {
-          v.group.position.set(p.x, VEIN_Y, p.z);
-          v.group.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-          v.line.scale.set(0.35 + 0.65 * left, 1, Math.max(0.01, Math.hypot(q.x - p.x, q.z - p.z)));
-        } else {
-          v.group.position.set(p.x, 0.05, p.z);
-          (v as AreaView).fill?.scale.setScalar(Math.max(0.01, VEIN_RING * left));
-        }
+        v.group.position.set(p.x, VEIN_Y, p.z);
+        v.group.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        v.line.scale.set(0.35 + 0.65 * left, 1, Math.max(0.01, Math.hypot(q.x - p.x, q.z - p.z)));
       }
     }
     for (const [key, v] of this.veins) {

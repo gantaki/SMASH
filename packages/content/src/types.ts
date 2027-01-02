@@ -1557,7 +1557,8 @@ export interface SlowDomeAbility extends AbilityCommon {
  * lunges up to `range` in `duration` seconds, no further than the cursor; it stops at what is solid. The first champion in
  * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
  * - An enemy: stunned while the caster is inside, `enemy.hold` at most. As the caster bursts out the host takes
- *   `enemy.onHit`. One that cannot be held (unstoppable) takes that at once and is not entered.
+ *   `enemy.onHit`. With `enemy.puppet` it is not stunned but walked: where the caster's movement keys say, slower than its
+ *   own pace by that fraction (status `puppet`). Freed of the hold by somebody, it is left at once. One that cannot be held (unstoppable) takes that at once and is not entered.
  * - An allied champion: inside for up to `ally.time`, and it has `ally.status` meanwhile.
  * - Its own bat (`intoCompanion`), which hangs still from its patrol while its owner winds up and lunges with the cursor within
  *   `call` meters of it, caught within `touch` meters more than a body: inside for up to `time`, and the bat is
@@ -1572,7 +1573,7 @@ export interface PossessAbility extends AbilityCommon {
   kind: "possess";
   range: number;
   duration: number;
-  enemy: { hold: number; onHit: OnHit };
+  enemy: { hold: number; onHit: OnHit; puppet?: number };
   ally: { time: number; status: readonly StatusSpec[] };
   out: { distance: number; duration: number };
   intoCompanion?: { time: number; hp: number; speed: number; call: number; touch: number; bite: { range: number; halfAngleDeg: number; interval: number; onHit: OnHit } };
@@ -1584,7 +1585,7 @@ export interface PossessAbility extends AbilityCommon {
  * thrown for nothing, and nothing is paid for it.
  * - A friend: heals `heal` at once and `drip` for every hit of the caster's (or of its bat's) on an enemy
  *   champion or the orb.
- * - An enemy, or the orb: takes `enemy.onHit` at once (turned, it holds nobody), and every such hit on them heals the caster `enemy.drip`.
+ * - An enemy, or the orb: takes `enemy.onHit` at once (turned, it holds nobody), has `enemy.status` while it is held, and every such hit on them heals the caster `enemy.drip`.
  * It holds for `time` seconds, and breaks when the two are more than `leash` apart, or one of them leaves the field.
  */
 export interface VeinAbility extends AbilityCommon {
@@ -1595,9 +1596,7 @@ export interface VeinAbility extends AbilityCommon {
   drip: number;
   time: number;
   leash: number;
-  enemy: { onHit: OnHit; drip: number };
-  /** It holds the caster as well as the friend it meets. */
-  both?: boolean;
+  enemy: { onHit: OnHit; drip: number; status?: readonly StatusSpec[] };
   /** As it takes hold the caster pays for it in blood (BloodSpec): every charge it holds, and health for each it is short of the full count. */
   paysBlood?: boolean;
 }

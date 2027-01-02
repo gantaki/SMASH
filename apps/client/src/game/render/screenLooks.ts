@@ -46,6 +46,7 @@ export const SCREEN_LOOKS: Readonly<Partial<Record<StatusId, ScreenLook>>> = {
   doom: { vignette: 0.14, inner: 0.62, motion: "countdown" },
   veil: { vignette: 0.3, inner: 0.5, saturate: 0.5, brightness: 0.96 },
   // Walked off by somebody else's will: the edge of a fear, without its heartbeat (nothing to run from).
+  puppet: { vignette: 0.34, inner: 0.46, saturate: 0.75, motion: "drift" },
   lure: { vignette: 0.3, inner: 0.48, saturate: 0.8, motion: "drift" },
   // Shut in a bubble: a stun's edge, still (the bubble holds, it does not daze).
   bubble: { vignette: 0.3, inner: 0.52, kick: 0.3, saturate: 0.9 },

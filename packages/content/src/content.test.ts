@@ -100,10 +100,10 @@ const onHits = (a: Ability): OnHit[] => {
       // What the wind leaves on each enemy it first catches: a touch, no damage.
       return a.status ? [{ damage: 0, status: a.status }] : [];
     case "vein":
-      return [a.enemy.onHit];
+      return [{ ...a.enemy.onHit, status: a.enemy.status }];
     case "possess":
       // What its host takes: held while she is inside, struck as she bursts out.
-      return [{ ...a.enemy.onHit, status: [{ id: "stun", duration: a.enemy.hold }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];
+      return [{ ...a.enemy.onHit, status: [a.enemy.puppet === undefined ? { id: "stun", duration: a.enemy.hold } : { id: "puppet", duration: a.enemy.hold, amount: a.enemy.puppet }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];
     default:
       return [];
   }
@@ -175,7 +175,7 @@ describe("champion content", () => {
         const e = c.abilities.e!;
         // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
         // (A rope holds the enemy within its reach and snaps into a root past it: control of where it can go, Tala's Lasso.)
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog", "tied"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "puppet", "frog", "tied"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).

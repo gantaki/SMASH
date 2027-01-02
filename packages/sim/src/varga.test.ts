@@ -6,16 +6,16 @@ import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, possessExit, 
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { hurt, knock } from "./combat.ts";
-import { applyStatus, statusOf } from "./status.ts";
+import { applyStatus, removeStatus, statusOf } from "./status.ts";
 
 const { primary: orb, secondary: vein, mobility: lunge, q: pact, e: wound, ultimate: rite } = varga.abilities;
 const hunt = bat.command;
 const blood = varga.blood!;
-if (orb?.kind !== "projectile" || vein?.kind !== "vein" || vein.ex?.kind !== "vein" || lunge?.kind !== "possess" || !lunge.intoCompanion || pact?.kind !== "buff" || wound?.kind !== "projectile" || rite?.kind !== "groundAoe" || !rite.spheres || hunt.kind !== "bat")
+if (orb?.kind !== "projectile" || vein?.kind !== "vein" || lunge?.kind !== "possess" || !lunge.intoCompanion || lunge.ex?.kind !== "possess" || lunge.ex.enemy.puppet === undefined || pact?.kind !== "buff" || wound?.kind !== "projectile" || rite?.kind !== "groundAoe" || !rite.spheres || hunt.kind !== "bat")
   throw new Error("Varga's kit changed shape");
 const into = lunge.intoCompanion;
 const spheres = rite.spheres;
-const twin = vein.ex;
+const puppeteer = lunge.ex;
 
 interface Scene {
   state: MatchState;
@@ -228,20 +228,15 @@ describe("Vein", () => {
     expect(healOf(ev, t.ally)).toBe(vein.drip);
   });
 
-  it("as Twin Vein costs nothing and holds the two of them", () => {
+  it("slows an enemy while it holds them, and no longer", () => {
     const s = scene();
-    place(s.ally, -4, 6.5);
-    s.a.energy = rules.energy.exCost;
-    const hp = s.a.hp - 38;
-    const ev = tie(s, -4, 6.5, true);
-    expect(s.a.vein?.to).toEqual([s.ally.id, s.a.id]);
-    expect(healOf(ev, s.ally)).toBe(twin.heal);
-    expect(s.a.hp).toBe(hp + twin.heal);
-    expect(s.a.blood.charges).toBe(blood.max);
-    s.press(0, "primary", 0, 4.5);
-    const more = s.run(0.8);
-    expect(healOf(more, s.ally)).toBe(twin.drip);
-    expect(healOf(more, s.a)).toBe(twin.drip);
+    place(s.b, -2, 4.5);
+    tie(s, 0);
+    s.run(0.1);
+    expect(statusOf(s.b, "slow")?.amount).toBe(vein.enemy.status![0]!.amount);
+    place(s.b, -7 + vein.leash + 1, 4.5);
+    s.run(0.4);
+    expect(hasStatus(s.b, "slow")).toBe(false);
   });
 });
 
@@ -374,6 +369,74 @@ describe("Possession", () => {
     expect(s.ally.inside).toBe(s.b.id);
     expect(s.a.inside).not.toBe(s.ally.id);
     expect(s.a.possess).toBeNull();
+  });
+});
+
+describe("Puppeteer", () => {
+  const into = (foe = "pyra", friend = "grakk") => {
+    const s = scene(foe, friend);
+    place(s.b, -3, 4.5);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "mobility", 0, 4.5, true);
+    s.run(lunge.castTime! + lunge.duration);
+    expect(s.a.inside).toBe(s.b.id);
+    return s;
+  };
+
+  it("walks the enemy by her keys, slower than their own pace, and they can do nothing", () => {
+    const s = into();
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    const x = s.b.x;
+    s.inputs[0]!.move = { x: -1, z: 0 };
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.press(1, "primary", -7, 4.5);
+    const ev = s.run(0.6);
+    expect(x - s.b.x).toBeGreaterThan(rules.movement.speed * (1 - puppeteer.enemy.puppet!) * 0.6 * 0.8);
+    expect(x - s.b.x).toBeLessThan(rules.movement.speed * (1 - puppeteer.enemy.puppet!) * 0.6 * 1.05);
+    expect(s.a.x).toBeCloseTo(s.b.x, 0);
+    expect(of(ev, "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    s.inputs[0]!.move = { x: 0, z: 0 };
+    s.run(0.1);
+    const at = s.b.x;
+    s.run(0.1);
+    expect(s.b.x).toBeCloseTo(at);
+  });
+
+  it("ends after its time or at her key, with no blow and no blood, and lets them go", () => {
+    const s = into();
+    const hp = s.b.hp;
+    s.run(puppeteer.enemy.hold - 0.3);
+    expect(s.a.inside).toBe(s.b.id);
+    s.run(0.35);
+    expect(s.a.inside).toBe(-1);
+    expect(s.b.hp).toBe(hp);
+    expect(s.a.blood.charges).toBe(0);
+    const t = into();
+    t.press(0, "mobility", -9, 4.5);
+    t.run(0.05);
+    expect(t.a.inside).toBe(-1);
+    expect(hasStatus(t.b, "puppet")).toBe(false);
+  });
+
+  it("drops her when an ally of theirs frees them", () => {
+    const s = into("pyra", "grakk");
+    removeStatus(ctxOf(s.state), s.b, "puppet", "expired");
+    s.run(0.05);
+    expect(s.a.inside).toBe(-1);
+  });
+
+  it("keeps them in what is about to go off on the floor", () => {
+    const s = scene();
+    place(s.b, -5.3, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 4.5);
+    s.run(rite.castTime! + 0.05);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "mobility", 0, 4.5, true);
+    s.run(0.5);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.run(rite.delay);
+    expect(damageTo(ev, s.b)).toBe(rite.onHit.damage);
   });
 });
 

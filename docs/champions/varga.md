@@ -28,9 +28,9 @@ she is an ally of her own.
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
 | LMB | Blood Orb | Projectile; draws a charge. On the Bat's prey it makes the Bat bite at once | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, r 0.42, 10 dmg, cd 0.35 s (14 dmg/s) |
-| RMB | Vein | Ties the first in line. **An ally**: a heal at once, and another for every hit of hers or bite of the Bat while it holds. **An enemy**: a blow at once, and every such hit on them heals her, by less. Nobody: nothing, and nothing paid. Paid for in blood | Wind-up 0.3 s (move ×0.6), 9 m, r 0.6. 10 health or 10 dmg, then 5 health a hit to an ally or 3 to her, for 3 s, breaks past 11 m. cd 6 s |
-| Shift+RMB | Twin Vein (EX) | The same for no blood and no health; tied to an ally, it holds her too | 25 energy, 7 health a hit |
+| RMB | Vein | Ties the first in line. **An ally**: a heal at once, and another for every hit of hers or bite of the Bat while it holds. **An enemy**: a blow at once, a slow while it holds, and every such hit on them heals her, by less. Nobody: nothing, and nothing paid. Paid for in blood | Wind-up 0.3 s (move ×0.6), 9 m, r 0.6. 10 health or 10 dmg, then 5 health a hit to an ally or 3 to her, for 3 s. `slow` 20% on an enemy, breaks past 11 m. cd 6 s |
 | Space | Possession | A lunge into the first champion in the way. An enemy: stunned while she is inside; as she leaves it hurts. A friend: she rides inside, untouchable, and they are guarded. **Her Bat: she plays it** (below). Space again lets her out of any of them at once, toward the cursor: an arrow shows the way (not in the Bat), and her key stands over the host's bar. Meeting nobody, a dash | Wind-up 0.3 s (move ×0.3), 7 m in 0.3 s. Enemy up to 0.6 s, 10 dmg. Ally up to 1.5 s, `guard` 40%. Out 5 m in 0.2 s. cd 10 s |
+| Shift+Space | Puppeteer (EX) | Possession, but an enemy is not stunned and not hurt: **she walks them by her own keys**, and they can do nothing else. Into an ally or the Bat it is Possession | 25 energy. Up to 1.5 s, `puppet`: 40% slower than they walk (4 m/s, 6 m in all) |
 | Q | Blood Pact | On the ally nearest the cursor or on her: a share of every hit is not taken but dealt back to whoever struck. Worn by an ally, it heals Varga by as much; worn by her, nobody | 8 m. `pact` 33% for 2.5 s. cd 9.5 s |
 | E | Open Wound | A shot whose shove wears off with the way, and a wound every champion of her side heals from by striking it | Wind-up 0.4 s (move ×0.1), 34 m/s, 10 m, 8 dmg, knockback 4 m within 2 m down to 1.5 m at 8 m. `wound` 25% for 3 s. cd 8.5 s |
 | R | Bat | Companion, flies, HP 30. Patrols round the point; the first enemy on its ground is bitten three times, and the blood goes to whoever of her side the cursor is nearest. Killed on the way, it is lost | 25 energy, cd 13 s. Up to 11 m, patrol 5 s within 4.5 m at 9 m/s, chase 11 m/s for 4 s. 5 dmg a bite every 0.7 s, 6 health a bite |
@@ -50,6 +50,8 @@ the lunge up with the cursor within 3 m of it.
 - **Possession is three buttons in one**: a hold on an enemy, a way in or out with a friend, or 3.5 s as a fighter. It is one ten-second
   cooldown, so each use gives up the others.
 - **Vein on the enemy, then the Bat**: every bite feeds her. It is how she fights alone, and it spends everything she has.
+- **Puppeteer is for where they stand**: off a hurt friend, out of their own side, into fire, onto her friends. Six metres of it. Possession's stun
+  is for what they are doing.
 - **The rite is a place to be held in.** A second is enough to walk out: cast it, then lunge into the enemy inside it, or let a friend
   hold them.
 - **The pact is read by the enemy.** It is worth most on whoever is about to be hit hard; whoever sees it waits 2.5 s.
@@ -66,8 +68,8 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
 - Does she still win every trade alone? The owner found her healing herself too much one on one (2 January 2027): Vein no longer ties
   her when nobody is in line and gives her 3 a hit, not 5; the pact on herself heals nobody. Next levers: the wound (25%) not healing
   her own hits, the Bat's blood not for her.
-- Twin Vein is to go: the owner wants an EX on another button, another thing to do and not more of the same.
-- Does Vein give too much with good aim? Lever: 5 a hit → 4.
+- Is 1.5 s of an enemy's legs fair? It is the longest hold that damage does not break. Levers: 1.5 s → 1.2, the 40% slower step → 50%.
+  The rite takes the whole bar, so the two are not paid for together: a friend's ultimate is what she walks them into.
 - Is she too strong in the Bat? Its blows cost her nothing and she cannot be hurt. Levers: its 40 health, its 8 damage.
 - Is the way out of an enemy at once too good an escape? Levers: 4 m out in place of 5, or a shortest stay of 0.2 s.
 - Is one second enough to read the sign, and is it ever met without a hold? Levers: the delay, the 6 m.

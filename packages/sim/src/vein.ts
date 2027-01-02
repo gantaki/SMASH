@@ -7,6 +7,7 @@ import { applyOnHit, heal } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { championById, champions, onField, type ChampionUnit, type MatchState } from "./state.ts";
+import { applyStatuses } from "./status.ts";
 import { sightLine } from "./vision.ts";
 
 type Vein = Extract<Ability, { kind: "vein" }>;
@@ -49,12 +50,9 @@ export function throwVein(ctx: Ctx, u: ChampionUnit, a: Vein, slot: AbilitySlot)
     ctx.events.push({ t: "vein", unit: u.id, to: keyOf(met), x: at.x, z: at.z, abilityId: a.id });
     return;
   }
-  const held = a.both ? [met, u] : [met];
-  u.vein = { abilityId: a.id, slot, to: held.map(keyOf), time: a.time };
-  for (const t of held as ChampionUnit[]) {
-    heal(ctx, t, a.heal, u, slot);
-    ctx.events.push({ t: "vein", unit: u.id, to: t.id, x: t.x, z: t.z, abilityId: a.id });
-  }
+  u.vein = { abilityId: a.id, slot, to: [met.id], time: a.time };
+  heal(ctx, met, a.heal, u, slot);
+  ctx.events.push({ t: "vein", unit: u.id, to: met.id, x: met.x, z: met.z, abilityId: a.id });
 }
 
 /** A hit of `u`'s landed on `on` (an enemy champion's id, -1 the orb): its vein feeds whom it feeds. Tied to an enemy, only hits on them do. */
@@ -87,4 +85,8 @@ export function updateVein(ctx: Ctx, u: ChampionUnit): void {
   };
   v.to = v.to.filter(reaches);
   if (!v.to.length || (v.from !== undefined && !reaches(v.from))) u.vein = null;
+  else if (v.from !== undefined && v.from >= 0) {
+    const t = championById(ctx.state, v.from);
+    if (t && ctx.state.phase === "fight") applyStatuses(ctx, t, a.enemy.status, { source: u });
+  }
 }

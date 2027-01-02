@@ -571,7 +571,7 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
-| Varga | Shift + RMB | **Twin Vein** | Vein for no blood and no health, holding her as well as the ally, and each of her hits heals them 7 in place of 5 |
+| Varga | Shift + Space | **Puppeteer** | In place of Possession's stun she walks the enemy by her own movement keys for up to 1.5 s, 40% slower than their own pace; no damage |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---
@@ -839,7 +839,7 @@ tick, no control takes hold ([`MECHANICS.md`](MECHANICS.md) "Out of reach",
 | **A dash that only gets away** (*Immaterial*) | A moment in its middle, up to 0.2 s | Side Scuttle | 6 s |
 | **A dash through bodies** (*Immaterial*) | All but its first and last 0.05 s. It strikes in passing, but weakly, and it is paid for by the cooldown unless a friend is on the way | Sunrise, 0.25 s (Battlerite's Intervene, the owner's call) | 7 s |
 | **A move whose body is the blow** | None: it is there to be met | Ram, Tumble (its guard instead), Belly Slide | 7–8 s |
-| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe, 3.5 s in her Bat, out sooner at its key ([ADR 0073](adr/0073-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
+| **Into a body** | Nothing on the way: the lunge is there to be hit. All of it once she is inside somebody | Possession, up to 1.5 s in a friend, 0.6 s in a foe (1.5 s as a Puppeteer), 3.5 s in her Bat, out sooner at its key ([ADR 0073](adr/0073-a-champion-inside-another-by-its-own-lunge.md)) | 10 s |
 | **Going under** (`[invulnerable]`) | Not a dodge: it stands there and shots are spent on it. For a protection longer than a moment | Melt, 1.2 s | 9 s |
 
 - **A jump is a defence, whatever button it is on.** Its price is the cooldown. On a button that also strikes (Fault Line:

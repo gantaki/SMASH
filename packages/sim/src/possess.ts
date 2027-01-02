@@ -3,7 +3,7 @@
 // everything, as in a mouth or a jar) and `out` (sliding away from it, past bodies). Whatever takes the host off the
 // field lets it out where the host was, so nothing else has to know that somebody is in there.
 
-import { type Ability, type AbilitySlot } from "@smash/content";
+import { type Ability, type AbilitySlot, type StatusSpec } from "@smash/content";
 import { biteRidden, dismountBat, mountBat } from "./bat.ts";
 import { applyOnHit, hittables, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -24,6 +24,11 @@ const abilityIn = (u: ChampionUnit): Possess | undefined => {
   const a = u.possess ? abilityOf(u, u.possess.slot) : undefined;
   return a?.kind === "possess" ? a : undefined;
 };
+
+/** What it holds an enemy with while it is inside: a stun, or its own steps (PossessAbility.enemy.puppet). */
+const holdOf = (a: Possess): StatusSpec => (a.enemy.puppet === undefined ? { id: "stun", duration: a.enemy.hold } : { id: "puppet", duration: a.enemy.hold, amount: a.enemy.puppet });
+/** Whether leaving an enemy is a blow at all. */
+const hurts = (a: Possess): boolean => a.enemy.onHit.damage > 0;
 
 /** Who `u` is inside of by its own possession, if it is. */
 export const possessedBy = (state: MatchState, u: ChampionUnit): Unit | undefined => (u.possess?.phase === "in" ? unitById(state, u.inside) : undefined);
@@ -108,9 +113,10 @@ function quit(ctx: Ctx, u: ChampionUnit, a: Possess, host: Unit): void {
   burstOut(ctx, u, a, host.x, host.z, true);
   if (host.team === u.team || ctx.state.phase !== "fight") return;
   // Only its own hold: a longer one of somebody else's stays.
-  const held = statusOf(host, "stun");
-  if (held && held.source === u.id && held.time <= left + 2 * ctx.dt) removeStatus(ctx, host, "stun", "expired");
-  applyOnHit(ctx, host, a.enemy.onHit, u, u.x, u.z, { impactId: a.id });
+  const { id } = holdOf(a);
+  const held = statusOf(host, id);
+  if (held && held.source === u.id && held.time <= left + 2 * ctx.dt) removeStatus(ctx, host, id, "expired");
+  if (hurts(a)) applyOnHit(ctx, host, a.enemy.onHit, u, u.x, u.z, { impactId: a.id });
 }
 
 /**
@@ -168,15 +174,15 @@ function meet(ctx: Ctx, u: ChampionUnit, a: Possess): boolean {
       continue;
     }
     if (t === "orb") {
-      applyOnHit(ctx, t, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id });
+      if (hurts(a)) applyOnHit(ctx, t, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id });
       u.possess = null;
       return true;
     }
     // Taken hold of: a parry, a raised shield or a fake turns it, and one who cannot be held is only struck.
-    const held = applyOnHit(ctx, t, { damage: 0, status: [{ id: "stun", duration: a.enemy.hold }] }, u, u.x, u.z, { directed: true, pierces: false, ability: a.id });
-    if (held && hasStatus(t, "stun") && onField(t) && !t.forced) enter(ctx, u, t, a.enemy.hold);
+    const held = applyOnHit(ctx, t, { damage: 0, status: [holdOf(a)] }, u, u.x, u.z, { directed: true, pierces: false, ability: a.id });
+    if (held && hasStatus(t, holdOf(a).id) && onField(t) && !t.forced) enter(ctx, u, t, a.enemy.hold);
     else {
-      if (held) applyOnHit(ctx, t, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id });
+      if (held && hurts(a)) applyOnHit(ctx, t, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id });
       u.possess = null;
     }
     return true;
@@ -196,7 +202,8 @@ function ride(ctx: Ctx, u: ChampionUnit, a: Possess): void {
   u.face = host.face;
   P.time -= ctx.dt;
   if (ctx.state.phase === "fight" && host.team === u.team && host.kind === "champion") applyStatuses(ctx, host, a.ally.status, { source: u });
-  if (P.time <= 1e-9) quit(ctx, u, a, host);
+  // Its time is up, or somebody has freed an enemy of the hold.
+  if (P.time <= 1e-9 || (host.team !== u.team && !hasStatus(host, holdOf(a).id))) quit(ctx, u, a, host);
 }
 
 /** What ends a lunge or a slide out from outside (a shove, a stun, being put somewhere else). Inside nobody reaches it. */

@@ -22,6 +22,8 @@ export type StatusId =
   | "sleep"
   | "fear"
   | "lure"
+  // somebody inside it steers it (Varga's Puppeteer)
+  | "puppet"
   | "tied"
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
@@ -113,7 +115,7 @@ export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "healingD
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
  * (apps/client/src/game/render/statusTags.ts): it shows the status of the highest rank, and among equals the one that
  * ends soonest, so a short status cuts in ahead of a long one and gives the slot back when it is over.
- * - 4: the unit can do nothing of its own (stun, sleep, fear, lure, bubble).
+ * - 4: the unit can do nothing of its own (stun, sleep, fear, lure, puppet, bubble).
  * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm, ground, blind,
  *   weaken; invulnerable, unstoppable, a guard, a counter, a bristle).
  * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float,
@@ -206,10 +208,11 @@ export interface StatusDef {
   overWalls?: boolean;
   /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
-   * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
+   * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there), or where
+   * that champion's own movement keys say ("led": while that champion is inside it; else it stands).
    * Only for champions (a companion goes where its owner sends it).
    */
-  walks?: "away" | "toward";
+  walks?: "away" | "toward" | "led";
   /**
    * While this status is on, the ones listed here do nothing (haste holds off any slow): they can still be put on,
    * their clocks run, and whatever time one has left when this one ends, it takes effect for (a fading one at the
@@ -354,6 +357,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Tala's Lasso: a rope to her; past its end it snaps into a root. */
   tied: { category: "control", stacking: "replace", amount: "meters", blocks: {}, tether: true, mote: "feet", description: "Tied to whoever put it on. Going further from them than the rope reaches snaps it into a root.", label: "tied", color: "#c98a4b", rank: 3 },
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", description: "Walks toward whoever put it on. Can't attack, cast or aim.", label: "lure", color: "#f76cff", rank: 4 },
+  /** Somebody is inside and walks it (PossessAbility.enemy.puppet): `amount` slower than it would walk. Varga's Puppeteer. */
+  puppet: { category: "control", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "led", mote: "head", description: "Walked by whoever is inside it, slower than its own pace. Can't attack, cast or aim.", label: "puppet", color: "#b3478a", rank: 4 },
   /**
    * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
    * a stun, and the bubble takes the next `amount` damage in its place. Beaten off, or its time up, the unit is free:

@@ -52,6 +52,8 @@ const SUN_NEAR = 7;
 /** A lunge into a body goes at an enemy this much inside its reach (meters), or out of trouble into a friend when hurt this far (a share of health). */
 const LUNGE_SHORT = 1;
 const LUNGE_HURT = 0.45;
+/** A friend this near the enemy is worth walking them to. */
+const PUPPET_FRIEND = 9;
 /** Inside an enemy the bot picks a way out this far behind them, seen from where it came (meters): past them, off their aim. */
 const OUT_AWAY = 5;
 /** A heal paid for in blood is made with this many charges short at most, unless a friend is below this share of health. */
@@ -941,6 +943,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (host.hp < host.maxHp * BAT_SPENT) return press(b.possess.slot, out);
       const near = d < p.radius + host.radius + BAT_CLOSE;
       return { ...input, aim: { x: p.x, z: p.z }, move: near ? { x: 0, z: 0 } : { x: nx, z: nz }, holdPrimary: true };
+    }
+    if (host && host.team !== b.team && hasStatus(host, "puppet")) {
+      // Walking an enemy: to its friend, or alone away from the middle of the arena.
+      const to = champions(state).find((t) => t.team === b.team && t !== b && onField(t));
+      const wx = to ? to.x - b.x : b.x;
+      const wz = to ? to.z - b.z : b.z;
+      const wd = Math.hypot(wx, wz);
+      return { ...input, aim: out, move: wd > 0.3 ? { x: wx / wd, z: wz / wd } : { x: 0, z: 0 } };
     }
     const leaves = host?.team === b.team
       ? d > b.radius * 6
@@ -1880,12 +1890,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (best) return press(slot, best, true);
           break;
         }
-        case "vein": {
-          // Free of its price, and for the two of them: when it is owed and there is somebody to hit.
-          if (sleeper || d > VEIN_ENEMY || b.energy >= EX_ENERGY_CAP || b.healCap - b.hp < a.heal) break;
-          const friend = champions(state).find((t) => t.team === b.team && t !== b && onField(t) && t.healCap - t.hp >= a.heal && Math.hypot(t.x - b.x, t.z - b.z) < a.range - 0.5);
-          if (!friend && d > a.range - 0.5) break;
-          if (rng.next() < dt * (friend ? 4 : 1) * rate) return press(slot, friend ? { x: friend.x, z: friend.z } : leadAim(b, ai, D, p, a.castTime ?? 0), true);
+        case "possess": {
+          // Walking the enemy (Varga's Puppeteer): at one winding something heavy up, to cut it and be off with them; to bring
+          // them to a friend close by; now and then otherwise. Below the cap, as the bar is for its R and its ultimate too.
+          if (a.enemy.puppet === undefined || sleeper || block || d > a.range - LUNGE_SHORT || b.energy >= EX_ENERGY_CAP) break;
+          const friend = champions(state).some((t) => t.team === b.team && t !== b && onField(t) && Math.hypot(t.x - p.x, t.z - p.z) < PUPPET_FRIEND);
+          if (rng.next() < dt * (p.cast && p.cast.slot !== "primary" ? 4 : friend ? 0.8 : 0.3) * rate) return press(slot, leadAim(b, ai, D, p, (a.castTime ?? 0) + d / (a.range / a.duration)), true);
           break;
         }
         case "projectile": {

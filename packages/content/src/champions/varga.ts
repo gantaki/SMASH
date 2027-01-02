@@ -1,5 +1,5 @@
 import { bat } from "../companions.ts";
-import type { Champion, VeinAbility } from "../types.ts";
+import type { Champion, PossessAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 // Placeholders until she has a palette of her own (docs/champions/varga.md "Look").
@@ -51,73 +51,77 @@ export const varga: Champion = {
       color: GARNET,
       sfx: { fire: "wax_drop", hit: "wax_spat" },
     },
-    secondary: withEx<VeinAbility>(
+    secondary: {
+      kind: "vein",
+      id: "varga.vein",
+      name: "Vein",
+      description: "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, then {5 health} per hit of hers. Enemy: {10 damage}, [slow] {20%}, her hits on them heal her {3 health}. Takes her blood.",
+      details: [
+        "It breaks when the two are more than {11 m} apart. Walls stop the throw, not the vein.",
+        "With nobody in line it takes nothing from her, only its cooldown.",
+        "Hits on an enemy champion or the orb count, and so do the *Bat*'s bites. Burns and zones do not.",
+        "It takes every charge, and {5 health} for each one short of {4}. That never kills her.",
+        "No heal goes above the heal cap: {40 health} over the lowest health of the round.",
+      ],
+      icon: "vein",
+      // 10 and about three hits' worth: 25 to one friend, all but the first 10 of it earned by hitting.
+      cooldown: 6,
+      castTime: 0.3,
+      castMoveMultiplier: 0.6,
+      range: 9,
+      radius: 0.6,
+      heal: 10,
+      drip: 5,
+      time: 3,
+      leash: 11,
+      // (Her own share is the smaller one: alone she has to win by more than outlasting.)
+      enemy: { onHit: { damage: 10 }, drip: 3, status: [{ id: "slow", amount: 0.2, duration: 0.25 }] },
+      paysBlood: true,
+      color: GARNET,
+      sfx: { cast: "windup_fire", fire: "rope_cast", hit: "sun_heal" },
+    },
+    mobility: withEx<PossessAbility>(
       {
-        kind: "vein",
-        id: "varga.vein",
-        name: "Vein",
-        description: "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, {5 health} more per hit she lands. Enemy: {10 damage}, her hits on them heal her {3 health}. Takes her blood.",
+        kind: "possess",
+        id: "varga.possession",
+        name: "Possession",
+        description: "After {0.3 s} lunges {7 m} into the first champion. Enemy: [stun] to {0.6 s}, {10 damage} as she leaves. Ally: {1.5 s}, [guard] {40%}. *Bat*: {3.5 s}, she flies it. Again: out, {5 m}.",
         details: [
-          "It breaks when the two are more than {11 m} apart. Walls stop the throw, not the vein.",
-          "With nobody in line it takes nothing from her, only its cooldown.",
-          "Hits on an enemy champion or the orb count, and so do the *Bat*'s bites. Burns and zones do not.",
-          "It takes every charge, and {5 health} for each one short of {4}. That never kills her.",
-          "No heal goes above the heal cap: {40 health} over the lowest health of the round.",
+          "Inside nothing reaches her. An arrow shows where she would come out: toward the cursor.",
+          "The [stun] ends as she leaves. Leaving an enemy gives a charge of blood.",
+          "In the *Bat* she steers it: {9 m/s}, {40 health} more, and the basic attack bites ({2.2 m}, {8 damage}, a charge).",
+          "The *Bat* killed, she is out where it was. Left, it carries home what it drank.",
+          "An enemy who cannot be held, or the orb, is only hurt. Meeting nobody, it is a dash.",
         ],
-        icon: "vein",
-        // 10 and about three hits' worth: 25 to one friend, all but the first 10 of it earned by hitting.
-        cooldown: 6,
+        icon: "possession",
+        // A hold on the way-out button: dear, wound up in plain sight, and her whole body is the shot.
+        cooldown: 10,
         castTime: 0.3,
-        castMoveMultiplier: 0.6,
-        range: 9,
-        radius: 0.6,
-        heal: 10,
-        drip: 5,
-        time: 3,
-        leash: 11,
-        // (Her own share is the smaller one: alone she has to win by more than outlasting.)
-        enemy: { onHit: { damage: 10 }, drip: 3 },
-        paysBlood: true,
+        castMoveMultiplier: 0.3,
+        range: 7,
+        duration: 0.3,
+        enemy: { hold: 0.6, onHit: { damage: 10, drawsBlood: 1 } },
+        ally: { time: 1.5, status: [{ id: "guard", amount: 0.4, duration: 0.3 }] },
+        out: { distance: 5, duration: 0.2 },
+        // A fighter's pace and blows for a while, in a body that can be shot down: her dash and her R are both spent on it.
+        intoCompanion: { time: 3.5, hp: 40, speed: 9, call: 3, touch: 0.6, bite: { range: 2.2, halfAngleDeg: 55, interval: 0.5, onHit: { damage: 8, drawsBlood: 1 } } },
         color: GARNET,
-        sfx: { cast: "windup_fire", fire: "rope_cast", hit: "sun_heal" },
+        sfx: { cast: "mask_wind", fire: "mask_rush", hit: "mask_strike" },
       },
       {
-        id: "varga.vein.ex",
-        name: "Twin Vein",
-        description: "As *Vein*, but it costs no blood and no health, and each hit heals an ally {7 health}. Tied to an ally, it ties her too.",
-        details: ["The charges she holds stay with her."],
-        paysBlood: false,
-        both: true,
-        drip: 7,
+        id: "varga.possession.ex",
+        name: "Puppeteer",
+        description: "As *Possession*, but the enemy is not stunned and not hurt: for up to {1.5 s} she walks them where she wants ([puppet], {40%} slower). Again: out at once.",
+        details: [
+          "Her movement keys walk them. They can't attack, cast or aim meanwhile.",
+          "They walk into fire, wind and any area on the floor as on their own feet.",
+          "Freed by an ally of theirs, they drop her where they stand.",
+          "Into an ally or her *Bat* it goes as *Possession* does.",
+        ],
+        // In place of the stun, not on top of it: no blow, no blood, and the enemy's own slower steps.
+        enemy: { hold: 1.5, onHit: { damage: 0 }, puppet: 0.4 },
       },
     ),
-    mobility: {
-      kind: "possess",
-      id: "varga.possession",
-      name: "Possession",
-      description: "After {0.3 s} lunges {7 m} into the first champion. Enemy: [stun] to {0.6 s}, {10 damage} as she leaves. Ally: {1.5 s}, [guard] {40%}. *Bat*: {3.5 s}, she flies it. Again: out, {5 m}.",
-      details: [
-        "Inside nothing reaches her. An arrow shows where she would come out: toward the cursor.",
-        "The [stun] ends as she leaves. Leaving an enemy gives a charge of blood.",
-        "In the *Bat* she steers it: {9 m/s}, {40 health} more, and the basic attack bites ({2.2 m}, {8 damage}, a charge).",
-        "The *Bat* killed, she is out where it was. Left, it carries home what it drank.",
-        "An enemy who cannot be held, or the orb, is only hurt. Meeting nobody, it is a dash.",
-      ],
-      icon: "possession",
-      // A hold on the way-out button: dear, wound up in plain sight, and her whole body is the shot.
-      cooldown: 10,
-      castTime: 0.3,
-      castMoveMultiplier: 0.3,
-      range: 7,
-      duration: 0.3,
-      enemy: { hold: 0.6, onHit: { damage: 10, drawsBlood: 1 } },
-      ally: { time: 1.5, status: [{ id: "guard", amount: 0.4, duration: 0.3 }] },
-      out: { distance: 5, duration: 0.2 },
-      // A fighter's pace and blows for a while, in a body that can be shot down: her dash and her R are both spent on it.
-      intoCompanion: { time: 3.5, hp: 40, speed: 9, call: 3, touch: 0.6, bite: { range: 2.2, halfAngleDeg: 55, interval: 0.5, onHit: { damage: 8, drawsBlood: 1 } } },
-      color: GARNET,
-      sfx: { cast: "mask_wind", fire: "mask_rush", hit: "mask_strike" },
-    },
     q: {
       kind: "buff",
       id: "varga.pact",

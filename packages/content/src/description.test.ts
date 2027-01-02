@@ -6,9 +6,9 @@ import { abilityById, immaterialTime, parseRich, playableChampions, rules, STATU
 // A repeated number (range = damage, for example) must still match the right field and unit.
 const claims: Record<string, string> = {
   "varga.orb": "range:m onHit.damage:damage hero.blood.max hero.blood.lasts:s",
-  "varga.vein": "range:m time:s heal:health drip:health enemy.onHit.damage:damage enemy.drip:health",
-  "varga.vein.ex": "drip:health",
+  "varga.vein": "range:m time:s heal:health drip:health enemy.onHit.damage:damage enemy.status.0.amount:% enemy.drip:health",
   "varga.possession": "castTime:s range:m enemy.hold:s enemy.onHit.damage:damage ally.time:s ally.status.0.amount:% intoCompanion.time:s out.distance:m",
+  "varga.possession.ex": "enemy.hold:s enemy.puppet:%",
   "varga.pact": "target.range:m status.0.duration:s status.0.amount:%",
   "varga.wound": "range:m onHit.damage:damage onHit.status.0.duration:s onHit.status.0.amount:% onHit.knockback.distance:m onHit.knockback.falloff.min:m onHit.knockback.falloff.to:m",
   "varga.bat": "hero.companion.command.maxRange:m hero.companion.command.patrol.time:s hero.companion.command.patrol.radius:m hero.companion.command.bites hero.companion.command.bite.damage:damage hero.companion.command.heal:health",

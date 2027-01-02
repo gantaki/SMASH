@@ -26,7 +26,9 @@ champion inside another who did not swallow it, an enemy for a host, and health 
 5. **Her own bat is a host she plays** (`intoCompanion`). Her champion stays inside, as in any body, and her input moves the
    bat (`mode: "ridden"`, `bat.ts`): `move` walks it, the basic attack's press bites. Nobody is turned into a bat, so a stun on it is
    the bat's, its death is not hers, and no other kit had to learn that a champion can change shape.
-6. **Blood is a count on the champion** (`Champion.blood`, `ChampionUnit.blood`, `blood.ts`), drawn by `OnHit.drawsBlood`
+6. **An enemy can be walked in place of stunned** (`enemy.puppet`). It is a status of its own (`puppet`, `walks: "led"`), read where a
+   fear and a lure are: the host walks on its own legs, over the floor as it is, and its keys are not read. Her input is the only thing lent.
+7. **Blood is a count on the champion** (`Champion.blood`, `ChampionUnit.blood`, `blood.ts`), drawn by `OnHit.drawsBlood`
    off an enemy champion or the orb. What is `paysBlood` spends all of it and takes health for what is short. That
    health is **not damage**: no shield takes it, nobody is paid for it, and it never kills. The heal cap follows it down, as it
    follows every loss, so paying is not free healing room.
