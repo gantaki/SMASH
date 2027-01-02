@@ -72,7 +72,7 @@ it("draws the packed Effigy, Votives and Boulder without losing their animated a
     const thread = shader(dollView.root, "lengthM")!;
     expect(thread.visible).toBe(false);
     dollView.update(effigy, effigy, 0, 1 / 60);
-    dollView.tether({ x: 3, z: 4 }, 0.5);
+    dollView.tether({ x: 3, z: 4 }, true, 0.5);
     expect(thread.visible).toBe(true);
     expect(thread.material.uniforms.lengthM!.value).toBeCloseTo(5);
     dollView.tether(null);

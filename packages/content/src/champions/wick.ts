@@ -218,24 +218,22 @@ export const wick: Champion = {
       kind: "effigy",
       id: "wick.effigy",
       name: "Effigy",
-      description: "Raises an effigy for {4 s}, tied to the nearest enemy within {6 m} of it: they get [ground] and take {75%} of its damage. Leaving the {6 m}: {16 damage} and [stun] {1 s}.",
+      description: "An effigy in front of her for {4 s}, of the nearest seen enemy within {6 m} of it. What her side does to it, they take: {75%} of damage, statuses, shoves. Enemies break it.",
       details: [
-        "It holds one enemy to the end, seen or not. Being shoved or carried past the {6 m} counts as leaving, and the effigy is gone.",
-        "Enemies can break it ({50 health}): that frees the one it holds, unharmed. So does her death, or its time running out.",
-        "Her side's statuses and shoves pass through it too, zones and burns do not. An area that covers both hits the enemy twice.",
-        "It is solid: an enemy thrown into it takes a *Wall slam*.",
-        "With no seen enemy in reach it does not rise, and the energy stays.",
+        "Further than {6 m} from it the enemy is free; back inside, they are taken again. A nearer enemy takes their place.",
+        "It has {50 health} and is solid: an enemy thrown into it takes a *Wall slam*.",
+        "An area that covers both the effigy and the enemy hits them twice. Zones and burns do not pass through it.",
+        "With no enemy in reach it does not rise, and the energy stays.",
+        "[veil] does not free the enemy, but losing them from sight does.",
       ],
       icon: "effigy",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.5,
       castMoveMultiplier: 0,
-      // The owner's call: one enemy, the nearest as it rises, held to the end. On foot only (`holds`): they stay and are
-      // struck through the wax, break it, or walk out of the circle and pay for it (`onLeave`).
+      // The owner's call: the wax holds only who stands near it. Further than this they are free, and back in they
+      // are taken again; the nearest enemy in reach is the one it stands for.
       link: 6,
-      holds: ["ground"],
-      onLeave: { damage: 16, status: [{ id: "stun", duration: 1 }] },
       distance: 2.5,
       duration: 4,
       hp: 50,

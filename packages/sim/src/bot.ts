@@ -1438,6 +1438,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const reach = ranged && basic?.kind === "projectile" ? basic.range - 1 : EFFIGY_MELEE_REACH;
   for (const e of state.units) {
     if (!isEffigy(e) || e.dead || Math.hypot(e.x - b.x, e.z - b.z) > reach || !clearLine(state, b, e)) continue;
+    // Its own side's that stands for nobody carries nothing.
+    if (e.team === b.team && e.kind === "companion" && e.target < 0) continue;
     if (e.team !== b.team ? visibleTo(state, b.team, e) : !sees || !!solid || d > reach) {
       tgt = e;
       targetIsEnemy = false;

@@ -543,21 +543,6 @@ function effigyLink(ctx: Ctx, e: CompanionUnit): { share: number; victim: Champi
 }
 
 /**
- * An effigy is gone from the field (EffigyAbility), and its hold on its victim with it: what it holds the victim with
- * comes off, unless somebody else has put on a longer one.
- */
-export function endEffigy(ctx: Ctx, e: CompanionUnit, phase: "break" | "end" | "snap"): void {
-  if (e.dead) return;
-  e.dead = true;
-  const owner = championById(ctx.state, e.owner);
-  const victim = championById(ctx.state, e.target);
-  for (const id of (owner && effigyAbilityOf(owner.champion)?.holds) ?? []) {
-    if (victim && (statusOf(victim, id)?.time ?? 0) <= Math.max(0, e.modeTime) + ctx.dt * 2) removeStatus(ctx, victim, id, "consumed");
-  }
-  ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase });
-}
-
-/**
  * Damage to an effigy. From its owner's side it lands on the victim instead, the ability's share of it, as the same
  * blow from the same side of the victim. From anybody else it takes the effigy's own health, and the victim feels
  * nothing; at none left the effigy is broken.
@@ -583,7 +568,8 @@ function hurtEffigy(ctx: Ctx, e: CompanionUnit, damage: number, source: Unit | n
   if (e.hp <= 0) {
     // Broken: gone from the field, with none of what a companion's death costs or gives.
     e.hp = 0;
-    endEffigy(ctx, e, "break");
+    e.dead = true;
+    ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "break" });
   }
   return true;
 }
@@ -1236,11 +1222,12 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 
 /**
  * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy
- * while it stands: what the team does to that is done to the enemy it stands for (hitEffigy).
+ * while it stands for somebody: what the team does to that is done to the enemy it stands for (hitEffigy). One that
+ * stands for nobody carries nothing: its own side's shots pass through it.
  */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
   // A champion in the air (ADR 0067) or in its immaterial frames (ADR 0047) is not there to be hit: a shot flies on.
-  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)) && !isImmaterial(u));
+  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || (isEffigy(u) && u.kind === "companion" && u.target >= 0)) && !isImmaterial(u));
   // A spirit sitting on a champion is on its back (the `spirit` command): of the two, what reaches both in one tick
   // (a fast shot from behind) meets the spirit. It comes before its host here, where the first one touched is taken.
   for (let i = 0; i < list.length; i++) {

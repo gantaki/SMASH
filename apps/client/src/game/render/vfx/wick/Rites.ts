@@ -1,7 +1,7 @@
 // Melt, Votives, Jinx and Effigy. The wet edge closes in for Melt, runs out to the
 // actual reach on Rise, and breaks into loose arcs when a Votive is crossed.
 import * as THREE from "three";
-import { effigyAbilityOf, type SimEvent } from "@smash/sim";
+import type { SimEvent } from "@smash/sim";
 import { G, TAU } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
 import { V, type Engine } from "./engine.ts";
@@ -108,7 +108,7 @@ export class Rites {
         wax.spill(e.x, e.z, 0.91, 0.77, e.unit);
         wax.flareAt(heart, 1.6, 0.5, 0.33);
       }
-      if (e.phase === "rise") {
+      if (e.phase === "link" || e.phase === "rise") {
         const u = c.state.units.find(o => o.id === e.victim);
         if (!u || u.dead || c.hidden.has(u.id) || !c.seen(u.id, u.x, u.z)) {
           wax.arc(heart, base, 0.23, 0, { size: 0.15 });
@@ -119,15 +119,7 @@ export class Rites {
         for (let i = 0; i < (sparse ? 1 : 4); i++) {
           wax.arc(V(at.x, 0.33, at.z), heart, 0.31, 0.26, { size: 0.16 - i * 0.022, glow: 0.48, delay: i * 0.048, on: u.id });
         }
-      } else if (e.phase === "break" || e.phase === "snap") {
-        if (e.phase === "snap") {
-          // Left: the line of its link parts, and its wax is thrown after whoever stepped over it.
-          this.stamp("snap", e.unit, e.x, e.z, effigyAbilityOf("wick")?.link ?? 0);
-          const u = c.state.units.find(o => o.id === e.victim);
-          if (u && !c.hidden.has(u.id) && c.seen(u.id, u.x, u.z)) {
-            for (let i = 0; i < (sparse ? 2 : 6); i++) wax.arc(heart, { unit: u.id, y: 0.82 }, 0.24, 0.5, { size: 0.16, glow: 0.48, delay: i * 0.02 });
-          }
-        }
+      } else if (e.phase === "break") {
         wax.pop(heart, 1.65, 0.21);
         wax.ember(heart, sparse ? 3 : 12);
         const count = sparse ? 4 : 13;

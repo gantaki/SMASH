@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { OBSTACLES, arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit, type StatusSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, endEffigy, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, dragOrb, heal, hittables, hurt, movable, moveForced, pushCrates, raisePost, removeObstacle, sendCrate, targetPos } from "./combat.ts";
 import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./fling.ts";
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
@@ -13,7 +13,7 @@ import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
 import { isImmaterial } from "./immaterial.ts";
 import { allyNearCursor, championById, champions, chargeShareOf, companionOf, effigyAbilityOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
-import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statusOf, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { applyStatus, blocked, clearStatuses, dragFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { breakJar, climbOut, inJar } from "./jar.ts";
 import { countStreak, streakOf } from "./streak.ts";
@@ -30,8 +30,6 @@ const SPLIT_STEP = 0.1;
 const DOUBLE_ARRIVE = 0.06;
 /** Room a flying companion keeps between itself and an obstacle it was sent onto: the pad of the line-of-sight test. */
 const SIGHT_PAD = 0.4;
-/** How much sooner than the effigy its hold on the victim may run out before it is put on again (s): numerical, their clocks run apart by a tick. */
-const EFFIGY_HOLD_SLACK = 0.05;
 /** Extra reach when a rolling companion runs into someone. */
 const ROLL_PAD = 0.15;
 /** In `rolledOver`, in place of a unit id: the orb, rolled into once a roll like anybody else. */
@@ -506,17 +504,18 @@ export function effigySpot(state: MatchState, owner: ChampionUnit, a: Extract<Ab
 }
 
 /**
- * The enemy champion an effigy raised at `at` takes (EffigyAbility.link): of those of the other side within `link`
- * meters of it that its side sees, the nearest. Null when nobody is in reach.
+ * The enemy champion an effigy at `at` takes (EffigyAbility.link): of those of the other side within `link` meters of
+ * it that its side sees, the nearest. `held`, the one it stands for now, is kept under a veil (not in the fog). Null
+ * when nobody is in reach.
  */
-export function effigyTakes(state: MatchState, team: 0 | 1, at: Vec2, link: number): ChampionUnit | null {
+export function effigyTakes(state: MatchState, team: 0 | 1, at: Vec2, link: number, held = -1): ChampionUnit | null {
   let best: ChampionUnit | null = null;
   let bestD = Infinity;
   for (const c of champions(state)) {
     // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
     if (c.team === team || !onField(c)) continue;
     const d = Math.hypot(c.x - at.x, c.z - at.z);
-    if (d > link || d >= bestD || !visibleTo(state, team, c)) continue;
+    if (d > link || d >= bestD || !visibleTo(state, team, c, { throughVeil: c.id === held })) continue;
     bestD = d;
     best = c;
   }
@@ -526,48 +525,39 @@ export function effigyTakes(state: MatchState, team: 0 | 1, at: Vec2, link: numb
 /**
  * An effigy rises (EffigyAbility): its owner's effigy unit comes onto the field `distance` meters in front of the
  * owner, toward its aim, standing for whoever it takes there: solid like a companion lying as cover, with the
- * ability's health, for its duration, and holding its victim. One that already stands is replaced.
+ * ability's health, for its duration. One that already stands is replaced.
  */
 export function raiseEffigy(ctx: Ctx, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>): void {
   const { state } = ctx;
   const e = effigyOf(state, owner);
   if (!e) return;
+  resetCompanion(e, owner, true);
   const p = effigySpot(state, owner, a);
   const victim = effigyTakes(state, owner.team, p, a.link);
-  if (!victim) return;
-  endEffigy(ctx, e, "end");
-  resetCompanion(e, owner, true);
-  const face = Math.atan2(victim.x - p.x, victim.z - p.z);
-  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim.id, face } satisfies Partial<CompanionUnit>);
+  const face = victim ? Math.atan2(victim.x - p.x, victim.z - p.z) : owner.face;
+  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim?.id ?? -1, face } satisfies Partial<CompanionUnit>);
   ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "rise" });
-  holdVictim(ctx, e, a, owner, victim);
-}
-
-/** An effigy's hold on its victim (EffigyAbility.holds): on for as long as it stands, and back on when something took it off. */
-function holdVictim(ctx: Ctx, e: CompanionUnit, a: Extract<Ability, { kind: "effigy" }>, owner: ChampionUnit, victim: ChampionUnit): void {
-  for (const id of a.holds) {
-    if ((statusOf(victim, id)?.time ?? 0) < e.modeTime - EFFIGY_HOLD_SLACK) applyStatus(ctx, victim, { id, duration: e.modeTime }, { source: owner });
-  }
 }
 
 /**
- * One tick of an effigy: it stands until its time is up or its victim dies, and holds the victim meanwhile. A victim
- * found on the ground outside its link has left: it takes `onLeave`, and the effigy is gone. (One in the air is asked
- * where it lands, one inside another unit where it is let out.)
+ * One tick of an effigy: it stands until its time is up, and looks again for whom it stands for (effigyTakes): the
+ * victim it lets go of, or the one it takes instead, is told (phase `link`, victim -1 for nobody).
  */
-function effigy(ctx: Ctx, e: CompanionUnit, a: Extract<Ability, { kind: "effigy" }>, owner: ChampionUnit): void {
+function effigy(ctx: Ctx, e: CompanionUnit, a: Extract<Ability, { kind: "effigy" }>): void {
   e.vx = e.vz = 0;
   e.forced = null;
   e.modeTime -= ctx.dt;
-  const victim = championById(ctx.state, e.target);
-  if (e.modeTime <= 0 || !victim || victim.dead) return endEffigy(ctx, e, "end");
-  if (onField(victim) && !isImmaterial(victim) && Math.hypot(victim.x - e.x, victim.z - e.z) > a.link) {
-    endEffigy(ctx, e, "snap");
-    // (A blow that is not an attack: no stance answers it.)
-    applyOnHit(ctx, victim, a.onLeave, owner, e.x, e.z, { dot: true, blow: true, metric: a.id });
+  if (e.modeTime <= 0) {
+    e.dead = true;
+    ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "end" });
     return;
   }
-  holdVictim(ctx, e, a, owner, victim);
+  const next = effigyTakes(ctx.state, e.team as 0 | 1, e, a.link, e.target)?.id ?? -1;
+  if (next === e.target) return;
+  e.target = next;
+  const victim = championById(ctx.state, next);
+  if (victim) e.face = Math.atan2(victim.x - e.x, victim.z - e.z);
+  ctx.events.push({ t: "effigy", unit: e.id, victim: next, x: e.x, z: e.z, phase: "link" });
 }
 
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
@@ -1055,8 +1045,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   if (isEffigy(c)) {
     // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0033).
     const a = effigyAbilityOf(owner.champion);
-    if (owner.dead || !a) endEffigy(ctx, c, "end");
-    else effigy(ctx, c, a, owner);
+    if (owner.dead || !a) {
+      c.dead = true;
+      ctx.events.push({ t: "effigy", unit: c.id, victim: c.target, x: c.x, z: c.z, phase: "end" });
+    } else effigy(ctx, c, a);
     return;
   }
   if (owner.dead) return leave(ctx, c);

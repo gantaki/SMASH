@@ -1382,23 +1382,19 @@ export interface MeltAbility extends AbilityCommon {
 
 /**
  * Raises an effigy `distance` meters in front of the caster, toward the aim: a solid body of `radius` with `hp`
- * health that nothing moves, standing for `duration`. It stands for one enemy champion, its victim: the nearest one
- * within `link` meters of where it rises that the caster's side sees. It holds that one to its end, in sight or not:
- * meanwhile the victim has the statuses in `holds`, for as long as the effigy stands. A victim on the ground further than
- * `link` from it, however it got there (walked, shoved, carried), takes `onLeave`, and the effigy is gone. What the
+ * health that nothing moves, standing for `duration`. It stands for one enemy champion at a time, its victim: the
+ * nearest one within `link` meters of it that the caster's side sees. Every tick it looks again: a victim that walks
+ * further off is free, one that walks back in is taken again, and a nearer enemy takes its place. A victim that goes
+ * under a veil within reach stays taken; one lost in the fog (out of sight, in tall grass) is let go. What the
  * caster's side does to the effigy is done to the victim where it stands: `share` of the damage, every status, every
- * shove and pull as the same displacement. The victim's side breaks the effigy by hitting it, and the victim feels
- * nothing of that. It ends with its time or its health, and when the caster or the victim dies, and then `onLeave` does
- * not land. With nobody to take where it would rise, it does not start (ADR 0033).
+ * shove and pull as the same displacement; with no victim it carries nothing, and its own side's shots pass through
+ * it. The victim's side breaks the effigy by hitting it, and the victim feels nothing of that. It ends with its time
+ * or its health, and when the caster dies. With nobody to take where it would rise, it does not start (ADR 0033).
  */
 export interface EffigyAbility extends AbilityCommon {
   kind: "effigy";
-  /** How near the effigy an enemy champion has to be to be its victim, and how far from it that one may go (meters, from the effigy's middle to theirs). */
+  /** How near the effigy an enemy champion has to be to be its victim (meters, from the effigy's middle to theirs). */
   link: number;
-  /** The statuses its victim has while it stands (without a strength of their own). */
-  holds: readonly StatusId[];
-  /** What the victim takes for leaving the link. */
-  onLeave: OnHit;
   distance: number;
   duration: number;
   hp: number;
