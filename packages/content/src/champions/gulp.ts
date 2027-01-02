@@ -18,7 +18,8 @@ const BOGGED: OnHit = {
 };
 
 /**
- * A toad who swallows what comes at his friend (a shot, a crate, the friend himself) and decides where it comes out.
+ * A toad who swallows what comes at his friend (a shot, a crate, the friend himself), the orb too, and decides where it
+ * comes out.
  * The kit is played on his mouth (Champion.mouth): it holds one thing at a time, everyone sees what, and while it is
  * full his basic attack is Spit Out and his Tongue and Open Wide cannot be used. A protector: his damage is low, his
  * one shove and his one escape are the same button, and everything he saves somebody with has to be aimed.
@@ -30,7 +31,7 @@ export const gulp: Champion = {
   role: "Toad swallower · support",
   blurb: "Swallows shots, crates or allies, then spits them out where he aims.",
   playable: true,
-  stats: { hp: 205, radius: 0.75 },
+  stats: { hp: 210, radius: 0.75 },
   color: POND,
   particles: ["#9ab8ff", "#1f3a99"],
   companion: tadpole,
@@ -42,13 +43,13 @@ export const gulp: Champion = {
       kind: "spit",
       id: "gulp.spitOut",
       name: "Spit Out",
-      description: "Spits what he holds. A crate is thrown; an ally lands {5 m} ahead with a [shield] of {15}; the *Tadpole* flies on to bubble an enemy or ride an ally.",
+      description: "Spits what he holds. A crate or the orb is thrown; an ally lands {5 m} ahead with a [shield] of {15}; the *Tadpole* flies on to bubble an enemy or ride an ally.",
       details: [
         "The *Tadpole* flies {9 m}: the enemy it hits gets [bubble] for {1.8 s}, with a shield of the health it has left, {20} at most.",
         "It rides the first ally it passes for the time it had left. On a wall, the orb or a miss it is gone.",
         "The ally flies over walls, lands without a blow and keeps the [shield] for {2 s}.",
-        "A crate or a powder barrel hurts the enemy it runs into.",
-        "Held too long, an ally or a crate drops out in front of him, and the *Tadpole* sits on him.",
+        "A crate, a powder barrel or the orb hurts the enemy it runs into; the orb also gives *Knockback* {3 m}.",
+        "Held too long, an ally, a crate or the orb drops out in front of him, and the *Tadpole* sits on him.",
       ],
       icon: "spitout",
       cooldown: 0.35,
@@ -57,6 +58,8 @@ export const gulp: Champion = {
       castMoveMultiplier: 0,
       spreadDeg: 10,
       crateSpeed: 14,
+      // It slides on for about 10 m (rules.orbPush.friction), as far as a spitball flies.
+      orbSpeed: 12,
       ally: { distance: 5, duration: 0.4, status: [{ id: "shield", amount: 15, duration: 2 }] },
       companion: { speed: 16, range: 9, radius: 0.4, visual: { core: "#f2fbff", glow: SPIT, size: 0.3 } },
       color: SPIT,
@@ -76,16 +79,16 @@ export const gulp: Champion = {
         "With *Big Gulp* in his mouth the button does nothing.",
       ],
       icon: "spitball",
-      // A shot every 0.65 s: 15.4 damage a second (9 was 13.8, the low end of the roster).
-      cooldown: 0.35,
+      // A shot every 0.75 s: 13.3 damage a second, the low end of the roster (the owner's call; it was 15.4).
+      cooldown: 0.45,
       castTime: 0.3,
       castMoveMultiplier: 0.1,
       // Slower than the roster's basic shots (30–36), the price of its size: a glob to be seen coming.
       speed: 26,
       range: 10,
-      // Twice the breadth of a basic shot (0.3–0.44 m), the owner's call: easy to land in the open, and the first to
-      // catch on a corner (a shot is stopped by what is solid within its radius; he is 0.75 himself).
-      radius: 0.8,
+      // Half again the breadth of a basic shot (0.3–0.44 m), the owner's call (0.8 was too easy): easy to land in the
+      // open, and the first to catch on a corner (a shot is stopped by what is solid within its radius).
+      radius: 0.65,
       // Spit sticks: a moment's drag on the step, gone as it fades.
       onHit: { damage: 10, status: [{ id: "slow", amount: 0.4, duration: 0.3, fading: true }] },
       visual: { core: "#f2fbff", glow: SPIT, size: 0.28 },
@@ -98,13 +101,13 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.tongue",
       name: "Tongue",
-      description: "A tongue ({12 m}). An enemy: {16 damage}, pulled {4 m} in; he heals {16 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate or his *Tadpole*, for {4 s}.",
+      description: "A tongue ({12 m}). An enemy: {16 damage}, pulled {4 m} in; he heals {12 health}. An ally at its tip is swallowed for {1.5 s} and heals {15 health}; a crate, orb or *Tadpole*, for {4 s}.",
       details: [
         "It goes no further than the cursor. An ally is taken only within {1.2 m} of its tip, not on the way.",
         "Nothing reaches the ally inside. Their own mobility button lets them out early.",
         "It takes the *Tadpole* off an ally, and off him when aimed at his own feet.",
         "The pull stops against him. Something hard on the way is a *Wall slam*.",
-        "He heals off the orb too, but not off an enemy's R. With a full mouth the button is locked.",
+        "He heals off the orb too, then swallows it; not off an enemy's R. With a full mouth the button is locked.",
       ],
       icon: "tongue",
       // A pull on ADR 0062's budget: 16 damage, a 0.6 s wind-up, 12 m; 6 s, the short end, as it saves an ally too.
@@ -115,8 +118,8 @@ export const gulp: Champion = {
       range: 12,
       radius: 0.4,
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)
-      // It heals him for what it deals: Battlerite's Claw of the Wicked.
-      onHit: { damage: 16, knockback: { distance: 4, duration: 0.3, toward: true }, healsCaster: 16 },
+      // It heals him for most of what it deals (Battlerite's Claw of the Wicked; the owner's call, 12 of the 16).
+      onHit: { damage: 16, knockback: { distance: 4, duration: 0.3, toward: true }, healsCaster: 12 },
       // Either way a heal: his own off an enemy, the ally's when it saves them (then a shield as they are spat out).
       tongue: { allyRadius: 1.2, allyHeal: 15 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },
@@ -214,7 +217,7 @@ export const gulp: Champion = {
       kind: "companionCommand",
       id: "gulp.tadpole",
       name: "Tadpole",
-      description: "Rides the ally nearest the cursor, or him, for {4 s}: its {40 health} bubble takes the hits, and {50%} of what is left heals them. Spat at a foe: [bubble] {1.8 s}, shield up to {20}.",
+      description: "Rides the ally nearest the cursor, or him, for {4 s}: its {30 health} bubble takes the hits, and {50%} of what is left heals them. Spat at a foe: [bubble] {1.8 s}, shield up to {20}.",
       details: [
         "Flies to an ally up to {10 m} away and follows them.",
         "It heals only after riding its whole time: burst or taken off early, it heals nobody.",

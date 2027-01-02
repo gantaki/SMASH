@@ -64,7 +64,7 @@ An example marked "(shelved)" is a button no champion plays now, kept with its n
 | `companionCommand` | Summons the companion and sends it to the aim point; what it does is its `CompanionDef.command` ([GAME_DESIGN.md "R"](GAME_DESIGN.md#r)). | The command's own | - | Wisp, Hound, Double, Spirit |
 | `maw` | A stance with a side: every enemy shot from inside the arc is swallowed into the mouth, and all are spat back along the aim (each with its whole range) when the stance runs its time; shut early by control, it loses them. A blow that is not a shot, from inside the arc, is negated and its dealer gets `punish`. No attack or cast; not while the mouth is full. | The arc, thinning out | `duration`, `moveMultiplier`, `halfAngleDeg`, `reach` | Open Wide |
 | `gulp` | Everything in the cone is inside the caster for up to `hold`: champions friend and foe, crates, barrels, the orb. He swells, is unstoppable, and of his buttons only those in `usable` work. Each tick enemies inside take `enemyTick`, allies get `allyTick`; a lit barrel burns on and, burnt down, blows up where he stands and lets everything out. The button again, or the time, spits everything out ahead, each its own way at random in the cone (one slice of it each): enemies thrown (`release`), allies landing in it (`allyRelease`), crates flying, the orb set down; `cough` damage taken lets everything out with nothing more. | The cone | `range`, `halfAngleDeg`, `swell`, `moveMultiplier`, `tickInterval`, `usable` | Big Gulp |
-| `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `ally`, `companion` | Spit Out |
+| `spit` | The basic attack while the mouth is full (`Champion.mouth.spit`). Caught shots are not its: a maw spits them itself as it shuts (several: a fan). A crate is thrown; the orb is sent rolling (`orbSpeed`) and rams who it meets; an ally is thrown and lands without a blow; the companion flies as a shot of its own. | A strip to its reach | `spreadDeg`, `crateSpeed`, `orbSpeed`, `ally`, `companion` | Spit Out |
 | `encore` | A shot allies catch; anything solid stops it. The first allied champion it reaches, or its caster's own fork, gets back the button (RMB, Space, Q or E) it used last that is still on cooldown. `onEnemy`: the first enemy reached takes a hit instead. Nothing to give back: `emptyCooldown`. | A line | `speed`, `range`, `radius`, `visual` | Encore (shelved) |
 | `slowDome` | A circle at the aim point: enemy shots inside fly at `shotSpeed` of their speed, and every `tickInterval` it puts `status` on the enemy champions inside (not a hit). It blocks nothing and hurts nobody. | Its circle | `maxRange`, `radius`, `duration` | Fermata (shelved) |
 | `rewind` | The caster and every living ally within `radius` go back to where they stood `seconds` ago, and to the health and heal cap they had then if that was more; control and debuffs fall off. Energy and cooldowns are not given back. [ADR 0032](adr/0032-history-in-match-state.md). | Its circle, and a line from each champion to where it will stand | `sampleInterval` | Da Capo (shelved) |
@@ -92,7 +92,7 @@ What a designer adds to a kind, rather than a kind of its own.
 | `allyHeal` | Passes through an allied champion and heals it this much at once, once a shot (once a volley for a fan with `onePerTarget`). | Aria |
 | `stopsOnAlly` | With `allyCooldown` or `throughAlly`: the shot ends on the first allied champion it reaches instead of flying on. | Note |
 | `jump` | Where the shot lands it jumps once to a champion of the other side within `radius` of the one it reached (Battlerite's Blood Kunai): off an enemy champion to the most hurt allied champion, the caster too, who gets `allyHeal` and `throughAlly`; stopped on an ally (`stopsOnAlly`), to the nearest enemy champion, who takes `onHit`. The orb is an enemy to it both ways: jumped off, and jumped to when it is the nearest. Nobody within it: no jump (the `shotJump` event). `chain`: it goes on jumping, `hits` landings in all and `time` seconds apart, `damageLoss` and `healLoss` weaker each time: to a champion of the other side (one not struck yet first), else to the orb, a companion or one more of the same side, once each. | Aria, Arpeggio |
-| `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
+| `tongue` | Ends at the aim point with a line back to the mouth. An enemy takes its hit; so does the orb, which is then swallowed instead of dragged (if the hit did not break it); a crate, its own companion or the ally nearest its tip (within `allyRadius`) is swallowed. Not while the mouth is full. `allyHeal`: the ally it swallows is healed this much at once. | Tongue |
 | `tether` | Sticks to the first thing it meets. Something tall: the caster is pulled to it and perches for up to `perch`. An enemy: its hit, and the caster is pulled to it. `landed`: statuses when that brings it down. | Dragline |
 | `companionEcho` | Its companion fires from cover at the same moment, parallel to the caster. | Quillburst |
 | `needle` | The shot pushes planted needles along its path and plants one past a victim or where the shot ends. | Needlework |
@@ -149,16 +149,16 @@ answer. It is drawn as a candle over the head that shortens with its time, its f
 ### A mouth, and being inside
 
 A champion can have a **mouth** (`Champion.mouth`; Chanchu; [ADR 0031](adr/0031-inside-another-unit.md)). It holds one
-thing at a time for up to `hold` seconds: a shot an open maw caught, a crate or his own companion his tongue reached,
+thing at a time for up to `hold` seconds: a shot an open maw caught, a crate, the orb or his own companion his tongue reached,
 or an allied champion at the tongue's tip (`allyHold` at most; the ally leaves early with its own mobility key). While
 it is full the basic attack is Spit Out, and what would fill it again (the tongue, the maw) is struck through on the
-HUD. What runs out of time is dropped in front of him: an ally steps out, a crate drops, a shot is gone, the companion
+HUD. What runs out of time is dropped in front of him: an ally steps out, a crate or the orb drops, a shot is gone, the companion
 rides him. Everyone sees what he holds: the cheeks puff, and a token over his head shows the thing.
 
 A unit that is swallowed is **inside** its holder: alive, carried along, and off the field for everything. No hit,
 status, shove, zone, shard or dais reaches it; it is no eye for the fog; bots do not aim at it; it can press nothing
-but its way out. Only a Big Gulp swallows the orb (held, it is not dead: it does not come back at the centre meanwhile),
-and crates and barrels with it; a lit barrel goes on burning inside.
+but its way out. The orb held in a mouth (off the tongue, or in a Big Gulp) is not dead: nobody can hurt it, and it does
+not come back at the centre meanwhile. A Big Gulp takes crates and barrels too; a lit barrel goes on burning inside.
 
 A champion can also be inside **his own companion** (Gochu in his Kimchi Jar; [ADR 0059](adr/0059-a-champion-inside-his-own-companion.md)):
 the same `inside`, with `ChampionUnit.hide` holding the clock (`jar.ts`). His Space (`hidesInCompanion` on the scurry)

@@ -12,7 +12,7 @@ import { segmentDistance } from "./math.ts";
 import { gateOf, portalProjectile, rollCrateTo } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { slotOfAbility, startYank } from "./fling.ts";
-import { mouthProjectile } from "./mouth.ts";
+import { mouthProjectile, swallowOrb, tongueTakesOrb } from "./mouth.ts";
 import { addTone, endTone } from "./melody.ts";
 import { reelToTarget, stickLine } from "./perch.ts";
 import { countStreak, streakOfAbility } from "./streak.ts";
@@ -868,6 +868,9 @@ export function updateProjectiles(ctx: Ctx): void {
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
+      // A tongue takes the orb into the mouth instead of dragging it.
+      const licked = t === "orb" && tongueTakesOrb(ctx, p);
+      if (licked) onHit = { ...onHit, knockback: undefined };
       const repeat = p.disc?.spec.repeatDamage;
       if (repeat !== undefined && p.hits.includes(key)) onHit = { damage: repeat };
       if (p.boost) onHit = { ...onHit, damage: onHit.damage + p.boost.damage, ...(p.boost.status ? { status: [...(onHit.status ?? []), ...p.boost.status] } : {}) };
@@ -895,6 +898,7 @@ export function updateProjectiles(ctx: Ctx): void {
         const haul = haulPast(owner, pos.x, pos.z, pos.radius, over);
         shoveOrb(ctx, haul.nx, haul.nz, haul.slide, credit ?? owner);
       }
+      if (landed && licked) swallowOrb(ctx, p);
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
       // A line that hit somebody reels its caster in to them.

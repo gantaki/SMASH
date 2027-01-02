@@ -2684,7 +2684,7 @@ export class GameView {
           if (!u || u.kind !== "champion" || this.unseen(state, u)) break;
           const c = getChampion(u.champion);
           p.emit(u.x, 1.3, u.z, { n: e.what === "gulp" ? 40 : 16, spd: 3, vy: 0.5, col: rgb(c.particles[0]), col2: rgb(c.particles[1]), life: 0.35, size: 0.3, jit: 0.4 });
-          const cue = e.what === "shots" ? "gulp_shot" : e.what === "gulp" ? "gulp_chomp" : e.what === "crate" ? "gulp_crate" : "gulp_carry";
+          const cue = e.what === "shots" ? "gulp_shot" : e.what === "gulp" ? "gulp_chomp" : e.what === "crate" || e.what === "orb" ? "gulp_crate" : "gulp_carry";
           this.sound(cue, u.x, u.z, 1, u.id, focus(u.id));
           break;
         }

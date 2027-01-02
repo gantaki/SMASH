@@ -367,7 +367,7 @@ export const double: CompanionDef = {
 
 /**
  * Chanchu's Tadpole: a tadpole in a bubble of spit. It rides on whoever of his side he sends it to, and what would hurt
- * its host bursts on the bubble instead: its 40 health are the shield. He can take it off its host with his tongue and
+ * its host bursts on the bubble instead: its 30 health are the shield. He can take it off its host with his tongue and
  * spit it at an enemy, where the bubble closes on them. No blow of its own.
  */
 export const tadpole: CompanionDef = {
@@ -375,7 +375,7 @@ export const tadpole: CompanionDef = {
   name: "Tadpole",
   // The Tongue takes it off its host; spat, it bubbles an enemy or rides an ally.
   links: ["primary", "secondary"],
-  hp: 40,
+  hp: 30,
   radius: 0.45,
   moveSpeed: 7,
   // A bubble drifting over the floor to its host: there within a second from anywhere in its reach.

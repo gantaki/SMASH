@@ -31,7 +31,7 @@ export interface SolidId {
 export type DenyReason = "cooldown" | "energy" | "blocked" | "reload" | "busy";
 
 /** What a mouth can hold (MouthContent in state.ts). Declared before the event union so that the union stays the last thing in the file. */
-export type MouthKind = "shots" | "crate" | "ally" | "companion" | "gulp";
+export type MouthKind = "shots" | "crate" | "orb" | "ally" | "companion" | "gulp";
 
 export type SimEvent =
   | { t: "phase"; phase: Phase; round: number }
