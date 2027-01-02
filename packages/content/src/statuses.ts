@@ -357,8 +357,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Tala's Lasso: a rope to her; past its end it snaps into a root. */
   tied: { category: "control", stacking: "replace", amount: "meters", blocks: {}, tether: true, mote: "feet", description: "Tied to whoever put it on. Going further from them than the rope reaches snaps it into a root.", label: "tied", color: "#c98a4b", rank: 3 },
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", description: "Walks toward whoever put it on. Can't attack, cast or aim.", label: "lure", color: "#f76cff", rank: 4 },
-  /** Somebody is inside and walks it (PossessAbility.enemy.puppet): `amount` slower than it would walk. Varga's Puppeteer. */
-  puppet: { category: "control", stacking: "longest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "led", mote: "head", description: "Walked by whoever is inside it, slower than its own pace. Can't attack, cast or aim.", label: "puppet", color: "#b3478a", rank: 4 },
+  /** Somebody is inside and walks it (PossessAbility.enemy.puppet), at its own pace. Varga's Puppeteer. */
+  puppet: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "led", mote: "head", description: "Walked by whoever is inside it, at its own pace. Can't attack, cast or aim.", label: "puppet", color: "#b3478a", rank: 4 },
   /**
    * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
    * a stun, and the bubble takes the next `amount` damage in its place. Beaten off, or its time up, the unit is free:

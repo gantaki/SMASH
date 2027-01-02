@@ -1893,7 +1893,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         case "possess": {
           // Walking the enemy (Varga's Puppeteer): at one winding something heavy up, to cut it and be off with them; to bring
           // them to a friend close by; now and then otherwise. Below the cap, as the bar is for its R and its ultimate too.
-          if (a.enemy.puppet === undefined || sleeper || block || d > a.range - LUNGE_SHORT || b.energy >= EX_ENERGY_CAP) break;
+          if (!a.enemy.puppet || sleeper || block || d > a.range - LUNGE_SHORT || b.energy >= EX_ENERGY_CAP) break;
           const friend = champions(state).some((t) => t.team === b.team && t !== b && onField(t) && Math.hypot(t.x - p.x, t.z - p.z) < PUPPET_FRIEND);
           if (rng.next() < dt * (p.cast && p.cast.slot !== "primary" ? 4 : friend ? 0.8 : 0.3) * rate) return press(slot, leadAim(b, ai, D, p, (a.castTime ?? 0) + d / (a.range / a.duration)), true);
           break;

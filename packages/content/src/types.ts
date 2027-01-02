@@ -1557,8 +1557,8 @@ export interface SlowDomeAbility extends AbilityCommon {
  * lunges up to `range` in `duration` seconds, no further than the cursor; it stops at what is solid. The first champion in
  * its way, friend or foe, or its own bat (CompanionCommand `bat`), is its host: it goes inside (UnitBase.inside).
  * - An enemy: stunned while the caster is inside, `enemy.hold` at most. As the caster bursts out the host takes
- *   `enemy.onHit`. With `enemy.puppet` it is not stunned but walked: where the caster's movement keys say, slower than its
- *   own pace by that fraction (status `puppet`). Freed of the hold by somebody, it is left at once. One that cannot be held (unstoppable) takes that at once and is not entered.
+ *   `enemy.onHit`. With `enemy.puppet` it is not stunned but walked: where the caster's movement keys say, at its own
+ *   pace (status `puppet`). Freed of the hold by somebody, it is left at once. One that cannot be held (unstoppable) takes that at once and is not entered.
  * - An allied champion: inside for up to `ally.time`, and it has `ally.status` meanwhile.
  * - Its own bat (`intoCompanion`), which hangs still from its patrol while its owner winds up and lunges with the cursor within
  *   `call` meters of it, caught within `touch` meters more than a body: inside for up to `time`, and the bat is
@@ -1573,7 +1573,7 @@ export interface PossessAbility extends AbilityCommon {
   kind: "possess";
   range: number;
   duration: number;
-  enemy: { hold: number; onHit: OnHit; puppet?: number };
+  enemy: { hold: number; onHit: OnHit; puppet?: boolean };
   ally: { time: number; status: readonly StatusSpec[] };
   out: { distance: number; duration: number };
   intoCompanion?: { time: number; hp: number; speed: number; call: number; touch: number; bite: { range: number; halfAngleDeg: number; interval: number; onHit: OnHit } };

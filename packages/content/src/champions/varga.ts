@@ -111,15 +111,15 @@ export const varga: Champion = {
       {
         id: "varga.possession.ex",
         name: "Puppeteer",
-        description: "As *Possession*, but the enemy is not stunned and not hurt: for up to {1.5 s} she walks them where she wants ([puppet], {40%} slower). Again: out at once.",
+        description: "As *Possession*, but the enemy is not stunned and not hurt: for up to {1.5 s} she walks them where she wants ([puppet]). Again: out at once.",
         details: [
-          "Her movement keys walk them. They can't attack, cast or aim meanwhile.",
+          "Her movement keys walk them, at their own speed. They can't attack, cast or aim meanwhile.",
           "They walk into fire, wind and any area on the floor as on their own feet.",
           "Freed by an ally of theirs, they drop her where they stand.",
           "Into an ally or her *Bat* it goes as *Possession* does.",
         ],
-        // In place of the stun, not on top of it: no blow, no blood, and the enemy's own slower steps.
-        enemy: { hold: 1.5, onHit: { damage: 0 }, puppet: 0.4 },
+        // In place of the stun, not on top of it: no blow and no blood.
+        enemy: { hold: 1.5, onHit: { damage: 0 }, puppet: true },
       },
     ),
     q: {

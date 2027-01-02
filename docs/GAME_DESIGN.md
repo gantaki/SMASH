@@ -571,7 +571,7 @@ with half of it for a champion's dear one (50; [ADR 0013](adr/0013-ex-abilities.
 | Solara | Shift + Space | **Sunfall** | 50 energy. A leap up to 9 m in place of the dash: 20 damage and a 3 m knockback within 3 m |
 | Ferro | Shift + RMB | **Crosscut** | Two discs meet at the cursor up to 13 m away for 10 damage each. Each returns for 4 damage |
 | Ferro | Shift + Space | **Remanence** | Both ends of the blink apply `magnet` for 2.5 s and knock enemies within 3 m back 2.5 m. Both can cause a wall slam. |
-| Varga | Shift + Space | **Puppeteer** | In place of Possession's stun she walks the enemy by her own movement keys for up to 1.5 s, 40% slower than their own pace; no damage |
+| Varga | Shift + Space | **Puppeteer** | In place of Possession's stun she walks the enemy by her own movement keys for up to 1.5 s, at their own pace; no damage |
 | Rosmar | Shift + RMB | **Keelhaul** | The catch is thrown over him to land 4 m behind him; the Anchor swings a full circle |
 
 ---

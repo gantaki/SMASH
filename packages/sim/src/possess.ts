@@ -26,7 +26,7 @@ const abilityIn = (u: ChampionUnit): Possess | undefined => {
 };
 
 /** What it holds an enemy with while it is inside: a stun, or its own steps (PossessAbility.enemy.puppet). */
-const holdOf = (a: Possess): StatusSpec => (a.enemy.puppet === undefined ? { id: "stun", duration: a.enemy.hold } : { id: "puppet", duration: a.enemy.hold, amount: a.enemy.puppet });
+const holdOf = (a: Possess): StatusSpec => ({ id: a.enemy.puppet ? "puppet" : "stun", duration: a.enemy.hold });
 /** Whether leaving an enemy is a blow at all. */
 const hurts = (a: Possess): boolean => a.enemy.onHit.damage > 0;
 

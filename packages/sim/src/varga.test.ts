@@ -11,7 +11,7 @@ import { applyStatus, removeStatus, statusOf } from "./status.ts";
 const { primary: orb, secondary: vein, mobility: lunge, q: pact, e: wound, ultimate: rite } = varga.abilities;
 const hunt = bat.command;
 const blood = varga.blood!;
-if (orb?.kind !== "projectile" || vein?.kind !== "vein" || lunge?.kind !== "possess" || !lunge.intoCompanion || lunge.ex?.kind !== "possess" || lunge.ex.enemy.puppet === undefined || pact?.kind !== "buff" || wound?.kind !== "projectile" || rite?.kind !== "groundAoe" || !rite.spheres || hunt.kind !== "bat")
+if (orb?.kind !== "projectile" || vein?.kind !== "vein" || lunge?.kind !== "possess" || !lunge.intoCompanion || lunge.ex?.kind !== "possess" || !lunge.ex.enemy.puppet || pact?.kind !== "buff" || wound?.kind !== "projectile" || rite?.kind !== "groundAoe" || !rite.spheres || hunt.kind !== "bat")
   throw new Error("Varga's kit changed shape");
 const into = lunge.intoCompanion;
 const spheres = rite.spheres;
@@ -383,7 +383,7 @@ describe("Puppeteer", () => {
     return s;
   };
 
-  it("walks the enemy by her keys, slower than their own pace, and they can do nothing", () => {
+  it("walks the enemy by her keys, at their own pace, and they can do nothing", () => {
     const s = into();
     expect(hasStatus(s.b, "stun")).toBe(false);
     const x = s.b.x;
@@ -391,12 +391,13 @@ describe("Puppeteer", () => {
     s.inputs[1]!.move = { x: 1, z: 0 };
     s.press(1, "primary", -7, 4.5);
     const ev = s.run(0.6);
-    expect(x - s.b.x).toBeGreaterThan(rules.movement.speed * (1 - puppeteer.enemy.puppet!) * 0.6 * 0.8);
-    expect(x - s.b.x).toBeLessThan(rules.movement.speed * (1 - puppeteer.enemy.puppet!) * 0.6 * 1.05);
+    expect(x - s.b.x).toBeGreaterThan(rules.movement.speed * 0.6 * 0.8);
+    expect(x - s.b.x).toBeLessThan(rules.movement.speed * 0.6 * 1.05);
     expect(s.a.x).toBeCloseTo(s.b.x, 0);
     expect(of(ev, "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    // (From its full pace it takes a moment to stop.)
     s.inputs[0]!.move = { x: 0, z: 0 };
-    s.run(0.1);
+    s.run(0.2);
     const at = s.b.x;
     s.run(0.1);
     expect(s.b.x).toBeCloseTo(at);
