@@ -179,7 +179,7 @@ function meet(ctx: Ctx, u: ChampionUnit, a: Possess): boolean {
       return true;
     }
     // Taken hold of: a parry, a raised shield or a fake turns it, and one who cannot be held is only struck.
-    const held = applyOnHit(ctx, t, { damage: 0, status: [holdOf(a)] }, u, u.x, u.z, { directed: true, pierces: false, ability: a.id });
+    const held = applyOnHit(ctx, t, { damage: 0, status: [holdOf(a)] }, u, u.x, u.z, { directed: true, grasps: true, ability: a.id });
     if (held && hasStatus(t, holdOf(a).id) && onField(t) && !t.forced) enter(ctx, u, t, a.enemy.hold);
     else {
       if (held && hurts(a)) applyOnHit(ctx, t, a.enemy.onHit, u, u.x, u.z, { directed: true, ability: a.id });

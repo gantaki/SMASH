@@ -185,7 +185,8 @@ export function biteRidden(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec
     const dz = pos.z - c.z;
     const d = Math.hypot(dx, dz);
     if (d > range + pos.radius || (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), c.face)) > half + Math.atan2(pos.radius, d))) continue;
-    if (!applyOnHit(ctx, t, onHit, owner, c.x, c.z, { directed: true, impactId: abilityId })) continue;
+    // (The bat's own blow, credited to its owner: what answers it answers the bat, which can be reached.)
+    if (!applyOnHit(ctx, t, onHit, c, c.x, c.z, { directed: true, impactId: abilityId })) continue;
     hit = true;
     if (t !== "orb" && t.kind === "champion") c.sips = Math.min(most, (c.sips ?? 0) + 1);
     // (A counter or a fall of its own may have thrown it out.)

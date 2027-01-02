@@ -354,6 +354,26 @@ describe("Possession", () => {
     expect(damageTo(ev, s.b)).toBe(lunge.enemy.onHit.damage);
   });
 
+  it("is turned by what turns a blow: Backflip, Fake Out, Open Wide", () => {
+    for (const ex of [false, true])
+      for (const [foe, turned] of [["latch", "counter"], ["feint", "fakeOut"], ["gulp", null]] as const) {
+        const s = scene(foe);
+        place(s.b, -3, 4.5);
+        s.a.energy = rules.energy.exCost;
+        s.inputs[1]!.aim = { x: -7, z: 4.5 };
+        s.run(0.3);
+        s.press(0, "mobility", 0, 4.5, ex);
+        s.run(lunge.castTime! - 0.05);
+        s.press(1, "q", -7, 4.5);
+        const ev = s.run(lunge.duration + 0.1);
+        const label = `${foe}${ex ? " (Puppeteer)" : ""}`;
+        expect(of(ev, "possessIn"), label).toHaveLength(0);
+        expect(hasStatus(s.b, "stun") || hasStatus(s.b, "puppet"), label).toBe(false);
+        if (turned) expect(ev.some((e) => e.t === turned), label).toBe(true);
+        else expect(hasStatus(s.a, "root"), label).toBe(true);
+      }
+  });
+
   it("lets her out where the host was when the host falls, and leaves no one inside", () => {
     const s = scene();
     place(s.b, -3, 4.5);
@@ -662,6 +682,18 @@ describe("in her bat", () => {
     expect(s.a.inside).toBe(-1);
     expect(s.a.possess).toBeNull();
     expect(Math.hypot(s.a.x + 4, s.a.z - 4.5)).toBeLessThan(1);
+  });
+
+  it("what answers a bite answers the bat: a pact turns its share on it, not on her", () => {
+    const s = riding();
+    place(s.pet, -4, 4.5);
+    place(s.b, -2.3, 4.5);
+    applyStatus(ctxOf(s.state), s.b, { id: "pact", amount: 0.33, duration: 2 }, { source: s.b });
+    const hp = s.pet.hp;
+    s.press(0, "primary", 0, 4.5);
+    s.run(0.05);
+    expect(hp - s.pet.hp).toBeCloseTo(into.bite.onHit.damage * 0.33);
+    expect(s.a.blood.charges).toBe(1);
   });
 
   it("it is shoved as a champion is, her inside; killed and called again, it is as frail as ever", () => {

@@ -94,6 +94,8 @@ export interface HurtOptions {
   ability?: string;
   /** Attribution for a delayed effect without changing its existing presentation or sound. */
   metric?: string;
+  /** A touch that deals nothing but takes hold of its target (a lunge into a body): what turns a blow turns it too. */
+  grasps?: boolean;
   /** Visual identity for abilities that have separate contact audio and damage accounting. */
   impactId?: string;
   release?: number;
@@ -241,6 +243,17 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
     if (target.dead || isInvulnerable(target)) return false;
+    if (opts.grasps && source && target.kind === "champion" && source.team !== target.team) {
+      if (target.fakeOut) {
+        fakeOutHit(ctx, target, source);
+        return false;
+      }
+      if (mawTurns(ctx, target, source, opts.from)) return false;
+      if (hasStatus(target, "counter")) {
+        counterHit(ctx, target, source);
+        return false;
+      }
+    }
     if (metric && credit && target.kind === "champion") recordContact(state, credit, target, metric, 0, opts.release);
     return true;
   }
