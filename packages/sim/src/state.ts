@@ -219,14 +219,15 @@ export const onField = (u: { dead: boolean; inside: number }): boolean => !u.dea
 
 /**
  * What a mouth holds (MouthSpec): shots caught by an open maw (plain copies, off the field); a crate (its obstacle,
- * not `alive` meanwhile); an allied champion (`inside` the holder); the holder's own companion (off the field: the
+ * not `alive` meanwhile); the orb (not `alive` meanwhile either: orbHeld); an allied champion (`inside` the holder); the holder's own companion (off the field: the
  * health it had and the seconds it had left to ride); or everything a Big Gulp took (GulpAbility: `slot` it came
  * from, the champions inside, the crates and barrels (their obstacles, not `alive` meanwhile), whether it holds the orb
- * (not `alive` meanwhile either: orbHeld), the seconds to the next tick and the damage the holder has taken since).
+ * (as above), the seconds to the next tick and the damage the holder has taken since).
  */
 export type MouthContent =
   | { kind: "shots"; shots: Projectile[] }
   | { kind: "crate"; obstacle: number }
+  | { kind: "orb" }
   | { kind: "ally"; unit: number }
   | { kind: "companion"; hp: number; left: number }
   | { kind: "gulp"; slot: AbilitySlot; units: number[]; obstacles: number[]; orb: boolean; tick: number; hurt: number };
@@ -1087,8 +1088,9 @@ export interface OrbBurn {
   source: number;
 }
 
-/** The orb is in somebody's mouth (a Big Gulp): not `alive`, and not due back either until it is let out. */
-export const orbHeld = (state: MatchState): boolean => champions(state).some((u) => u.mouth?.content.kind === "gulp" && u.mouth.content.orb);
+/** The orb is in somebody's mouth (a tongue's catch, or a Big Gulp): not `alive`, and not due back either until it is let out. */
+export const orbHeld = (state: MatchState): boolean =>
+  champions(state).some((u) => u.mouth?.content.kind === "orb" || (u.mouth?.content.kind === "gulp" && u.mouth.content.orb));
 
 /** The orb back at the centre, at rest. */
 export function resetOrbMotion(orb: Orb): void {

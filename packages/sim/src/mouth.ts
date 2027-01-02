@@ -197,12 +197,35 @@ export function lash(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): voi
   p.tongue = { allyRadius: a.tongue.allyRadius, allyHeal: a.tongue.allyHeal };
 }
 
+/** Whether the champion `p` is the tongue of could swallow something now: on the field, its mouth empty. */
+const canSwallow = (owner: ChampionUnit | undefined): owner is ChampionUnit => !!owner && !!mouthSpec(owner) && !owner.dead && owner.inside < 0 && !owner.mouth;
+
+/** A tongue that touches the orb will swallow it: its hit leaves out the drag (updateProjectiles). */
+export const tongueTakesOrb = (ctx: Ctx, p: Projectile): boolean => !!p.tongue && canSwallow(championById(ctx.state, p.owner));
+
+/** A tongue has struck the orb: what its blow did not break goes into the mouth, with the health it has left. */
+export function swallowOrb(ctx: Ctx, p: Projectile): void {
+  const owner = championById(ctx.state, p.owner);
+  const orb = ctx.state.orb;
+  if (!orb.alive || !canSwallow(owner)) return;
+  takeOrb(ctx);
+  fill(ctx, owner, { kind: "orb" }, mouthSpec(owner)!.hold, -1, orb.x, orb.z);
+}
+
+/** The orb leaves the field for a mouth: at rest, its flight off a jump pad over. */
+function takeOrb(ctx: Ctx): void {
+  const orb = ctx.state.orb;
+  delete orb.padFlight;
+  orb.alive = false;
+  orb.vx = orb.vz = 0;
+}
+
 /** What a tongue swallows where it is now: a crate it touches, its champion's companion, and at its tip the nearest ally. */
 function tongueCatch(ctx: Ctx, p: Projectile): boolean {
   const { state } = ctx;
   const owner = championById(state, p.owner);
   const spec = owner ? mouthSpec(owner) : undefined;
-  if (!owner || !spec || !p.tongue || owner.dead || owner.inside >= 0 || owner.mouth) return false;
+  if (!spec || !p.tongue || !canSwallow(owner)) return false;
   for (const o of state.obstacles) {
     // (A burning barrel is left alone: it would go off inside.)
     if (o.kind !== "crate" || !o.alive || o.lit || !obstaclePenetration(o, p.x, p.z, p.radius)) continue;
@@ -334,10 +357,7 @@ export function bigGulp(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"gulp">, slot: A
   }
   const orb = state.orb;
   const tookOrb = orb.alive && inCone(orb.x, orb.z, orb.radius);
-  if (tookOrb) {
-    orb.alive = false;
-    orb.vx = orb.vz = 0;
-  }
+  if (tookOrb) takeOrb(ctx);
   if (taken.length === 0 && things.length === 0 && !tookOrb) return;
   u.radius = getChampion(u.champion).stats.radius * a.swell;
   fill(ctx, u, { kind: "gulp", slot, units: taken, obstacles: things, orb: tookOrb, tick: a.tickInterval, hurt: 0 }, a.hold, -1, u.x, u.z);
@@ -500,7 +520,7 @@ function beside(u: ChampionUnit, r: number, angle: number): { x: number; z: numb
 
 /**
  * The mouth lets go of what it holds without spitting it (`drop`: its time ran out; `cough`: damage or death; `out`:
- * an ally left by itself): an ally steps out in front, a crate drops there, a shot is gone, its companion rides its
+ * an ally left by itself): an ally steps out in front, a crate or the orb drops there, a shot is gone, its companion rides its
  * owner for the time it had left. A Big Gulp lets everyone out: with `spit` the enemies are thrown along the aim and
  * the allies set down beside the champion with what the ability gives them; otherwise all of them stand around it.
  */
@@ -526,6 +546,9 @@ export function letGo(ctx: Ctx, u: ChampionUnit, how: "spit" | "drop" | "cough" 
     o.z = p.z;
     o.vx = o.vz = 0;
     o.alive = true;
+  } else if (c.kind === "orb") {
+    const at = beside(u, state.orb.radius, 0);
+    setOrb(ctx, at.x, at.z);
   } else if (c.kind === "companion") {
     const pet = companionOf(state, u);
     if (pet && !u.dead && c.left > 0) rideOn(ctx, pet, u, u, c.left, c.hp);
@@ -708,6 +731,17 @@ export function spitOut(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"spit">): void {
     o.pusher = u.id;
     o.pusherTeam = u.team;
     o.alive = true;
+  } else if (c.kind === "orb") {
+    // In front of him, already rolling: fast enough to ram the first of the other side in its way (rules.orbPush).
+    const orb = state.orb;
+    const d = u.radius + orb.radius + DROP_PAD;
+    setOrb(ctx, u.x + aim.x * d, u.z + aim.z * d);
+    orb.vx = aim.x * a.orbSpeed;
+    orb.vz = aim.z * a.orbSpeed;
+    orb.pusher = u.id;
+    orb.pusherTeam = u.team;
+    orb.through = -1;
+    ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
   } else if (c.kind === "ally") {
     const t = championById(state, c.unit);
     if (!t || t.inside !== u.id) return;

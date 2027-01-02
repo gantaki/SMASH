@@ -100,7 +100,7 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
 const JAW_TURN = new THREE.Quaternion();
 const HELD_HEIGHT = 2.75;
 const HELD_SIZE = 0.2;
-const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
+const HELD_COLOR = { crate: 0xb5803c, orb: 0x6a8cff, ally: 0xffffff, companion: 0xaeeaff } as const;
 const SWING_TIME = 0.22;
 /** The weapon's glow (render/weaponGlow.ts) is its basic attack's colour, this much of the way to white. */
 const GLOW_WHITE = new THREE.Color(0xffffff);
@@ -2496,13 +2496,13 @@ export class ChampionView {
     // Snuffed under the floor and in death; lit again as she rises. They fade with the veil (a see-through look).
     if (this.flames) this.flames.update(time, dt, !u.dead && !u.melt, VEIL_OPACITY[this.veilLook]);
     if (this.held) {
-      // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
+      // What the mouth holds, for everyone to see: a crate as a box, the orb as a big glowing ball, a caught shot in its own glow, a friend, his companion.
       const c = u.dead ? undefined : u.mouth?.content;
       this.held.visible = !!c && c.kind !== "gulp";
       if (c && c.kind !== "gulp") {
         this.held.geometry = c.kind === "crate" ? G.box : G.sphere;
         this.held.material.color.set(c.kind === "shots" ? (c.shots[0]?.visual.glow ?? this.champion.color) : HELD_COLOR[c.kind]);
-        this.held.scale.setScalar(HELD_SIZE * (c.kind === "crate" ? 1.6 : 1) * (1 + Math.sin(time * 6) * 0.08));
+        this.held.scale.setScalar(HELD_SIZE * (c.kind === "crate" || c.kind === "orb" ? 1.6 : 1) * (1 + Math.sin(time * 6) * 0.08));
         this.held.rotation.y = time * 2;
       }
     }

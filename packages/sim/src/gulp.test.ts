@@ -347,6 +347,79 @@ describe("Tongue", () => {
     expect(kitAbility(s.a, "primary")).toBe(spitball);
   });
 
+  /** The orb at (3, 4.5) with `hp` health, and the Tongue sent at it. */
+  const lickOrb = (hp: number) => {
+    const s = scene();
+    const orb = s.state.orb;
+    Object.assign(orb, { alive: true, hp, vx: 0, vz: 0 });
+    place(orb, 3, 4.5);
+    hurt(s.ctx(), s.a, 30, s.b);
+    s.press(0, "secondary", 5, 4.5);
+    return { s, orb, ev: s.run(lick(3)) };
+  };
+
+  it("swallows the orb: its damage and his heal as off an enemy, no drag; held for the mouth's time, then dropped in front of him", () => {
+    const { s, orb, ev } = lickOrb(40);
+    expect(of(ev, "swallow")).toMatchObject([{ unit: s.a.id, what: "orb", target: -1 }]);
+    expect(of(ev, "orbShove")).toHaveLength(0);
+    expect(healOf(ev, s.a)).toBe(tongue.onHit.healsCaster);
+    expect(s.a.mouth?.content).toEqual({ kind: "orb" });
+    expect(orb.alive).toBe(false);
+    expect(orb.hp).toBe(40 - tongue.onHit.damage);
+    expect(damageTo(ev, s.b)).toBe(0);
+    // In his mouth it is not dead: due back at the centre, it stays where it is.
+    orb.nextAt = 0;
+    const held = s.run(mouth.hold - 0.3);
+    expect(of(held, "orbSpawn")).toHaveLength(0);
+    expect(orb.alive).toBe(false);
+    const later = s.run(0.4);
+    expect(of(later, "spit")).toMatchObject([{ what: "orb", how: "drop" }]);
+    expect(s.a.mouth).toBeNull();
+    expect(orb.alive).toBe(true);
+    expect(orb.hp).toBe(40 - tongue.onHit.damage);
+    expect(Math.hypot(orb.x - s.a.x, orb.z - s.a.z)).toBeCloseTo(s.a.radius + orb.radius + 0.1, 1);
+    expect(Math.hypot(orb.vx, orb.vz)).toBe(0);
+  });
+
+  it("the orb is spat along the aim and rams the enemy in its way, as his", () => {
+    const { s, orb } = lickOrb(40);
+    s.press(0, "primary", s.b.x, s.b.z);
+    const x = s.b.x;
+    const ev = s.run(spit.castTime! + 1);
+    expect(of(ev, "spit")).toMatchObject([{ what: "orb", how: "spit" }]);
+    expect(orb.alive).toBe(true);
+    expect(of(ev, "orbHit")).toMatchObject([{ target: s.b.id }]);
+    expect(damageTo(ev, s.b)).toBe(rules.orbPush.hit.damage);
+    expect(of(ev, "damage").find((e) => e.target === s.b.id)?.source).toBe(s.a.id);
+    expect(s.b.x).toBeGreaterThan(x + 2);
+  });
+
+  it("with nobody in its way the orb rolls about as far as a spitball flies", () => {
+    const { s, orb } = lickOrb(40);
+    place(s.b, -14, -8);
+    s.press(0, "primary", 6, 4.5);
+    const from = s.a.x + s.a.radius + orb.radius;
+    s.run(spit.castTime! + 2.5);
+    expect(Math.hypot(orb.vx, orb.vz)).toBe(0);
+    expect(Math.abs(orb.x - from - spitball.range)).toBeLessThan(1);
+  });
+
+  it("an orb the Tongue breaks is broken, not swallowed: the reward is his", () => {
+    const { s, orb, ev } = lickOrb(tongue.onHit.damage);
+    expect(of(ev, "orbBreak")).toMatchObject([{ by: s.a.id }]);
+    expect(of(ev, "swallow")).toHaveLength(0);
+    expect(orb.alive).toBe(false);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("if he dies with the orb in his mouth, it is back on the field", () => {
+    const { s, orb } = lickOrb(40);
+    hurt(s.ctx(), s.a, 1000, s.b);
+    expect(s.a.dead).toBe(true);
+    expect(orb.alive).toBe(true);
+    expect(s.a.mouth).toBeNull();
+  });
+
   it("with a full mouth the Tongue and Open Wide cannot be used, and the basic attack is Spit Out", () => {
     const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
     swallowCrate(s);
