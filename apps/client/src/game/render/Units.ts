@@ -2048,8 +2048,9 @@ export class ChampionView {
         // The network state owns the travel. Do not run the gait at dash speed or
         // restart the wind-up on lunge/exit. A late snapshot seeks to its phase.
         const clip = possession.phase === "lunge" ? "lunge" : "emerge";
-        animator.play(clip, false, { duration: Math.max(0.06, possession.total) });
-        animator.skipTo(clip, Math.max(0, Math.min(1, (possession.total - possession.time) / Math.max(possession.total, 1e-6))));
+        const duration = Math.max(possession.phase === "out" ? 0.2 : 0.06, possession.total);
+        animator.play(clip, false, { duration });
+        animator.skipTo(clip, Math.max(0, Math.min(1, (possession.total - possession.time) / duration)));
         this.winding = null;
         this.clipFor = null;
       } else if (a && entry) {
