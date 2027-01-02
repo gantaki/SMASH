@@ -2080,6 +2080,8 @@ export class GameView {
           if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
           const u = unit(e.unit);
           const a = u?.kind === "champion" ? getChampion(u.champion).abilities.mobility : undefined;
+          if (e.t === "possessOut" && u?.kind === "champion" && u.champion === "varga" && u.possess?.phase !== "out")
+            this.champs.get(e.unit)?.emergeFromPossession();
           fx.wave(e.x, e.z, 1.6, a?.color ?? "#d84a62", 0.3, true);
           p.emit(e.x, 1.1, e.z, { n: 22, spd: 4, vy: 1.4, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.4, size: 0.3 });
           this.sound(e.t === "possessIn" ? a?.sfx?.hit : "mask_shroud", e.x, e.z, 1, e.unit, focus(e.unit));
@@ -2123,6 +2125,7 @@ export class GameView {
           // A snap ahead of it: a fan of red, and a strike's sound when it met somebody.
           const c = unit(e.unit);
           if (!c || this.unseen(state, c)) break;
+          this.pets.get(e.unit)?.attack();
           p.emit(e.x, 1.5, e.z, { n: e.hit ? 20 : 10, spd: e.range * 5, dx: Math.sin(e.face), dz: Math.cos(e.face), cone: 0.75, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.2, size: 0.36 });
           this.sound(e.hit ? "hunt_bleed" : "gaff_sweep", e.x, e.z, e.hit ? 0.9 : 0.5, e.owner, focus(e.owner));
           break;

@@ -2445,6 +2445,10 @@ if champion == "pyra":
     from runpy import run_path
 
     CLIPS[champion] = run_path(str(Path(__file__).with_name("pyra_clips.py")))["PYRA"]
+if champion == "varga":
+    from pathlib import Path
+    from runpy import run_path
+    CLIPS[champion] = run_path(str(Path(__file__).with_name("varga_clips.py")))["VARGA"]
 if champion == "lune":
     from pathlib import Path
     from runpy import run_path

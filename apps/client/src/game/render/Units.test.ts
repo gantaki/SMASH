@@ -150,6 +150,18 @@ describe("an action's clip across snapshots (online, ADR 0051)", () => {
     expect(sameAction(go, spin)).toBe(false);
   });
 
+  it("keeps possession travel through snapshots but separates entry from exit", () => {
+    const { unit } = setup();
+    unit.possess = { slot: "mobility", phase: "lunge", time: 0.3, total: 0.3, vx: 20, vz: 0 };
+    const lunge = actionMark(unit, unit.possess);
+    const rebuilt = structuredClone(unit);
+    rebuilt.possess!.time -= 1 / 60;
+    expect(sameAction(lunge, actionMark(rebuilt, rebuilt.possess))).toBe(true);
+    rebuilt.possess = { ...rebuilt.possess!, phase: "out", time: 0.2, total: 0.2 };
+    expect(sameAction(lunge, actionMark(rebuilt, rebuilt.possess))).toBe(false);
+    expect(actionMark(rebuilt, rebuilt.possess)).toMatchObject({ field: "possess", phase: "out" });
+  });
+
   it("marks a melt and a counter stance as their own actions", () => {
     const { unit } = setup();
     unit.melt = { slot: "mobility", time: 1.2 };

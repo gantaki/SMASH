@@ -162,7 +162,7 @@ export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, an
 }
 
 /** Which of a champion's actions `ChampionView.animate` is drawing a clip for. */
-export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt" | "maw";
+export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll" | "bristle" | "scurry" | "counter" | "melt" | "maw" | "possess";
 
 /**
  * An action as the clip sees it from frame to frame. An online match rebuilds the whole state from every snapshot
@@ -172,8 +172,8 @@ export type ActionField = "cast" | "leap" | "channel" | "dash" | "brace" | "roll
 export interface ActionMark {
   readonly field: ActionField;
   readonly slot: AbilitySlot | null;
-  /** A roll's spin and then its run are one action; its clock starts again between them. */
-  readonly phase: "spin" | "go" | null;
+  /** A roll’s spin and run stay one action; possession’s lunge and exit are separate actions. */
+  readonly phase: "spin" | "go" | "lunge" | "out" | "in" | null;
   /** Seconds left (a leap counts up: its time gone, negated), so it only runs down while the action lasts. */
   readonly left: number;
 }
@@ -191,6 +191,7 @@ export function actionMark(u: ChampionUnit, action: object | null): ActionMark |
   if (action === u.roll) return { field: "roll", slot: u.roll.slot, phase: u.roll.phase, left: u.roll.time };
   if (action === u.scurry) return { field: "scurry", slot: u.scurry.slot, phase: null, left: u.scurry.time };
   if (action === u.melt) return { field: "melt", slot: u.melt.slot, phase: null, left: u.melt.time };
+  if (action === u.possess) return { field: "possess", slot: u.possess.slot, phase: u.possess.phase, left: u.possess.time };
   if (action === u.maw) return { field: "maw", slot: u.maw.slot, phase: null, left: u.maw.time };
   const counter = statusOf(u, "counter");
   if (counter && action === counter) return { field: "counter", slot: counter.slot, phase: null, left: counter.time };
@@ -1851,6 +1852,11 @@ export class ChampionView {
     return stance && a && abilityClip(this.rig.anim?.setup, a.id)?.hold ? stance : null;
   }
 
+  /** Immediate exit (e.g. a killed host) has no travel state to drive the emergence. */
+  emergeFromPossession(): void {
+    this.animator?.play("emerge", false, { duration: 0.22 });
+  }
+
   /** A heave threw its catch: its `toss` clip, or the attack motion where it has none. */
   hurl(a: Ability): void {
     const toss = abilityClip(this.rig.anim?.setup, a.id)?.toss;
@@ -2011,7 +2017,8 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const stance = this.heldStance(u);
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? statusOf(u, "block") ?? stance ?? null;
-    const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
+    const possession = u.possess && u.possess.phase !== "in" ? u.possess : null;
+    const action = u.cast ?? possession ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
     // drives the whole body: one started on the move (upper half only), or whose legs went back to the walk when she
@@ -2037,7 +2044,16 @@ export class ChampionView {
         if (this.alternated) entry = { ...plain, clip: plain.alternate };
         this.alternated = !this.alternated;
       }
-      if (a && entry) {
+      if (action === possession && possession && u.champion === "varga") {
+        // The network state owns the travel. Do not run the gait at dash speed or
+        // restart the wind-up on lunge/exit. A late snapshot seeks to its phase.
+        const clip = possession.phase === "lunge" ? "lunge" : "emerge";
+        const duration = Math.max(possession.phase === "out" ? 0.2 : 0.06, possession.total);
+        animator.play(clip, false, { duration });
+        animator.skipTo(clip, Math.max(0, Math.min(1, (possession.total - possession.time) / duration)));
+        this.winding = null;
+        this.clipFor = null;
+      } else if (a && entry) {
         const raiseStance = a.kind === "bristle" || a.kind === "block" || a.kind === "counter";
         if (u.cast && (!entry.hold || raiseStance || entry.charge)) {
           this.winding = { id: a.id, clip: entry.charge ?? entry.clip };
@@ -2105,6 +2121,7 @@ export class ChampionView {
       this.hoisting = false;
       animator.release();
     }
+    if (!possession && this.lastAction?.field === "possess" && animator.current === "lunge") animator.cancel();
     this.lastHeld = !!held;
     this.lastCast = !!u.cast;
     this.lastAction = mark;
@@ -2142,7 +2159,7 @@ export class ChampionView {
     const travel = this.travel;
     if (!this.reducedMotion) {
       const locked = u.forced || u.roll || u.melt || this.marks.animRate < 1 || hasStatus(u, "perch") || hasStatus(u, "hover");
-      const mode = locked ? "off" : u.leap ? "leap" : u.dash || u.scurry ? "dash" : "ground";
+      const mode = locked ? "off" : u.leap ? "leap" : u.dash || u.scurry || possession ? "dash" : "ground";
       travel.update(dt, speed ? u.vx : 0, speed ? u.vz : 0, this.body.rotation.y, mode, !!action || animator.busy);
     }
     // A hard hit owns the spine. Let the gait back in as the reaction fades.
@@ -2250,12 +2267,13 @@ export class ChampionView {
       }
       // A slide on the body faces the way it goes, wherever the cursor is.
       const sliding = this.slidingScurry(u);
-      const face = sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      const possessTravel = u.champion === "varga" && u.possess && u.possess.phase !== "in" ? u.possess : null;
+      const face = possessTravel ? Math.atan2(possessTravel.vx, possessTravel.vz) : sliding && !splitting && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
       // Lead with the claw during the short side step. Keep the aim and targeting state unchanged.
       body.rotation.y = face + this.spin + this.about + this.curlSpin - scuttle * 1.26;
       const speed = Math.hypot(u.vx, u.vz);
       // A knock or a pull displaces the body without running the legs at the speed of the hit.
-      const moving = speed > 0.6 && !u.forced && !gathering && !u.leap && !charge && !jumping && !u.roll;
+      const moving = speed > 0.6 && !u.forced && !gathering && !u.leap && !charge && !jumping && !u.roll && !possessTravel;
       this.moving = moving;
       if (this.animator) {
         // The way it goes, from the way the model faces: its legs turn to it (not while it spins on the spot).
@@ -2651,19 +2669,28 @@ export class CompanionView {
       body.position.y = 1.8;
       this.addLightDisc();
     } else if (kind === "bat") {
-      // A placeholder: a dark round body, two ears, two wings of a bent quad each that beat (update), red eyes none: a
-      // thing of hers, not a character. It swells as it drinks.
-      const { M, add } = builder(body, this.mats);
-      const fur = M(0x3a1420), skin = M(0xa32a42);
-      add(G.sphere, fur, 0, 0, 0, [0.17, 0.19, 0.22]);
-      for (const sx of [-1, 1]) {
-        add(G.cone, fur, sx * 0.09, 0.2, 0.06, [0.05, 0.16, 0.04]);
-        const wing = new THREE.Group();
-        wing.position.set(sx * 0.12, 0.04, 0);
-        body.add(wing);
-        add(G.box, skin, sx * 0.24, 0, 0, [0.46, 0.025, 0.34], wing).rotation.z = sx * 0.12;
-        add(G.box, skin, sx * 0.58, 0.02, -0.08, [0.3, 0.025, 0.2], wing).rotation.y = sx * 0.5;
-        this.wings.push(wing);
+      // The rig's source stands from z=0 to 1 in Blender, with a 2.35 m
+      // wingspan. Fit it around the old companion pivot; keep the fallback.
+      const animated = this.animatedModel(kind);
+      if (animated) {
+        const model = body.children[0]!;
+        model.scale.setScalar(0.65);
+        model.position.y = -0.31;
+      } else {
+        // A placeholder: a dark round body, two ears, two wings of a bent quad each that beat (update), red eyes none: a
+        // thing of hers, not a character. It swells as it drinks.
+        const { M, add } = builder(body, this.mats);
+        const fur = M(0x3a1420), skin = M(0xa32a42);
+        add(G.sphere, fur, 0, 0, 0, [0.17, 0.19, 0.22]);
+        for (const sx of [-1, 1]) {
+          add(G.cone, fur, sx * 0.09, 0.2, 0.06, [0.05, 0.16, 0.04]);
+          const wing = new THREE.Group();
+          wing.position.set(sx * 0.12, 0.04, 0);
+          body.add(wing);
+          add(G.box, skin, sx * 0.24, 0, 0, [0.46, 0.025, 0.34], wing).rotation.z = sx * 0.12;
+          add(G.box, skin, sx * 0.58, 0.02, -0.08, [0.3, 0.025, 0.2], wing).rotation.y = sx * 0.5;
+          this.wings.push(wing);
+        }
       }
       this.halo = new THREE.Mesh(G.sphere, basic(0xe0304c, 0.9));
       this.halo.position.y = -0.14;
@@ -3032,7 +3059,7 @@ export class CompanionView {
   /** It bit (the Owl: threw its feathers); `heavy` is the pounce landing on its target. */
   attack(heavy = false): void {
     this.bite = 0.18;
-    this.animator?.play(this.kind === "owl" ? "attack" : heavy ? "pounce" : "bite", false);
+    this.animator?.play(this.kind === "owl" ? "attack" : this.kind === "bat" ? "bite" : heavy ? "pounce" : "bite", false);
   }
 
   /**
@@ -3158,8 +3185,11 @@ export class CompanionView {
       // Quick wingbeats, and the drop under it that grows with every bite it has had. Its owner inside it, it is bigger.
       this.body.scale.setScalar(c.mode === "ridden" ? 1.9 : 1.35);
       this.body.position.y = 1.7 + Math.sin(time * 5 + this.seed) * 0.08;
-      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.15 + Math.sin(time * 22 + this.seed) * 0.6)));
-      this.halo?.scale.setScalar(0.001 + 0.055 * c.sips);
+      if (this.animator) {
+        this.animator.locomote(Math.hypot(c.vx, c.vz));
+        this.animator.update(dt);
+      } else this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.15 + Math.sin(time * 22 + this.seed) * 0.6)));
+      this.halo?.scale.setScalar(0.001 + 0.055 * (c.sips ?? 0));
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
