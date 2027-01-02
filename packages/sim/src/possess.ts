@@ -4,7 +4,7 @@
 // field lets it out where the host was, so nothing else has to know that somebody is in there.
 
 import { type Ability, type AbilitySlot, type StatusSpec } from "@smash/content";
-import { biteRidden, dismountBat, mountBat } from "./bat.ts";
+import { canTouchBat, castRiddenOrb, dismountBat, flyMeetup, mountBat } from "./bat.ts";
 import { applyOnHit, hittables, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { resolveSolid } from "./geometry.ts";
@@ -121,13 +121,13 @@ function quit(ctx: Ctx, u: ChampionUnit, a: Possess, host: Unit): void {
 
 /**
  * A press while it is inside (tryCast asks it first): its own key lets it out at once, whoever the host is; in its bat
- * the basic attack's button bites; anything else does nothing. Null when the champion is not inside anybody by itself.
+ * the basic attack fires its normal Blood Orb; anything else does nothing. Null when the champion is not inside anybody by itself.
  */
 export function possessPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean | null {
   if (u.possess?.phase !== "in") return null;
   const a = abilityIn(u);
   const host = possessedBy(ctx.state, u);
-  if (a?.intoCompanion && host?.kind === "companion" && slot === "primary") return biteRidden(ctx, host, u, a.intoCompanion, a.id);
+  if (a?.intoCompanion && host?.kind === "companion" && slot === "primary") return castRiddenOrb(ctx, host, u);
   if (!a || !host || slot !== u.possess.slot || ctx.state.phase !== "fight") return false;
   quit(ctx, u, a, host);
   return true;
@@ -148,11 +148,19 @@ export function updatePossess(ctx: Ctx, u: ChampionUnit): void {
   u.x += P.vx * step;
   u.z += P.vz * step;
   P.time -= ctx.dt;
+  // Ordinary contact priority comes first. If nothing on the way takes the lunge, the bat may fly to the fixed
+  // endpoint; the champion then tests physical contact again. The lunge itself never changes its direction or range.
   if (P.phase === "lunge" && ctx.state.phase === "fight" && meet(ctx, u, a)) return;
   if (u.possess !== P) return;
   // Something solid ahead ends it there (pushOut sets it beside). One it only leaves behind does not.
   const c = contactAt(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id });
-  if (P.time <= 1e-9 || (c && P.vx * c.nx + P.vz * c.nz < 0)) u.possess = null;
+  if (c && P.vx * c.nx + P.vz * c.nz < 0) {
+    u.possess = null;
+    return;
+  }
+  const pet = P.phase === "lunge" && a.intoCompanion && companionOf(ctx.state, u);
+  if (pet && flyMeetup(ctx, pet, u) && meet(ctx, u, a)) return;
+  if (P.time <= 1e-9) u.possess = null;
 }
 
 /** The first body in the way of the lunge. Returns whether the lunge is over. */
@@ -160,7 +168,7 @@ function meet(ctx: Ctx, u: ChampionUnit, a: Possess): boolean {
   const { state } = ctx;
   const touches = (x: number, z: number, r: number): boolean => Math.hypot(x - u.x, z - u.z) < u.radius + r;
   const pet = a.intoCompanion ? companionOf(state, u) : undefined;
-  const friend = state.units.find((t) => t.team === u.team && t !== u && onField(t) && (t.kind === "champion" ? !isImmaterial(t) && touches(t.x, t.z, t.radius) : t === pet && touches(t.x, t.z, t.radius + a.intoCompanion!.touch)));
+  const friend = state.units.find((t) => t.team === u.team && t !== u && onField(t) && (t.kind === "champion" ? !isImmaterial(t) && touches(t.x, t.z, t.radius) : t === pet && canTouchBat(state, pet, u) && touches(t.x, t.z, t.radius + a.intoCompanion!.touch)));
   if (friend) {
     enter(ctx, u, friend, friend.kind === "companion" ? a.intoCompanion!.time : a.ally.time);
     return true;

@@ -18,6 +18,7 @@ import { LUNE_CODES } from "./lune/codes.ts";
 import { QUILL_CODES } from "./quill/codes.ts";
 import { TALLY_CODES } from "./tally/codes.ts";
 import { TRILL_CODES } from "./trill/codes.ts";
+import { VARGA_CODES } from "./varga/codes.ts";
 import { WICK_CODES } from "./wick/codes.ts";
 
 /**
@@ -60,6 +61,7 @@ export const CODE_VFX = {
   ...FOLD_CODES,
   ...GULP_CODES,
   ...EFUA_CODES,
+  ...VARGA_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */

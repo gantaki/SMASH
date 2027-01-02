@@ -18,7 +18,7 @@ let html=read(path.join(kits,'index.html'));
 let head=html.split('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js">')[0];
 head=head.replace(/<link[^>]+fonts\.googleapis[^>]+>/g,'').replace('<title>Champion VFX Review</title>','<title>Varga · VFX review</title>')
  .replace('Эффекты чемпионов ·','Varga · живая кровь').replace('Grakk</span>','VFX</span>')
- .replace(/<p class="lead">Макет перед внедрением[^<]+<\/p>/,'<p class="lead">Живая кровь, v3: края и внутренние потоки движутся на четырёх каналах бесшовного шума. Выбери умение и проверь игровой масштаб. Кнопка «Персонаж» приближает модель, «Без VFX» показывает силуэт. Это макет до внедрения.</p>')
+ .replace(/<p class="lead">Макет перед внедрением[^<]+<\/p>/,'<p class="lead">Живая кровь, v5: более светлые круглые сферы X, полёт чуть медленнее; мелкие капли и обод E сохранены. Выбери умение и проверь игровой масштаб. Кнопка «Персонаж» приближает модель, «Без VFX» показывает силуэт. Это макет до внедрения.</p>')
  .replace('Персонажи и компаньоны здесь заглушки.','Варга и её нетопырь используют исправленные игровые модели.')
  .replace('Все эффекты</h2>','Все способности</h2>')
  .replace('<button data-v="game">Игра</button>','<button data-v="game">Игра</button><button data-v="actor">Персонаж</button>')

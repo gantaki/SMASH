@@ -5,7 +5,7 @@ import { bat, rules, varga, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, possessExit, secondPressOf, step, visibleTo, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
-import { hurt, knock } from "./combat.ts";
+import { hurt, knock, raiseWall } from "./combat.ts";
 import { applyStatus, removeStatus, statusOf } from "./status.ts";
 
 const { primary: orb, secondary: vein, mobility: lunge, q: pact, e: wound, ultimate: rite } = varga.abilities;
@@ -603,26 +603,100 @@ describe("in her bat", () => {
     s.run(0.5);
     place(s.pet, -4, 4.5);
     s.press(0, "mobility", -4, 4.5);
-    for (let i = 0; i < 60 && s.a.inside < 0; i++) {
-      if (s.a.possess) place(s.pet, -4, 4.5);
-      s.run(TICK_DT);
-    }
+    for (let i = 0; i < 60 && s.a.inside < 0; i++) s.run(TICK_DT);
     expect(s.a.inside).toBe(s.pet.id);
     return s;
   };
 
-  it("waits for her when she lunges at it, out of its patrol", () => {
+  const freeBatScene = () => {
     const s = scene();
+    s.state.obstacles = [];
+    Object.assign(s.state.orb, { alive: false, nextAt: 1e9 });
     place(s.b, 8, -9);
     s.a.energy = rules.energy.max;
-    s.press(0, "companion", -3, 6);
-    s.run(1.1);
-    s.press(0, "mobility", s.pet.x + 1, s.pet.z);
-    s.run(0.2);
-    const at = { x: s.pet.x, z: s.pet.z };
-    s.inputs[0]!.aim = at;
-    s.run(lunge.castTime! + lunge.duration - 0.2);
+    s.press(0, "companion", -1, 7.2);
+    s.run(.5);
+    expect(s.pet.dead).toBe(false);
+    Object.assign(s.pet, { mode: "hunt", target: -1, tx: -1, tz: 7.2, modeTime: 5 });
+    return s;
+  };
+
+  it("flies to an offset endpoint during wind-up and guarantees the clear physical meet", () => {
+    const s = freeBatScene();
+    place(s.pet, -1, 7.2); // 2.7 m from release endpoint, outside the ordinary body/touch radius.
+    s.press(0, "mobility", -1, 4.5);
+    s.run(.1);
+    expect(s.pet.z).toBeLessThan(6.7);
+    expect(s.a.inside).toBe(-1); // Not before the lunge.
+    const ev = s.run(lunge.castTime! + lunge.duration - .1 + .03);
     expect(s.a.inside).toBe(s.pet.id);
+    expect(of(ev, "possessIn")).toHaveLength(1);
+    expect(s.pet.mode).toBe("ridden");
+  });
+
+  it("catches a late moving bat using the actual release endpoint, not the changing cursor", () => {
+    const s = freeBatScene();
+    place(s.pet, -1, 11);
+    s.pet.tx = -1; s.pet.tz = 11;
+    s.press(0, "mobility", -1, 4.5);
+    s.run(.24);
+    place(s.pet, -1, 7.2); // Moves into the call radius after the original press.
+    s.run(.08);
+    expect(s.a.possess?.phase).toBe("lunge");
+    s.inputs[0]!.aim = { x: -9, z: -6 }; // A later cursor does not move the already released endpoint.
+    s.run(.35);
+    expect(s.a.inside).toBe(s.pet.id);
+  });
+
+  it("uses the clamped end of the cast when the cursor is farther than seven metres", () => {
+    const s = freeBatScene();
+    place(s.pet, 0, 7.2);
+    s.press(0, "mobility", 12, 4.5);
+    s.run(.65);
+    expect(s.a.inside).toBe(s.pet.id);
+  });
+
+  it("does not capture a bat outside the call radius, or one killed during the cast", () => {
+    const s = freeBatScene();
+    place(s.pet, -1, 11); s.pet.tx = -1; s.pet.tz = 11;
+    s.press(0, "mobility", -1, 4.5);
+    s.run(.65);
+    expect(s.a.inside).toBe(-1);
+    expect(s.a.x).toBeCloseTo(-1);
+    const t = freeBatScene();
+    place(t.pet, -1, 7.2);
+    t.press(0, "mobility", -1, 4.5);
+    t.run(.10);
+    hurt(ctxOf(t.state), t.pet, 999, t.b);
+    t.run(.55);
+    expect(t.a.inside).toBe(-1);
+  });
+
+  it("never flies through a blocking wall on either route, and honors an earlier enemy or ally", () => {
+    const s = freeBatScene();
+    place(s.pet, -1, 7.2);
+    raiseWall(ctxOf(s.state), s.other, "cairn.wall", -4, 4.5, Math.PI/2, 1.4, .2, 100, 10);
+    s.press(0, "mobility", -1, 4.5);
+    s.run(.65);
+    expect(s.a.inside).toBe(-1);
+    expect(s.a.x).toBeLessThan(-4);
+    // Hero's own line is clear, but the bat is on the other side of a wall. It stays at its prey.
+    const t = freeBatScene();
+    place(t.pet, -1, 7.2); place(t.b, -1, 7.8);
+    t.pet.target = t.b.id; t.pet.attackTimer = 5;
+    raiseWall(ctxOf(t.state), t.other, "cairn.wall", -1, 5.85, 0, 1.4, .2, 100, 10);
+    t.press(0, "mobility", -1, 4.5);
+    t.run(.65);
+    expect(t.a.inside).toBe(-1);
+    expect(t.a.x).toBeCloseTo(-1);
+    expect(t.pet.z).toBeGreaterThan(5.85);
+    for (const host of ["ally", "b"] as const) {
+      const v = freeBatScene();
+      place(v[host], -4, 4.5); place(v.pet, -1, 7.2);
+      v.press(0, "mobility", -1, 4.5);
+      v.run(.65);
+      expect(v.a.inside).toBe(v[host].id);
+    }
   });
 
   it("she steers it, fast, and it has more health", () => {
@@ -636,16 +710,91 @@ describe("in her bat", () => {
     expect(into.speed).toBeGreaterThan(rules.movement.speed);
   });
 
-  it("the basic attack bites what is ahead, draws blood, and is held by its pace", () => {
+  it("winds up and fires the identical ranged Blood Orb from the bat, credited and healed to the hero", () => {
     const s = riding();
-    place(s.pet, -4, 4.5);
-    place(s.b, -2.3, 4.5);
-    s.inputs[0]!.aim = { x: 0, z: 4.5 };
+    s.state.obstacles = [];
+    Object.assign(s.state.orb, {alive:false,nextAt:1e9});
+    place(s.pet, -4, 4.5); place(s.b, 3, 4.5); // Much farther than the old bite.
+    hurt(ctxOf(s.state), s.a, 20, s.b); // Invisible champion is unhurt; give room under heal cap for the test.
+    s.a.hp -= 20;
+    s.press(0, "primary", 3, 4.5);
+    const wind = s.run(orb.castTime! - .05);
+    expect(of(wind, "castStart")).toEqual([expect.objectContaining({unit:s.pet.id, abilityId:orb.id, slot:"primary"})]);
+    expect(damageTo(wind, s.b)).toBe(0);
+    expect(s.state.projectiles).toHaveLength(0);
+    expect(s.pet.attackTimer).toBeGreaterThan(0);
+    const release = s.run(.06);
+    expect(of(release, "abilityFire")).toEqual([expect.objectContaining({unit:s.pet.id,abilityId:orb.id})]);
+    expect(of(release, "projectileSpawn")).toEqual([expect.objectContaining({owner:s.pet.id,abilityId:orb.id})]);
+    expect(s.state.projectiles).toHaveLength(1);
+    expect(s.state.projectiles[0]).toMatchObject({owner:s.pet.id,credit:s.a.id,range:orb.range,radius:orb.radius,onHit:orb.onHit,abilityId:orb.id});
+    expect(s.state.projectiles[0]!.vx).toBeCloseTo(orb.speed);
+    expect(s.state.projectiles[0]!.vz).toBeCloseTo(0);
+    const landed = s.run(.4);
+    expect(damageTo(landed, s.b)).toBe(orb.onHit.damage);
+    expect(s.a.blood.charges).toBe(1);
+    expect(s.state.stats.players.find(x=>x.unit===s.a.id)).toMatchObject({basicCasts:1,basicHits:1});
+    expect(healOf(landed,s.a)).toBe(orb.onHit.healsCaster);
+    expect(s.pet.sips).toBe(0); // LMB no longer grants autonomous bite sips as a second heal.
+  });
+
+  it("moves at 70% of full flight only during wind-up, and held fire keeps the real cooldown", () => {
+    const s = riding();
+    s.state.obstacles = [];
+    place(s.pet, -4, 4.5); place(s.b, 7, -9);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.press(0, "primary", 3, 4.5);
+    s.run(.2);
+    expect(s.pet.x).toBeCloseTo(-4 + .2 * into.speed * into.castMoveMultiplier, 2);
+    s.run(.16); // End of wind-up.
+    expect(s.pet.attackTimer).toBe(0);
+    const x = s.pet.x;
+    s.run(.1);
+    expect(s.pet.x - x).toBeCloseTo(into.speed * .1, 2);
+    s.inputs[0]!.move = { x: 0, z: 0 };
     s.inputs[0]!.holdPrimary = true;
-    const ev = s.run(into.bite.interval * 2 + 0.1);
-    expect(damageTo(ev, s.b)).toBe(3 * into.bite.onHit.damage);
-    expect(s.a.blood.charges).toBe(3);
-    expect(s.pet.sips).toBe(3);
+    const releases: number[] = [];
+    for (let i=0;i<100;i++) {
+      if (of(s.run(TICK_DT), "projectileSpawn").some(e=>e.owner===s.pet.id)) releases.push(i*TICK_DT);
+    }
+    expect(releases.length).toBeGreaterThanOrEqual(2);
+    for(let i=1;i<releases.length;i++) expect(releases[i]! - releases[i-1]!).toBeGreaterThanOrEqual(orb.castTime!+orb.cooldown-TICK_DT);
+  });
+
+  it("a snapshot during the ridden wind-up replays one identical projectile release", () => {
+    const s = riding();
+    s.state.obstacles = [];
+    place(s.pet,-4,4.5);place(s.b,3,4.5);
+    s.press(0,"primary",3,4.5);
+    s.run(.13);
+    const copy=JSON.parse(JSON.stringify(s.state)) as MatchState;
+    const inputs=s.inputs.map(input=>({...input,press:[],ex:[]}));
+    const original:SimEvent[]=[],replayed:SimEvent[]=[];
+    for(let i=0;i<45;i++){original.push(...step(s.state,inputs));replayed.push(...step(copy,inputs));}
+    expect(of(original,"projectileSpawn").filter(e=>e.owner===s.pet.id)).toHaveLength(1);
+    expect(replayed).toEqual(original);
+    expect(copy).toEqual(s.state);
+  });
+
+  it("cannot use an old melee cone, and dismount, cancellation, stun or death interrupt the pending shot", () => {
+    for (const end of ["exit","cancel","stun","death","expiry"] as const) {
+      const s = riding();
+      s.state.obstacles = [];
+      place(s.pet, -4,4.5); place(s.b, -2.3,4.5);
+      s.press(0,"primary",0,4.5);
+      const wind = s.run(.12);
+      expect(damageTo(wind,s.b)).toBe(0);
+      expect(of(wind,"projectileSpawn")).toHaveLength(0);
+      if(end==="exit") s.press(0,"mobility",-8,4.5);
+      if(end==="cancel") s.inputs[0]!.cancel=true;
+      if(end==="stun") applyStatus(ctxOf(s.state),s.pet,{id:"stun",duration:.8},{source:s.b});
+      if(end==="death") hurt(ctxOf(s.state),s.pet,999,s.b);
+      if(end==="expiry") s.a.possess!.time=.01;
+      const after=s.run(.6);
+      expect(of(after,"projectileSpawn"),end).toHaveLength(0);
+      expect(damageTo(after,s.b),end).toBe(0);
+      if(!s.pet.dead) expect(s.pet.attackTimer).toBeLessThanOrEqual(0);
+    }
   });
 
   it("she is out toward the cursor at its end or at her key, and it carries home what it drank, frail again", () => {
@@ -659,8 +808,7 @@ describe("in her bat", () => {
     t.a.hp -= 35;
     place(t.pet, -4, 4.5);
     place(t.b, -2.3, 4.5);
-    t.press(0, "primary", 0, 4.5);
-    t.run(0.1);
+    t.pet.sips = 1; // Blood already drunk while the companion hunted by itself.
     t.press(0, "mobility", -8, 4.5);
     const ev = t.run(1);
     expect(t.a.inside).toBe(-1);
@@ -668,7 +816,7 @@ describe("in her bat", () => {
     expect(healOf(ev, t.a)).toBe(hunt.heal);
   });
 
-  it("she is unhurt inside; stunned, it neither flies nor bites; killed, she is out where it was", () => {
+  it("she is unhurt inside; stunned, it neither flies nor shoots; killed, she is out where it was", () => {
     const s = riding();
     place(s.pet, -4, 4.5);
     expect(hurt(ctxOf(s.state), s.a, 20, s.b)).toBe(false);
@@ -687,15 +835,15 @@ describe("in her bat", () => {
     expect(Math.hypot(s.a.x + 4, s.a.z - 4.5)).toBeLessThan(1);
   });
 
-  it("what answers a bite answers the bat: a pact turns its share on it, not on her", () => {
+  it("what answers a ranged shot answers the bat: a pact turns its share on it, not on her", () => {
     const s = riding();
     place(s.pet, -4, 4.5);
     place(s.b, -2.3, 4.5);
     applyStatus(ctxOf(s.state), s.b, { id: "pact", amount: 0.33, duration: 2 }, { source: s.b });
     const hp = s.pet.hp;
     s.press(0, "primary", 0, 4.5);
-    s.run(0.05);
-    expect(hp - s.pet.hp).toBeCloseTo(into.bite.onHit.damage * 0.33);
+    s.run(orb.castTime! + .12);
+    expect(hp - s.pet.hp).toBeCloseTo(orb.onHit.damage * 0.33);
     expect(s.a.blood.charges).toBe(1);
   });
 
@@ -720,6 +868,7 @@ describe("in her bat", () => {
 });
 
 describe("Blood Rite", () => {
+  it("has the approved 10 m/s sphere speed",()=>expect(spheres.speed).toBe(10));
   const cast = (s: Scene) => {
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", 0, 4.5);

@@ -232,8 +232,6 @@ export type SimEvent =
   /** A vein took hold of `to` (VeinAbility; -1 the orb), and fed `to` for a hit, out of the enemy `from` if it is tied to one. */
   | { t: "vein"; unit: number; to: number; x: number; z: number; abilityId: string }
   | { t: "veinDrip"; unit: number; to: number; from: number | null; x: number; z: number }
-  /** A bat played by its owner bit at what was ahead of it (PossessAbility.intoCompanion), `hit` or not. */
-  | { t: "batBite"; unit: number; owner: number; x: number; z: number; face: number; range: number; hit: boolean }
   /** Spheres of blood flew out of `from` (GroundAoeAbility.spheres); one reached `unit`. */
   | { t: "spheres"; owner: number; from: number; x: number; z: number; abilityId: string }
   | { t: "sphereHome"; unit: number; x: number; z: number }

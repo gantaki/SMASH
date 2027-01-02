@@ -103,7 +103,7 @@ const onHits = (a: Ability): OnHit[] => {
       return [{ ...a.enemy.onHit, status: a.enemy.status }];
     case "possess":
       // What its host takes: held while she is inside, struck as she bursts out.
-      return [{ ...a.enemy.onHit, status: [{ id: a.enemy.puppet ? "puppet" : "stun", duration: a.enemy.hold }] }, ...(a.intoCompanion ? [a.intoCompanion.bite.onHit] : [])];
+      return [{ ...a.enemy.onHit, status: [{ id: a.enemy.puppet ? "puppet" : "stun", duration: a.enemy.hold }] }];
     default:
       return [];
   }

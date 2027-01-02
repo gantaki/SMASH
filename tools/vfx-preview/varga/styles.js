@@ -6,7 +6,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const point=(a,y=1.2)=>V(a.position.x,y,a.position.z);
 const pos=(x,y,z)=>V(x,y,z);
 const colors=[
- {id:"varga-a",name:"A · Живая кровь / v3",body:"#8f1737",pal:{hot:"#ffe4dc",main:"#ca143c",yel:"#ff8492",deep:"#590821",dark:"#200b1c"},heal:"#ffbdb3",note:"Жидкие, тяжёлые капли, тёмно-бордовая масса и короткие яркие блики. Важнее ощущение живой субстанции, а не огня."},
+ {id:"varga-a",name:"A · Живая кровь / v5",body:"#8f1737",pal:{hot:"#ffe4dc",main:"#ca143c",yel:"#ff8492",deep:"#590821",dark:"#200b1c"},heal:"#ffbdb3",note:"Жидкие, тяжёлые капли, тёмно-бордовая масса и короткие яркие блики. Важнее ощущение живой субстанции, а не огня."},
  {id:"varga-b",name:"B · Кровавая литургия",body:"#8c173e",pal:{hot:"#fff0e3",main:"#d92c52",yel:"#ffb072",deep:"#76152e",dark:"#250714"},heal:"#ffe5d5",note:"Тонкие линии ритуальной печати, ровные алые кристаллы и ромбы. Меньше массы, больше точности и мистического орнамента."},
  {id:"varga-c",name:"C · Багровые крылья",body:"#741d48",pal:{hot:"#ffdbe7",main:"#d02a76",yel:"#f99acd",deep:"#531345",dark:"#19091f"},heal:"#ffd6df",note:"Дымчатые ленты и клиновидные метки в форме крыла нетопыря. Тёмная фиолетово-бордовая сердцевина, малиновые края."}
 ];
@@ -26,17 +26,17 @@ function ring(g,r,c,opacity=.9,y=.065){
 }
 function flash(p,s,size=.8,dur=.25){K.flare(p.x,p.y,p.z,size,dur,s.pal.hot)}
 function spray(p,s,n=20,size=.18,opts={}){
- K.P.emit(p.x,p.y,p.z,{n:Math.ceil(n*1.4),spd:3.1,up:1.45,vy:.3,jit:.3,size,life:.50,drag:2.4,col:K.P0,col2:K.WHITE,...opts});
+ K.P.emit(p.x,p.y,p.z,{n:Math.ceil(n*1.4),spd:3.1,up:1.45,vy:.3,jit:.3,size:size*.54,life:.43,drag:2.4,col:K.P0,col2:K.WHITE,...opts});
 }
 function drop(s,healing=false){
  const g=new T.Group(),p=s.pal,style=colors.indexOf(s);
- let mat=new T.MeshStandardMaterial({color:healing?s.heal:p.deep,emissive:new T.Color(healing?s.heal:p.main),emissiveIntensity:healing?.26:.12,roughness:style===0?.23:.43,metalness:style===1?.18:.02});
+ let mat=new T.MeshStandardMaterial({color:healing?s.heal:p.deep,emissive:new T.Color(healing?s.heal:p.main),emissiveIntensity:healing?.12:.07,roughness:style===0?.23:.43,metalness:style===1?.18:.02});
  let mesh=add(g,style===0?geoDrop:style===1?geoCrystal:geoPearl,mat);
- mesh.scale.set(.78,1.06,.78);
+ mesh.scale.set(.78,1.03,.78);
  if(style!==0){
   const halo=K.sprite(healing?s.heal:p.main);halo.scale.setScalar(style===1?1.5:2.1);halo.material.opacity=.54;g.add(halo);
  }
- const glow=K.sprite(healing?s.heal:p.hot);glow.material.opacity=.72;glow.scale.setScalar(.52);glow.position.set(-.15,.27,.22);g.add(glow);
+ const glow=K.sprite(healing?s.heal:p.hot);glow.material.opacity=.43;glow.scale.setScalar(.32);glow.position.set(-.15,.27,.22);g.add(glow);
  if(style===1){const orbit=ring(g,1.01,p.main,.9,0);orbit.rotation.x=.98;orbit.rotation.z=.38}
  if(style===2){
   for(const sign of [-1,1]){
@@ -131,9 +131,53 @@ function flight(s){
 function orbTransfer(s,g,p0,p1,progress,heal=true){
  if(progress<0||progress>1){g.visible=false;return}
  g.visible=true; const p=p0.clone().lerp(p1,progress);
- p.y+=Math.sin(progress*Math.PI)*.65;g.position.copy(p);g.scale.setScalar(.29+.08*Math.sin(progress*Math.PI));
+ p.y+=Math.sin(progress*Math.PI)*.65;g.position.copy(p);g.scale.setScalar(.17+.05*Math.sin(progress*Math.PI));
  g.rotation.y=progress*TAU;g.rotation.z=.3*Math.sin(progress*TAU);
 }
+
+// X uses discrete spheres of healing light, not the physical blood droplets or a ribbon.
+// Doom's hot core/soft halo language, in Varga's crimson palette. 12 m/s remains the current game speed;
+// 10 m/s is the owner-requested visual/timing proposal for approval.
+const RITE_SPHERE_SPEED=10;
+const RITE_SPHERE_V=`varying vec2 vUv;uniform float uSize;
+void main(){vUv=uv;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);gl_Position=projectionMatrix*(c+vec4(position.xy*uSize,0.,0.));}`;
+const RITE_SPHERE_F=`uniform float uAlpha,uTime; ${K.GLSL.PALU} varying vec2 vUv;
+void main(){
+ vec2 q=(vUv-.5)*2.;float r=length(q);
+ vec2 p=q/.58;float d=length(p);
+ float body=1.-smoothstep(.88,1.02,d);
+ float z=sqrt(max(0.,1.-dot(p,p)));
+ vec3 normal=normalize(vec3(p,z+.0001));
+ float l=max(0.,dot(normal,normalize(vec3(-.44,.50,.84))));
+ float lit=.24+.76*l;
+ float edge=smoothstep(.64,.99,d);
+ vec3 c=mix(uEdge,uMid,.46+.48*lit);
+ c=mix(c,uYel,.10+.48*lit*pow(z,.7));
+ vec2 h=p-vec2(-.26,.26);
+ float spark=exp(-dot(h,h)*15.);
+ c=mix(c,uCore,spark*.68+pow(z,3.)*.18);
+ float halo=exp(-r*r*5.2)*smoothstep(1.,.72,r)*.57;
+ vec3 tint=mix(uMid,uYel,.30);
+ float a=body+(1.-body)*halo;
+ vec3 color=mix(tint,c,body/max(a,.0001));
+ gl_FragColor=vec4(color,a*uAlpha);
+ ${K.GLSL.END}`;
+function riteSphere(s){
+ const m=K.timed(K.mat(RITE_SPHERE_V,RITE_SPHERE_F,{uSize:{value:.25},uAlpha:{value:0}},{additive:false,pal:s.pal,side:T.DoubleSide}));
+ const mesh=new T.Mesh(new T.PlaneGeometry(2,2),m);mesh.frustumCulled=false;mesh.renderOrder=9;
+ mesh.visible=false;mesh.userData.riteSphere=true;
+ return mesh;
+}
+function riteTransfer(mesh,from,to,k,index){
+ mesh.visible=k>=0&&k<=1;
+ if(!mesh.visible)return;
+ const q=clamp(k),arc=Math.sin(q*Math.PI),dir=to.clone().sub(from).cross(V(0,1,0)).normalize();
+ mesh.position.copy(from.clone().lerp(to,q)).addScaledVector(dir,(index-1)*.52*arc);
+ mesh.position.y+=arc*.62;
+ mesh.material.uniforms.uAlpha.value=smooth(0,.045,q)*(1-smooth(.94,1,q));
+ mesh.material.uniforms.uSize.value=(.245+.025*arc)*(index===0?.97:index===1?1.06:1);
+}
+
 const heroBase=V(0,0,4), foeBase=V(0,0,-3.3), allyBase=V(-3.3,0,2);
 const meta=(name,slot,seconds,now,neu,parts)=>({name,short:name,slot,key:slot,how:"code",loop:seconds,wide:true,now,neu,time:"",parts,cost:"Предпросмотр · пакетируемые шейдеры и небольшие меши",summary:neu,cam:{wide:[0,15,10.5],wideLook:[0,.4,0]}});
 function initActors(){
@@ -150,21 +194,21 @@ function ability(s,id,kind){
  const style=colors.indexOf(s),p=s.pal;
  if(kind==="orb"||kind==="wound"){
   const heavy=kind==="wound",cast=heavy?.40:.35,release=heavy?10/23:8/18,clipLength=heavy?23/24:18/24,speed=heavy?34:30;
-  let q=meta(heavy?"Open Wound":"Blood Orb",heavy?"E":"ЛКМ",heavy?2.0:1.5,"Базовый снаряд красного цвета.",heavy?"Удар открывает метку раны; короткая отдача и светлые отщепы.":"Заряд в правой ладони, короткий плотный снаряд, маленький возврат здоровья.",style===0?"Капля с объёмом и мокрым бликом.":style===1?"Ромб-кровяная печать и тонкий след.":"Сжатый клубок тени с разрезанным хвостом.");
-  q.time=`${cast.toFixed(2)} с каст · ${speed} м/с · ${heavy?"отталкивание по дистанции":"радиус 0,42 м"}`;
-  q.init=()=>{initActors();K.foe.position.copy(foeBase);objects={flight:flight(s),charge:group(),mark:group(),heals:group()};objects.charge.add(drop(s));objects.mark.add(halo(s));objects.heals.add(drop(s,true));hitAt=cast+7.0/speed;};
+  let q=meta(heavy?"Open Wound":"Blood Orb",heavy?"E":"ЛКМ",heavy?4.25:1.5,"Базовый снаряд красного цвета.",heavy?"Удар открывает рану. Цельный кровавый обод волнами огибает ноги врага, держится 3 секунды и плавно исчезает.":"Заряд в правой ладони, короткий плотный снаряд и небольшой всплеск на цели. Отдельной анимации возврата HP нет.",style===0?"Капля с объёмом и мокрым бликом.":style===1?"Ромб-кровяная печать и тонкий след.":"Сжатый клубок тени с разрезанным хвостом.");
+  q.time=`${cast.toFixed(2)} с каст · ${speed} м/с · ${heavy?"отталкивание по дистанции · метка 3 с":"радиус 0,42 м"}`;
+  q.init=()=>{initActors();K.foe.position.copy(foeBase);objects={flight:flight(s),charge:group(),mark:group()};objects.charge.add(drop(s));if(heavy){objects.aura=bloodAura(s);objects.mark.add(objects.aura);}hitAt=cast+7.0/speed;};
   q.frame=(t,dt,ev)=>{
    initActors();pose(heavy?"wound":"orb",t,cast,release,clipLength);
    const from=heroHand(),to=point(K.foe,1.3),dir=to.clone().sub(from).normalize();
-   objects.charge.visible=t<cast;plot(objects.charge,from);objects.charge.scale.setScalar((heavy?.60:.43)*smooth(0,cast,t));objects.charge.rotation.y=t*6;
+   objects.charge.visible=t<cast;plot(objects.charge,from);objects.charge.scale.setScalar((heavy?.48:.35)*smooth(0,cast,t));objects.charge.rotation.y=t*6;
    let f=clamp((t-cast)/(hitAt-cast));
    objects.flight.visible=t>=cast&&t<hitAt;
    // Fixed shot line from its release position; pose-driven socket used only for the anticipation.
    let launch=V(0,1.45,3.45),p0=launch.clone().lerp(to,f);
-   objects.flight.userData.set(p0,to.clone().sub(launch).normalize(),heavy?.49:.34,Math.min(.95,f*7));
+   objects.flight.userData.set(p0,to.clone().sub(launch).normalize(),heavy?.42:.30,Math.min(.95,f*7));
    if(ev(hitAt)){flash(to,s,heavy?1.2:.78,.18);spray(to,s,heavy?36:16,heavy?.20:.13,{dx:0,dz:-1,cone:.6});K.wave(K.foe.position.x,K.foe.position.z,.25,heavy?.88:.51,.24,.16,.8,{pal:p});}
-   if(heavy){K.foe.position.z=foeBase.z-lerp(0,2.4,smooth(hitAt,hitAt+.30,t));objects.mark.visible=t>=hitAt;objects.mark.position.copy(K.foe.position);objects.mark.scale.setScalar(.8);objects.heals.visible=false;}
-   else {orbTransfer(s,objects.heals,to,point(K.hero,1.1),(t-hitAt)/.52);objects.mark.visible=false;}
+   if(heavy){K.foe.position.z=foeBase.z-lerp(0,2.4,smooth(hitAt,hitAt+.30,t));objects.mark.position.copy(K.foe.position);objects.mark.visible=t>=hitAt&&t<hitAt+3;objects.aura.set(t-hitAt);}
+   else {objects.mark.visible=false;}
   };
   return q;
  }
@@ -248,13 +292,13 @@ function ability(s,id,kind){
   };return q;
  }
  // X: fixed center and true timing, not a caster-to-ally beam. Three spheres originate at the hit enemy.
- let q=meta("Blood Rite","X",3.45,"Рисуется знак, вспышка позже, затем сферы.","Фиксированная зона раскрывается в момент установки. Варга может уйти. Через секунду повреждение и три сферы от жертвы к союзникам.",style===0?"Жидкий узор, кольцевые волны и капли.":style===1?"Семиконечная печать, тонкие руны, кристаллы.":"Теневые клинья семи крыльев, в центре чистая область.");
- q.time="0,30 с каст · 1 с задержка · радиус 6 м · 3 сферы / враг, полёт 12 м/с";
+ let q=meta("Blood Rite","X",3.45,"Рисуется знак, вспышка позже, затем сферы.","Фиксированная зона раскрывается в момент установки. Варга может уйти. Через секунду повреждение и три сферы от жертвы к союзникам.",style===0?"Жидкий узор, кольцевые волны, три светящихся красных шарика без хвоста.":style===1?"Семиконечная печать, тонкие руны, кристаллы.":"Теневые клинья семи крыльев, в центре чистая область.");
+ q.time="0,30 с каст · 1 с задержка · радиус 6 м · 3 сферы / враг, полёт 10 м/с в макете (в игре 12)";
  const center=V(0,0,1.8),pulseAt=1.30;
  q.init=()=>{
   objects={floor:group(),charge:group(),spheres:group(),target:group(),darkHalo:group()};
   objects.floor.add(richSigil(s,6));objects.charge.add(drop(s));objects.target.add(halo(s));objects.sphereList=[];
-  for(let i=0;i<3;i++){let bead=drop(s,true);objects.spheres.add(bead);objects.sphereList.push(bead);}
+  for(let i=0;i<3;i++){let bead=riteSphere(s);objects.spheres.add(bead);objects.sphereList.push(bead);}
   let c=K.telegraph(center.x,center.z,6);objects.darkHalo.add(c);objects.darkHalo.userData.tele=c;
  };
  q.frame=(t,dt,ev)=>{
@@ -279,9 +323,8 @@ function ability(s,id,kind){
   }
   for(let i=0;i<3;i++){
    let dest=i===1?point(K.hero,1.3):point(K.ally,1.3);
-   const a=point(K.foe,1.3),delay=i*.045,flight=a.distanceTo(dest)/12,pr=(t-pulseAt-delay)/flight;
-   orbTransfer(s,objects.sphereList[i],a,dest,pr);
-   if(pr>=0&&pr<=1){const side=dest.clone().sub(a).cross(V(0,1,0)).normalize().multiplyScalar((i-1)*.52*Math.sin(Math.PI*pr));objects.sphereList[i].position.add(side);}
+   const a=point(K.foe,1.3),delay=i*.055,flight=a.distanceTo(dest)/RITE_SPHERE_SPEED,pr=(t-pulseAt-delay)/flight;
+   riteTransfer(objects.sphereList[i],a,dest,pr,i);
    if(ev(pulseAt+delay+flight)){flash(dest,s,.84,.21);spray(dest,s,12,.14,{col:K.WHITE,col2:K.YEL,spd:1.2})}
   }
  };return q;
@@ -410,13 +453,13 @@ void main(){
 function richPulse(s){let m=K.floorMesh(PULSEF,1,{uAge:{value:1},uMode:{value:activeStyle(s)},...noiseU},{additive:false,pal:s.pal,order:5});
 m.set=(p,age,r)=>{m.visible=age>=0&&age<1;m.position.set(p.x,.10,p.z);m.scale.setScalar(r);m.material.uniforms.uAge.value=clamp(age);};return m;}
 const richShard=new T.OctahedronGeometry(1,0);richShard.shared=true;
-const richBead=new T.SphereGeometry(1,10,8);richBead.shared=true;
+const richBead=new T.LatheGeometry([new T.Vector2(0,-.84),new T.Vector2(.45,-.66),new T.Vector2(.67,-.28),new T.Vector2(.66,.04),new T.Vector2(.42,.43),new T.Vector2(.16,.78),new T.Vector2(0,1.08)],16);richBead.shared=true;
 function richParticles(s,count){
- let st=activeStyle(s),m=st===0?new T.MeshStandardMaterial({color:'#ffffff',roughness:.24,metalness:.06,emissive:new T.Color('#6b0721'),emissiveIntensity:.18}):new T.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
+ let st=activeStyle(s),m=st===0?new T.MeshStandardMaterial({color:'#ffffff',roughness:.18,metalness:.035,emissive:new T.Color('#6b0721'),emissiveIntensity:.09}):new T.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
  let inst=new T.InstancedMesh(st===0?richBead:richShard,m,count);inst.frustumCulled=false;inst.renderOrder=8;
  let d=new T.Object3D(),shades=[s.pal.deep,s.pal.main,s.pal.yel||s.pal.hot,s.pal.hot].map(c=>new T.Color(c));
- for(let i=0;i<count;i++)inst.setColorAt(i,shades[i%11===0?3:i%5===0?2:i%2]);inst.count=0;
- function set(i,p,k,stretch,rot){d.position.copy(p);d.scale.set(k,k*stretch,k);d.rotation.set(rot*.7,rot,rot*.36);d.updateMatrix();inst.setMatrixAt(i,d.matrix);}
+ for(let i=0;i<count;i++)inst.setColorAt(i,shades[i%23===0?3:i%11===0?2:i%2]);inst.count=0;
+ function set(i,p,k,stretch,rot){d.position.copy(p);d.scale.set(k*.62,k*stretch*.58,k*.62);d.rotation.set(rot*.7,rot,rot*.36);d.updateMatrix();inst.setMatrixAt(i,d.matrix);}
  inst.orbit=(p,t,r,h,f,n=count)=>{inst.count=n;inst.visible=f>.01;for(let i=0;i<n;i++){let a=i*2.399963+t*(i%2?1.9:-1.4),k=(i*.61803398875+t*.45)%1,rr=r*(.84+.16*Math.sin(i*4.+t*2.));let q=p.clone().add(V(Math.cos(a)*rr,h*(.12+k*.88),Math.sin(a)*rr));set(i,q,(.036+.06*(i%4)/3)*f*(.48+.52*Math.sin(Math.PI*k)),st===0?1.7:2.6,a+t*3);}inst.instanceMatrix.needsUpdate=true;};
  inst.burst=(p,age,r,f=1)=>{inst.count=count;inst.visible=age>=0&&age<1;let k=clamp(age);for(let i=0;i<count;i++){let a=i*2.399963,v=.35+.65*(i*.61803398875%1),d=r*v*(1-(1-k)**2);let q=p.clone().add(V(d*Math.cos(a),.18+Math.sin(k*Math.PI)*(i%3===0?1.45:.58)*v,d*Math.sin(a)));set(i,q,(.030+.061*(i%5)/4)*(1-k)**.6*f,st===0?1.8:3,a+k*6);}inst.instanceMatrix.needsUpdate=true;};return inst;
 }
@@ -448,6 +491,54 @@ function richHalo(s){
   glow.scale.setScalar(r*.80);glow.material.opacity=a*.32;};
  return g;
 }
+
+const AURAV=`uniform float uTime,uAlpha;uniform sampler2D uNoise;varying vec2 vP;varying float vBand;varying float vHeight;
+void main(){
+ vec3 p=position;float r=length(p.xz),a=atan(p.z,p.x);
+ float k=clamp((r-.77)/.57,0.,1.);float envelope=sin(k*3.14159265);
+ float phase=a-uTime*1.12;
+ vec2 q=vec2(cos(phase),sin(phase))*.54+vec2(.5)+vec2(k*.28,-k*.14);
+ float n=texture2D(uNoise,q).r;
+ float wave=.5+.5*sin(a*3.-uTime*4.3+(n-.5)*2.1);
+ float swell=.5+.5*sin(a*6.-uTime*6.4+n*2.7);
+ float crest=.065+.40*pow(wave,1.55)+.095*swell+.085*(n-.5);
+ p.y+=pow(max(envelope,0.),1.8)*crest*uAlpha;
+ p.xz*=1.+.060*envelope*sin(a*5.-uTime*3.9)+.044*envelope*(n-.5);
+ vP=position.xz;vBand=k;vHeight=p.y;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+}`;
+const AURAF=`uniform float uTime,uAlpha,uAge; ${K.GLSL.PALU} varying vec2 vP;varying float vBand;varying float vHeight;
+${bloodNoiseGLSL}
+void main(){
+ float a=atan(vP.y,vP.x),k=vBand,t=uTime;
+ float phase=a-t*1.12;
+ vec2 turn=vec2(cos(phase),sin(phase));
+ vec2 uv=turn*1.16+vec2(.52)+vec2(k*.71,-k*.45);
+ float flow=flowN(uv,t),n=raggedN(uv*1.7,t);
+ float water=.5+.5*sin(a*3.-t*4.3+(flow-.5)*2.1);
+ float foam=.5+.5*sin(a*8.-t*7.+flow*7.);
+ float inside=smoothstep(.02,.20,k)*(1.-smoothstep(.76,.985,k));
+ float waveCenter=.50+(flow-.5)*.24+.055*sin(a*5.-t*3.7);
+ float ridge=lineB(k-waveCenter,.115+.025*n);
+ float curl=lineB(k-waveCenter-.10-.06*sin(a*6.-t*5.+n*5.),.047+.03*flow);
+ float vein=lineB(k-.29-(flow-.5)*.33,.034+.025*n)*(.60+.40*foam);
+ float plasma=smoothstep(.34,.66,flow)*(.48+.52*n);
+ float bright=clamp(ridge*.65+curl*.55+vein*.51,0.,1.);
+ vec3 c=mix(uDark,uEdge,.38+.39*plasma);
+ c=mix(c,uMid,clamp(.12+.62*bright+.13*water+.12*plasma,0.,1.));
+ c=mix(c,uYel,clamp(curl*.28+ridge*.11*plasma+vein*.16,0.,1.));
+ c=mix(c,uCore,pow(foam*n,4.)*curl*.36);
+ float opacity=inside*(.68+.21*plasma+bright*.15)*uAlpha;
+ gl_FragColor=vec4(c,clamp(opacity,0.,.96));
+ ${K.GLSL.END}`;
+function bloodAura(s){
+ const geo=new T.RingGeometry(.77,1.34,112,11).rotateX(-Math.PI/2);
+ const mat=K.timed(K.mat(AURAV,AURAF,{...noiseU,uAlpha:{value:0},uAge:{value:0}},{additive:false,pal:s.pal,side:T.DoubleSide}));
+ const m=new T.Mesh(geo,mat);m.renderOrder=4;m.position.y=.075;m.frustumCulled=false;
+ m.set=(age)=>{const a=age<0||age>=3?0:smooth(0,.15,age)*(1-smooth(2.73,3.,age));m.visible=a>.005;mat.uniforms.uAlpha.value=a;mat.uniforms.uAge.value=clamp(age/3);};
+ return m;
+}
+
 function makeRich(s,kind){
  const layer=K.hold(new T.Group()),st=activeStyle(s);
  const ribbons=Array.from({length:6},()=>richRibbon(s)),pulses=Array.from({length:4},()=>richPulse(s)),dust=Array.from({length:3},()=>richParticles(s,32)),halos=Array.from({length:3},()=>richHalo(s));
@@ -456,7 +547,7 @@ function makeRich(s,kind){
  function hit(i,p,age,r){pulses[i].set(p,age,r);dust[i%3].burst(p.clone().setY(.17),age,r*1.07,1.18);}
  function charge(p,t,end,r){if(t>=end)return;let a=smooth(0,end,t);halos[0].set(p,r,t,a);dust[0].orbit(p.clone().add(V(0,-.24,0)),t,.60*r,.58*r,a,15);}
  function follow(i,a,b,k,w,t,heal=false){if(k<0||k>1)return;let q=Math.max(0,k-.30),start=a.clone().lerp(b,q),head=a.clone().lerp(b,k);start.y+=Math.sin(q*Math.PI)*.45;head.y+=Math.sin(k*Math.PI)*.45;
- ray(i,start,head,w,st===2?.18:st===0?.12:0,1,t,heal,i*1.9);halos[(i+1)%3].set(head,.5,t,1);}
+ ray(i,start,head,w,st===2?.18:st===0?.12:0,1,t,heal,i*1.9);halos[(i+1)%3].set(head,.34,t,1);}
  function rune(p,r,a,t){runes.visible=a>.01;runes.position.set(p.x,.105,p.z);runes.scale.setScalar(r);runes.material.uniforms.uA.value=.83*a;runes.material.uniforms.uOn.value=1;runes.material.uniforms.uRot.value=t*(st===1?.40:1.05);}
  return (t,dt,ev)=>{
  for(const o of layer.children)o.visible=false;
@@ -466,7 +557,7 @@ function makeRich(s,kind){
     for(let j=0;j<6;j++){let q=j*TAU/6+(st===1?0:.18*Math.sin(t*2));let p=center.clone().add(V(Math.cos(q)*5.31,.15,Math.sin(q)*5.31)),b=center.clone().add(V(Math.cos(q+.19)*4.6,.36+build*1.23,Math.sin(q+.19)*4.6));ray(j,p,b,st===1?.17+.12*build:.38+.14*build,st===2?.61:st===1?.04:.26,a*.86,t,false,j);}
    }
    if(t>=damage&&t<damage+.56){hit(0,center,(t-damage)/.56,5.83);hit(1,at,(t-damage)/.42,1.58);}
-   for(let i=0;i<3;i++){let b=i===1?point(K.hero,1.3):point(K.ally,1.3),delay=i*.045,L=at.distanceTo(b)/12,k=(t-damage-delay)/L;follow(i,at,b,k,.45,t,true);let age=(t-damage-delay-L)/.35;if(age>=0&&age<1)pulses[i+1].set(b,age,1.08);}
+   for(let i=0;i<3;i++){let b=i===1?point(K.hero,1.3):point(K.ally,1.3),delay=i*.055,L=at.distanceTo(b)/RITE_SPHERE_SPEED;let age=(t-damage-delay-L)/.35;if(age>=0&&age<1)pulses[i+1].set(b,age,.85);}
    return;
  }
  if(kind==='orb'||kind==='wound'){
@@ -474,7 +565,7 @@ function makeRich(s,kind){
    charge(heroHand(),t,cast,heavy?1.0:.80);
    if(t>=cast&&t<h){let k=clamp((t-cast)/(h-cast)),head=a.clone().lerp(b,k),back=a.clone().lerp(b,Math.max(0,k-.24));ray(0,back,head,heavy?.69:.52,st===2?.40:st===1?0:.12,1,t);ray(1,back,head,st===1?.13:.20,st===1?-.18:st===2?-.67:-.24,.93,t,false,1.5);ray(2,back,head,st===1?.13:.20,st===1?.18:st===2?.67:.31,.83,t,false,3);dust[0].orbit(head,t,.34,.4,.85,11);halos[0].set(head,heavy?.68:.52,t,1);}
    if(t>=h&&t<h+.44)hit(0,b,(t-h)/.44,heavy?1.85:1.22);
-   if(!heavy)follow(1,b,point(K.hero,1.1),(t-h)/.52,.42,t,true);else if(t>=h)halos[1].set(b,1.0,t,1-smooth(h+.48,h+1.14,t));
+   if(heavy&&t>=h&&t<h+.25)halos[1].set(b,.62,t,1-smooth(h+.08,h+.25,t));
    return;
  }
  if(kind==='vein'){
@@ -512,6 +603,6 @@ for(const s of colors.slice(0,1)){
   t.frame=(time,dt,ev)=>{if(kind!=="bat"&&window.VargaBat)window.VargaBat.root.visible=false;frame(time,dt,ev);rich(time,dt,ev);};
   takes[kind]=t;
  }
- K.kit(s.id,{name:"Varga · A / v3",body:s.body,pal:s.pal,note:"Живая кровь: четыре канала бесшовного шума, потоки и прожилки на деформированных UV, неоднородный всплеск, сгущение перед ударом и полупрозрачный спад. Масштаб, события и тайминги игры сохранены. Схема телеграфа отделена от магии.",takes});
+ K.kit(s.id,{name:"Varga · A / v5",body:s.body,pal:s.pal,note:"Живая кровь: четыре канала бесшовного шума, потоки и прожилки на деформированных UV, мелкие объёмные капли, цельный обод раны на E с волновой деформацией, без отдельного возврата HP на ЛКМ. Масштаб, события и тайминги игры сохранены. Схема телеграфа отделена от магии.",takes});
 }
 })();

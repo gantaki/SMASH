@@ -41,7 +41,7 @@ const WATCHED = [
   // The Q/E/Space pass: a shield struck (Shield Wall, Wax Seal), a shot through the Pleat to the Crane's gate.
   ...["shieldBlock", "wellPass"],
   // Varga: her vein and what it feeds, a body entered and left, the bat played from inside, a pact, the rite's spheres.
-  ...["vein", "veinDrip", "possessIn", "possessOut", "batBite", "batHome", "pactTurn", "sphereHome"],
+  ...["vein", "veinDrip", "possessIn", "possessOut", "batHome", "pactTurn", "sphereHome"],
 ];
 /** Counted off other events or off the state: the Lasso's rope put on and snapped, an enemy sunk in the Bog. */
 const DERIVED = ["tied", "tiedSnapped", "bogSink", "intoFoe", "intoFriend", "intoBat", "puppet"];

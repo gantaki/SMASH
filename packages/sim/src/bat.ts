@@ -2,13 +2,15 @@
 // carries what it drank to the one of its side its owner points at. Nothing shoves or holds it meanwhile; it can be struck and
 // killed. Its owner inside it (PossessAbility.intoCompanion), it is played as a fighter, and is held and shoved as one.
 
-import { abilityById, getChampion, type CompanionCommand, type PossessAbility } from "@smash/content";
-import { applyOnHit, damageObstacle, heal, hittables, moveForced, targetPos, type Target } from "./combat.ts";
+import { abilityById, botDifficulty, getChampion, rules, type CompanionCommand, type PossessAbility, type ProjectileAbility } from "@smash/content";
+import { applyOnHit, heal, moveForced, type Target } from "./combat.ts";
 import { leave } from "./companions.ts";
 import type { Ctx } from "./context.ts";
-import { obstacleDistance, resolveSolid } from "./geometry.ts";
+import { hitsSolid, resolveSolid } from "./geometry.ts";
 import { isImmaterial } from "./immaterial.ts";
-import { angleDiff } from "./math.ts";
+import { spawnProjectile } from "./projectiles.ts";
+import { contactAt } from "./solids.ts";
+import { recordRelease } from "./stats.ts";
 import { abilityOf, allyNearCursor, championById, champions, companionOf, onField, type ChampionUnit, type CompanionUnit, type MatchState } from "./state.ts";
 import { blocked, statusSpeedFactor } from "./status.ts";
 import { visibleTo } from "./vision.ts";
@@ -44,11 +46,72 @@ function prey(state: MatchState, c: CompanionUnit, radius: number): ChampionUnit
   return best;
 }
 
-/** Its owner is about to go into it (PossessAbility.intoCompanion `call`): winding up or lunging, the cursor by it. It waits. */
-function called(c: CompanionUnit, owner: ChampionUnit): boolean {
-  const slot = owner.cast?.slot ?? (owner.possess?.phase === "lunge" ? owner.possess.slot : undefined);
+/** Sample a free route with the body's radius. Varga's feet cannot cross even a low solid; the bat flies above low
+ * obstacles as in flyRidden. A direct catch must not reach through a wall, even if the circles otherwise touch. */
+const MEET_STEP = 0.10;
+function freeRoute(state: MatchState, from: { x: number; z: number }, to: { x: number; z: number }, radius: number, flying: boolean, skipUnitId: number): boolean {
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  const n = Math.max(1, Math.ceil(d / MEET_STEP));
+  for (let i = 1; i <= n; i++) {
+    const x = from.x + (to.x - from.x) * i / n, z = from.z + (to.z - from.z) * i / n;
+    if (flying ? hitsSolid(state, x, z, radius, { skipLow: true, skipOrb: true, skipUnitId })
+      : contactAt(state, x, z, radius, { skipUnitId })) return false;
+  }
+  return true;
+}
+
+/** Bat touch has extra reach, but not through obstacles between it and its champion. */
+export function canTouchBat(state: MatchState, c: CompanionUnit, owner: ChampionUnit): boolean {
+  return onField(c) && !c.padFlight && !c.forced && c.mode !== "ridden" && freeRoute(state, owner, c, .01, false, owner.id);
+}
+
+/** The actual (clamped) endpoint, not the potentially further cursor. During the lunge its velocity fixes it even
+ * when the player aims somewhere else. In the wind-up it follows the predicted release point until the cast fires. */
+function meetingPoint(state: MatchState, c: CompanionUnit, owner: ChampionUnit): { x: number; z: number; remaining: number; spec: Into } | null {
+  const P = owner.possess;
+  const slot = P?.phase === "lunge" ? P.slot : owner.cast?.slot;
   const a = slot ? abilityOf(owner, slot) : undefined;
-  return a?.kind === "possess" && !!a.intoCompanion && Math.hypot(owner.aim.x - c.x, owner.aim.z - c.z) < a.intoCompanion.call;
+  if (state.phase !== "fight" || a?.kind !== "possess" || !a.intoCompanion || !onField(c) || c.padFlight || c.forced ||
+    c.mode === "ridden" || blocked(c, "move") || !onField(owner)) return null;
+  let x: number, z: number, remaining: number;
+  if (P?.phase === "lunge") {
+    const time = Math.max(0, P.time);
+    x = owner.x + P.vx * time; z = owner.z + P.vz * time; remaining = time;
+  } else {
+    const dx = owner.aim.x - owner.x, dz = owner.aim.z - owner.z;
+    const d = Math.hypot(dx, dz);
+    const length = Math.min(a.range, Math.max(d, owner.radius));
+    const nx = d > .05 ? dx / d : Math.sin(owner.face);
+    const nz = d > .05 ? dz / d : Math.cos(owner.face);
+    x = owner.x + nx * length; z = owner.z + nz * length;
+    remaining = Math.max(0, owner.cast?.time ?? 0) + length * a.duration / a.range;
+  }
+  const end = { x, z };
+  const spec = a.intoCompanion;
+  if (Math.hypot(x - c.x, z - c.z) > spec.call + 1e-9) return null;
+  // Both bodies have to reach the meeting point on a legal route. The orb and other champions are still handled
+  // by the original lunge contact order; a bat cannot pull its champion past them.
+  if (!freeRoute(state, owner, end, owner.radius, false, owner.id) || !freeRoute(state, c, end, c.radius, true, c.id)) return null;
+  return { ...end, remaining, spec };
+}
+
+/** While a valid lunge is in progress its own update has already flown this bat this tick. */
+export function meetingLunge(state: MatchState, c: CompanionUnit, owner: ChampionUnit): boolean {
+  return owner.possess?.phase === "lunge" && meetingPoint(state, c, owner) !== null;
+}
+
+/** The command is paused instead of cancelled. It resumes if the aim changes, an obstacle blocks the way or the owner
+ * is intercepted. During the lunge the hero updates first; adapt the speed to the still available ticks so a clear
+ * short lunge cannot miss a bat inside the call radius. No teleport: each displacement traces the checked route. */
+export function flyMeetup(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit): boolean {
+  const end = meetingPoint(ctx.state, c, owner);
+  if (!end) return false;
+  const ox = c.x, oz = c.z;
+  const remaining = end.remaining + (owner.possess?.phase === "lunge" ? ctx.dt : 0);
+  const need = Math.hypot(end.x - c.x, end.z - c.z) / Math.max(ctx.dt, remaining);
+  fly(ctx, c, end, Math.max(end.spec.meetSpeed, need), 0);
+  c.vx = (c.x - ox) / ctx.dt; c.vz = (c.z - oz) / ctx.dt;
+  return true;
 }
 
 /** Round the point it was sent to: always on toward a place a little further along its circle. */
@@ -107,7 +170,7 @@ export function updateBat(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, cmd: 
     c.target = t?.id ?? -1;
   }
   if (c.modeTime <= 0) return carry(ctx, c, owner);
-  if (!t) return called(c, owner) ? undefined : patrol(ctx, c, cmd.patrol);
+  if (!t) return patrol(ctx, c, cmd.patrol);
   const close = fly(ctx, c, t, cmd.chaseSpeed, t.radius + c.radius);
   if (!close || state.phase !== "fight" || c.attackTimer > 0 || isImmaterial(t)) return;
   c.attackTimer = cmd.interval;
@@ -132,12 +195,14 @@ export function mountBat(c: CompanionUnit, spec: Into): void {
   c.target = -1;
   c.maxHp += spec.hp;
   c.hp += spec.hp;
-  c.attackTimer = 0;
+  c.attackTimer = 0; // Exclusively the ranged wind-up timer in ridden mode.
 }
 
 /** Its owner is out of it: as frail as it was, it carries home what it drank. */
 export function dismountBat(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec: Into): void {
-  if (c.dead || c.mode !== "ridden") return;
+  if (c.mode !== "ridden") return;
+  cancelRiddenCast(ctx, c, owner);
+  if (c.dead) return;
   c.maxHp -= spec.hp;
   c.hp = Math.min(c.hp, c.maxHp);
   c.forced = null;
@@ -151,11 +216,41 @@ function turnToAim(c: CompanionUnit, owner: ChampionUnit): void {
   if (!blocked(c, "turn") && Math.hypot(dx, dz) > 0.05) c.face = Math.atan2(dx, dz);
 }
 
-/** One tick of a bat played by its owner: where their keys say, turned to their aim. Its owner goes along. */
+/** The ridden bat uses exactly its champion's primary projectile data, not a second damage spec. */
+function riddenOrb(owner: ChampionUnit): ProjectileAbility | undefined {
+  const a = getChampion(owner.champion).abilities.primary;
+  return a?.kind === "projectile" ? a : undefined;
+}
+
+/** A pending shot is lost when the bat falls, is interrupted or loses its rider; an already fired shot stays on the field. */
+export function cancelRiddenCast(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, reason: "cancelled" | "interrupted" = "interrupted"): boolean {
+  if (c.mode !== "ridden" || c.attackTimer <= 1e-9) return false;
+  c.attackTimer = 0;
+  const a = riddenOrb(owner);
+  if (a) ctx.events.push({ t: "castCancel", unit: c.id, slot: "primary", abilityId: a.id, reason });
+  return true;
+}
+
+/** The same basic ranged shot (credits, counter target, projectile and cooldown) from the bat's own position. */
+function fireRiddenOrb(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, a: ProjectileAbility): void {
+  const setup = ctx.state.config.players[owner.slot];
+  const botDelay = owner.controller === "bot" ? botDifficulty[setup?.difficulty ?? "normal"].primarySlack * ((a.castTime ?? 0) + a.cooldown) : 0;
+  owner.cooldowns.primary = a.cooldown * ctx.state.tuning.cooldown + botDelay;
+  recordRelease(ctx.state, owner, "primary", a);
+  const aim = owner.aim;
+  ctx.events.push({ t: "abilityFire", unit: c.id, slot: "primary", abilityId: a.id, x: c.x, z: c.z, aimX: aim.x, aimZ: aim.z, empowered: false });
+  spawnProjectile(ctx, c, a, Math.sin(c.face), Math.cos(c.face), { release: ctx.state.tick, offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
+}
+
+/** One tick of a bat played by its owner: where their keys say, turned to their aim. Its owner goes along.
+ * Only while its primary is winding up does it fly at the reduced cast pace, and a stun/shove cancels that wind-up. */
 export function flyRidden(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec: Into): void {
+  const casting = c.attackTimer > 1e-9;
+  if (casting && (ctx.state.phase !== "fight" || blocked(c, "basic") || c.forced)) cancelRiddenCast(ctx, c, owner);
   if (c.forced) moveForced(ctx, c);
   else if (!blocked(c, "move") && ctx.state.phase === "fight") {
-    const speed = spec.speed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c);
+    const pace = c.attackTimer > 1e-9 ? spec.castMoveMultiplier : 1;
+    const speed = spec.speed * pace * ctx.state.tuning.moveSpeed * statusSpeedFactor(c);
     c.x += owner.move.x * speed * ctx.dt;
     c.z += owner.move.z * speed * ctx.dt;
   }
@@ -167,35 +262,25 @@ export function flyRidden(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec:
   owner.x = c.x;
   owner.z = c.z;
   owner.face = c.face;
+  if (c.attackTimer > 1e-9) {
+    c.attackTimer = Math.max(0, c.attackTimer - ctx.dt);
+    if (c.attackTimer <= 1e-9) {
+      c.attackTimer = 0;
+      const a = riddenOrb(owner);
+      if (a) fireRiddenOrb(ctx, c, owner, a);
+    }
+  }
 }
 
-/** The basic attack's button inside it: a bite at everything ahead. Each enemy champion bitten is a sip it carries home. */
-export function biteRidden(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, spec: Into, abilityId: string): boolean {
-  if (c.dead || c.attackTimer > 1e-9 || c.forced || blocked(c, "basic") || ctx.state.phase !== "fight") return false;
-  const { range, halfAngleDeg, interval, onHit } = spec.bite;
-  c.attackTimer = interval;
+/** Press the ridden primary: start a normal ranged wind-up. The hero's own cooldown prevents swapping bodies to
+ * bypass it. Autonomous bites still belong to the Bat command, and their already collected sips carry home. */
+export function castRiddenOrb(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit): boolean {
+  const a = riddenOrb(owner);
+  if (!a || c.dead || c.mode !== "ridden" || c.attackTimer > 1e-9 || owner.cooldowns.primary > 1e-9 ||
+    c.forced || blocked(c, "basic") || ctx.state.phase !== "fight") return false;
   turnToAim(c, owner);
-  const half = halfAngleDeg * (Math.PI / 180);
-  const cmd = getChampion(owner.champion).companion?.command;
-  const most = cmd?.kind === "bat" ? cmd.bites : 0;
-  let hit = false;
-  for (const t of hittables(ctx, c.team)) {
-    const pos = targetPos(ctx, t);
-    const dx = pos.x - c.x;
-    const dz = pos.z - c.z;
-    const d = Math.hypot(dx, dz);
-    if (d > range + pos.radius || (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), c.face)) > half + Math.atan2(pos.radius, d))) continue;
-    // (The bat's own blow, credited to its owner: what answers it answers the bat, which can be reached.)
-    if (!applyOnHit(ctx, t, onHit, c, c.x, c.z, { directed: true, impactId: abilityId })) continue;
-    hit = true;
-    if (t !== "orb" && t.kind === "champion") c.sips = Math.min(most, c.sips + 1);
-    // (A counter or a fall of its own may have thrown it out.)
-    if (c.dead) break;
-  }
-  for (const o of ctx.state.obstacles) {
-    if (!o.alive || obstacleDistance(o, c.x, c.z) > range || Math.abs(angleDiff(Math.atan2(o.x - c.x, o.z - c.z), c.face)) > half) continue;
-    damageObstacle(ctx, o, onHit.damage, { by: owner, x: c.x, z: c.z });
-  }
-  ctx.events.push({ t: "batBite", unit: c.id, owner: owner.id, x: c.x, z: c.z, face: c.face, range, hit });
+  c.attackTimer = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  if (c.attackTimer > 1e-9) ctx.events.push({ t: "castStart", unit: c.id, slot: "primary", abilityId: a.id });
+  else fireRiddenOrb(ctx, c, owner, a);
   return true;
 }

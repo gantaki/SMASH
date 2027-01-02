@@ -37,7 +37,8 @@ import {
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
 import { payBlood } from "./blood.ts";
-import { lunge, possessPress } from "./possess.ts";
+import { lunge, possessedBy, possessPress } from "./possess.ts";
+import { cancelRiddenCast } from "./bat.ts";
 import { throwVein, veinCatch } from "./vein.ts";
 import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
@@ -411,7 +412,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
   const hidden = jarPress(ctx, u, slot);
   if (hidden !== null) return hidden;
-  // Inside a body it lunged into: its key again lets it out, and in its bat the basic attack bites (possess.ts).
+  // Inside a body it lunged into: its key again lets it out, and in its bat the basic attack fires its usual projectile (possess.ts).
   const possessing = possessPress(ctx, u, slot);
   if (possessing !== null) return possessing;
   // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
@@ -505,6 +506,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
   if (spotlightBlink(u) || committed(u)) return false;
+  const host = possessedBy(ctx.state, u);
+  if (!u.dead && u.cancelLock <= 0 && host?.kind === "companion" && cancelRiddenCast(ctx, host, u, "cancelled")) {
+    u.cancelLock = rules.cancelCast.cooldown;
+    u.buffer = [];
+    return true;
+  }
   const bristling = hasStatus(u, "bristle") || hasStatus(u, "block");
   const flying = hasStatus(u, "hover");
   if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling && !flying)) return false;
