@@ -90,6 +90,15 @@ describe("blood", () => {
     expect(s.a.blood.charges).toBe(0);
   });
 
+  it("each orb that lands heals her a little", () => {
+    const s = scene();
+    hurt(ctxOf(s.state), s.a, 30, s.b);
+    s.press(0, "primary", 0, 4.5);
+    expect(healOf(s.run(0.8), s.a)).toBe(orb.onHit.healsCaster);
+    s.press(0, "primary", -7, 9);
+    expect(healOf(s.run(0.8), s.a)).toBe(0);
+  });
+
   it("makes a Vein free when full, and is paid for in health for each charge short", () => {
     for (const charges of [0, 1, blood.max]) {
       const s = scene();
@@ -135,7 +144,7 @@ describe("Vein", () => {
     s.press(0, "primary", 0, 4.5);
     const ev = s.run(0.8);
     expect(healOf(ev, s.ally)).toBe(vein.drip);
-    expect(healOf(ev, s.a)).toBe(0);
+    expect(healOf(ev, s.a)).toBe(orb.onHit.healsCaster);
     const before = s.ally.hp;
     hurt(ctxOf(s.state), s.b, 5, s.a, { dot: true });
     expect(s.ally.hp).toBe(before);
@@ -154,7 +163,7 @@ describe("Vein", () => {
     expect(healOf(ev, s.a)).toBe(0);
     expect(s.a.vein).toMatchObject({ to: [s.a.id], from: s.b.id });
     s.press(0, "primary", 0, 4.5);
-    expect(healOf(s.run(0.8), s.a)).toBe(vein.enemy.drip);
+    expect(healOf(s.run(0.8), s.a)).toBe(vein.enemy.drip + orb.onHit.healsCaster!);
     const before = s.a.hp;
     hurt(ctxOf(s.state), s.other, 5, s.a);
     expect(s.a.hp).toBe(before);
@@ -175,7 +184,7 @@ describe("Vein", () => {
     tie(t, -2);
     expect(t.state.orb.hp).toBe(900 - vein.enemy.onHit.damage);
     t.press(0, "primary", -2, 4.5);
-    expect(healOf(t.run(0.8), t.a)).toBe(vein.enemy.drip);
+    expect(healOf(t.run(0.8), t.a)).toBe(vein.enemy.drip + orb.onHit.healsCaster!);
     const u = scene();
     place(u.b, -2, 4.5);
     applyStatus(ctxOf(u.state), u.b, { id: "invulnerable", duration: 2 }, { source: u.b });

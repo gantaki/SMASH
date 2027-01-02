@@ -183,6 +183,10 @@ Puppeteer. Wins: 55% → 40% on normal, 49% → 37% on hard.
   is two thirds of her damage, at 14 a second.
 - **Hardly played, so hardly measured**: Puppeteer once in fourteen rounds (six metres walked each time) and, alone, with nobody to walk the
   enemy to; the Bat from inside once in eight; Blood Rite once in five or six. Nothing here says what she gives a friend.
+- **The same day, with 2 health a hit on her orb** (the owner's), on the same seeds: 55% on normal and 50% on hard, and 59 and 57 health a
+  round, where she was before the cut (55%, 49%; 60, 53). She lands 14 orbs a round, so the 2 are worth about 28: of the 59, the orb 28,
+  Vein 12, the Bat 10, the wound about 8, the rite 1. The even pairings are back (Hystrix 83%, Phalena 67%, Ferro 71% on normal); Lune, Borza, Chanchu,
+  Tala and Senba still beat her (0–25%).
 
 ## Open questions
 

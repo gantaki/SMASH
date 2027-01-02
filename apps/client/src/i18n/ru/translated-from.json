@@ -367,7 +367,7 @@
   "details:efua.masquerade": "The wave strikes each enemy once, as it reaches them.\nOnly damage and times fall with distance: [slow] and [lento] keep their full strength.\nIt gives nothing to allies and does not need the *Spirit*.",
   "champion:varga.role": "Blood priestess · support",
   "champion:varga.blurb": "Ties a vein to an ally and feeds them with every hit. Short of blood, she pays with her own.",
-  "ability:varga.orb": "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
+  "ability:varga.orb": "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb heals her {2 health} and gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
   "details:varga.orb": "The charges are seen over her health bar by everyone.\nA miss loses none of them. An enemy R gives none.\nOn the enemy her *Bat* hangs on, it makes the *Bat* bite at once.",
   "ability:varga.vein": "Ties the first in line ({9 m}, {3 s}). Ally: heals {10 health}, then {5 health} per hit of hers. Enemy: {10 damage}, [slow] {20%}, her hits on them heal her {3 health}. Takes her blood.",
   "details:varga.vein": "It breaks when the two are more than {11 m} apart. Walls stop the throw, not the vein.\nWith nobody in line it takes nothing from her, only its cooldown.\nHits on an enemy champion or the orb count, and so do the *Bat*'s bites. Burns and zones do not.\nIt takes every charge, and {5 health} for each one short of {4}. That never kills her.\nNo heal goes above the heal cap: {40 health} over the lowest health of the round.",

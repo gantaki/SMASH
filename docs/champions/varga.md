@@ -27,7 +27,7 @@ she is an ally of her own.
 
 | Slot | Ability | What it does | Key numbers |
 |---|---|---|---|
-| LMB | Blood Orb | Projectile; draws a charge. On the Bat's prey it makes the Bat bite at once | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, r 0.42, 10 dmg, cd 0.35 s (14 dmg/s) |
+| LMB | Blood Orb | Projectile; draws a charge and heals her a little. On the Bat's prey it makes the Bat bite at once | Wind-up 0.35 s (move ×0.1), 30 m/s, 11 m, r 0.42, 10 dmg, 2 health to her, cd 0.35 s (14 dmg/s) |
 | RMB | Vein | Ties the first in line. **An ally**: a heal at once, and another for every hit of hers or bite of the Bat while it holds. **An enemy**: a blow at once, a slow while it holds, and every such hit on them heals her, by less. Nobody: nothing, and nothing paid. Paid for in blood | Wind-up 0.3 s (move ×0.6), 9 m, r 0.6. 10 health or 10 dmg, then 5 health a hit to an ally or 3 to her, for 3 s. `slow` 20% on an enemy, breaks past 11 m. cd 6 s |
 | Space | Possession | A lunge into the first champion in the way. An enemy: stunned while she is inside; as she leaves it hurts. A friend: she rides inside, untouchable, and they are guarded. **Her Bat: she plays it** (below). Space again lets her out of any of them at once, toward the cursor: an arrow shows the way (not in the Bat), and her key stands over the host's bar. Meeting nobody, a dash | Wind-up 0.3 s (move ×0.3), 7 m in 0.3 s. Enemy up to 0.6 s, 10 dmg. Ally up to 1.5 s, `guard` 40%. Out 5 m in 0.2 s. cd 10 s |
 | Shift+Space | Puppeteer (EX) | Possession, but an enemy is not stunned and not hurt: **she walks them by her own keys**, and they can do nothing else. Into an ally or the Bat it is Possession | 25 energy. Up to 1.5 s, `puppet`: at their own pace (6.6 m/s, about 10 m in all) |
@@ -65,9 +65,9 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
   played by hand first. Levers: the orb's 10 damage or its 0.35 s wind-up, Vein's 10 on an enemy.
 - Is the price felt as a penalty for missing, or as a tax? With four charges and five seconds it is harder to fill than it was. Levers:
   5 health → 4, or 5 s → 7 s.
-- Is she alone too weak now? The owner found her healing herself too much one on one; cut, she heals half of what she did and wins 40% of the
-  duels between bots where it was 55% ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)). To be played by hand first. Back up: the orb's damage
-  10 → 11, not the heal.
+- Does she heal herself too much alone again? The owner found so at 60 health a round, and the cut brought it to 31; the 2 a hit on the orb, asked
+  for since, make it 59 between bots ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)). It is steadier now: it asks for hits, not for a button.
+  Lever: 2 a hit → 1.
 - Is 1.5 s of an enemy's legs fair? It is the longest hold that damage does not break. Lever: 1.5 s → 1.2. (The owner wants
   their pace left as it is.)
   The rite takes the whole bar, so the two are not paid for together: a friend's ultimate is what she walks them into.

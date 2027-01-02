@@ -31,7 +31,7 @@ export const varga: Champion = {
       kind: "projectile",
       id: "varga.orb",
       name: "Blood Orb",
-      description: "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
+      description: "Orb ({11 m}): {10 damage}. Each hit on an enemy champion or the orb heals her {2 health} and gives her a charge of blood, {4} at most. They last {5 s} from the latest.",
       details: [
         "The charges are seen over her health bar by everyone.",
         "A miss loses none of them. An enemy R gives none.",
@@ -44,7 +44,7 @@ export const varga: Champion = {
       speed: 30,
       range: 11,
       radius: 0.42,
-      onHit: { damage: 10, drawsBlood: 1 },
+      onHit: { damage: 10, drawsBlood: 1, healsCaster: 2 },
       hurriesCompanion: true,
       visual: { core: PALLOR, glow: GARNET, size: 0.17 },
       cratePush: 1,
