@@ -43,6 +43,8 @@ the lunge up with the cursor within 3 m of it.
 
 ## How it plays
 
+- **She is a vampire.** About 59 health of her own a round between bots, half of it 2 at a time off her orb: it asks for hits and not for a
+  button, and whoever steps aside from the orbs starves her. The owner wants it so.
 - **Vein first, then hit.** Three seconds are about four orbs. Ten health are sure, the rest is aim: 25 with three hits.
 - **An enemy in the way takes the vein meant for a friend.** Step to where the line is clear, or take the blood off them instead.
 - **Charges before Vein, and they do not wait**: four orbs in a row pay for it, and five seconds without a hit lose them.
@@ -65,9 +67,6 @@ Bat down, with her inside or not; walk out of the sign; catch her after a lunge 
   played by hand first. Levers: the orb's 10 damage or its 0.35 s wind-up, Vein's 10 on an enemy.
 - Is the price felt as a penalty for missing, or as a tax? With four charges and five seconds it is harder to fill than it was. Levers:
   5 health → 4, or 5 s → 7 s.
-- Does she heal herself too much alone again? The owner found so at 60 health a round, and the cut brought it to 31; the 2 a hit on the orb, asked
-  for since, make it 59 between bots ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#the-last-bot-batch)). It is steadier now: it asks for hits, not for a button.
-  Lever: 2 a hit → 1.
 - Is 1.5 s of an enemy's legs fair? It is the longest hold that damage does not break. Lever: 1.5 s → 1.2. (The owner wants
   their pace left as it is.)
   The rite takes the whole bar, so the two are not paid for together: a friend's ultimate is what she walks them into.
