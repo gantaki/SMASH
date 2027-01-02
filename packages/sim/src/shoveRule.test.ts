@@ -20,6 +20,12 @@ const EXEMPT: Record<string, string> = {
   "efua.spirit": "yanks the enemy champion it sits on",
 };
 
+/** Abilities that shove a champion and do something else to the orb, and what. */
+const ORB_EXEMPT: Record<string, string> = {
+  // It takes the orb into the mouth instead of dragging it (gulp.test.ts, "swallows the orb").
+  "gulp.tongue": "swallows it",
+};
+
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */
 function shoves(a: Ability, c: Champion): boolean {
   if (a.kind === "dash") return true;
@@ -122,7 +128,7 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
       if (!base) continue;
       for (const [a, ex] of [[base, false], ...(base.ex ? [[base.ex, true] as const] : [])] as const) {
         if (!shoves(a, c) || a.id in EXEMPT) continue;
-        it(`${a.id}: the orb`, () => expect(moves(c.id, slot, ex, "orb")).toBe(true));
+        if (!(a.id in ORB_EXEMPT)) it(`${a.id}: the orb`, () => expect(moves(c.id, slot, ex, "orb")).toBe(true));
         it(`${a.id}: a crate`, () => expect(moves(c.id, slot, ex, "crate")).toBe(true));
       }
     }

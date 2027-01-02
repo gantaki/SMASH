@@ -1,7 +1,7 @@
 // What goes in and out of his mouth, and what he does with his body (the approved previews tools/vfx-preview/kits/
 // gulp.js, take «Слюна», and gulp_kit.js).
-// Swallowed: whatever goes in (a friend off his tongue or onto Hitchhiker's leap, his Tadpole, a crate, a shot caught
-// in Open Wide) is drawn into his mouth in a glob of his jelly, shrinking, with a ring at his lips as it goes down.
+// Swallowed: whatever goes in (a friend off his tongue or onto Hitchhiker's leap, his Tadpole, a crate, the orb, a shot
+// caught in Open Wide) is drawn into his mouth in a glob of his jelly, shrinking, with a ring at his lips as it goes down.
 // Spat: a glob swells at his lips through Spit Out's wind-up; a friend flies out in a glob in an arc, lands with a small
 // crown of spit (nothing on the floor) and stands up out of it, in his shell (Shells.ts).
 // Open Wide: air and spit drawn into the open mouth from all its arc, strings of spit across his lips; a blow from in
@@ -110,7 +110,7 @@ export class Mouth {
   /** A wind-up of Spit Out: a glob swelling at his lips, as big as what he holds. */
   spitCast(u: ChampionUnit, k: number): void {
     const held = u.mouth?.content.kind;
-    const big = held === "ally" ? 0.6 : held === "crate" ? 0.5 : 0.3;
+    const big = held === "ally" ? 0.6 : held === "crate" || held === "orb" ? 0.5 : 0.3;
     const m = this.e.mouth(u, _a).addScaledVector(fwdOf(u.face, _b), 0.15 * k);
     this.e.goo.bb(m, 0.15 + big * easeOut(k), Math.min(1, k * 5), 3.3, 1);
   }
