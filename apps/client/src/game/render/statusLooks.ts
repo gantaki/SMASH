@@ -70,6 +70,10 @@ export const LOOKS: Partial<Record<StatusId, StatusLook>> = {
   magnet: { floor: "ring" },
   // Drops of blood falling off a bleeding body.
   bleed: { drops: true },
+  // An open wound drips as a bleed does, in its own colour.
+  wound: { drops: true },
+  // A pact: a thin shell of blood round whoever wears it.
+  pact: { shell: "plain" },
   // Caught: a net over the whole body, and the model all but still under it.
   net: { shell: "net", freeze: true },
 };
@@ -88,7 +92,7 @@ export const BY_HAND: readonly StatusId[] = ["quills", "empowered", "veil", "hov
  * of icons round every head in a fight; the owner had them all taken off but the stun's stars and the sleep's Zs.
  */
 export const TAG_ONLY: readonly StatusId[] = [
-  "revealed", "light", "blind", "weaken", "regen", "surge", "reload", "lure", "jinx", "tempo", "lento", "frenzy",
+  "revealed", "light", "blind", "weaken", "regen", "surge", "reload", "lure", "puppet", "jinx", "tempo", "lento", "frenzy",
 ];
 
 /** Signs round the head at most, for the sprites made ahead. */

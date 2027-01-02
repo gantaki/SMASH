@@ -171,6 +171,23 @@ loses to Lune, Trill, Tala, Chanchu and Borza (0–20%): the ring won the melee 
 shoots from outside it. His changes were not played one at a time. Since then the ring gives his side 20% guard and 20% haste
 and weakens nobody: not played again.
 
+**2 January 2027: Varga, her duels alone on the Stone Arena**, 24 a pairing on each level (480 and 480), on the same seeds before and after
+her self-heal was cut (Vein 5 → 3 a hit for her and no tie to herself, no heal off the pact she wears) and Twin Vein made way for
+Puppeteer. Wins: 55% → 40% on normal, 49% → 37% on hard.
+
+- **The cut did what it was for**: she heals herself 31 a round on normal where it was 60, and 29 on hard where it was 53, a sixth of what she
+  takes. Her damage is as it was.
+- **It fell on the even pairings.** Solara, Gochu, Krom, Atrax and Grakk she still beats (88–100%). Rosmar 96% → 67% and 50%, Hystrix 79% and
+  71% → 42% and 33%, Phalena 58% and 62% → 17% and 25%, Ferro 58% and 38% → 25% and 12%, Trill 50% and 67% → 25% and 46%.
+- **Ranged kits beat her, as they did**: 0–8% against Lune, Borza, Chanchu, Pyra and Senba on both levels, 0–17% against Tala and Efua. Her orb
+  is two thirds of her damage, at 14 a second.
+- **Hardly played, so hardly measured**: Puppeteer once in fourteen rounds (six metres walked each time) and, alone, with nobody to walk the
+  enemy to; the Bat from inside once in eight; Blood Rite once in five or six. Nothing here says what she gives a friend.
+- **The same day, with 2 health a hit on her orb** (the owner's), on the same seeds: 55% on normal and 50% on hard, and 59 and 57 health a
+  round, where she was before the cut (55%, 49%; 60, 53). She lands 14 orbs a round, so the 2 are worth about 28: of the 59, the orb 28,
+  Vein 12, the Bat 10, the wound about 8, the rite 1. The even pairings are back (Hystrix 83%, Phalena 67%, Ferro 71% on normal); Lune, Borza, Chanchu,
+  Tala and Senba still beat her (0–25%).
+
 ## Open questions
 
 ### The match

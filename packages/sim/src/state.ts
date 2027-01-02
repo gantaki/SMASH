@@ -390,6 +390,12 @@ export interface ChampionUnit extends UnitBase {
    * out, the seconds it has been in, the seconds to its next heal, and the jar's cover time left of `total`.
    */
   hide: { slot: AbilitySlot; time: number; tick: number; left: number; total: number } | null;
+  /** A vein it has out (VeinAbility, vein.ts): whom it feeds (ids, its own among them), the enemy it is tied to if it is (an id, -1 the orb), and the seconds left. */
+  vein: { abilityId: string; slot: AbilitySlot; to: number[]; from?: number; time: number } | null;
+  /** A lunge into a body (PossessAbility, possess.ts): flying at it, inside it (`inside` is the host), or sliding out; `time` left of `total`. */
+  possess: { slot: AbilitySlot; phase: "lunge" | "in" | "out"; vx: number; vz: number; time: number; total: number } | null;
+  /** The charges of blood it holds (Champion.blood, blood.ts) and the seconds before they are gone. */
+  blood: { charges: number; time: number };
   /**
    * What the champion is perched on (status `perch`), the slot of what took it there (a line: ProjectileAbility.tether;
    * a leap onto a top), and the spot on the floor beside it that it came up from and comes down to; or null. On an
@@ -495,7 +501,12 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * (ProjectileAbility.companionCharge: `rollX`, `rollZ`, `travel`, `kickSpeed`); or winding up a yank on its enemy host
  * (`travel` wind-up left, `rollX`/`rollZ` direction). `modeTime` is the seconds it has left there.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank";
+/**
+ * `hunt`, `carry`, `ridden`: a bat (the `bat` command, bat.ts). Patrolling round (`tx`, `tz`), or at its prey `target`,
+ * `attackTimer` the seconds to its next bite, `sips` how many it has had; then flying home to the champion `target`.
+ * `ridden`: its owner is inside and plays it (PossessAbility.intoCompanion).
+ */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "split" | "circle" | "gate" | "stand" | "fling" | "toss" | "hang" | "sit" | "rush" | "yank" | "hunt" | "carry" | "ridden";
 
 export interface PadFlight {
   x: number;
@@ -544,6 +555,8 @@ export interface CompanionUnit extends UnitBase {
   /** A lantern (the `lantern` command): the light's strength, health a second it heals with (0 for any other companion). */
   light: number;
   /** Discs caught during the current Core deployment. */
+  /** Bites a bat has had (the `bat` command). */
+  sips?: number;
   caughtDiscs?: number;
   /** Charged by its owner's firewall for the rest of its time out (CompanionDef.charged). */
   charged: boolean;
@@ -627,6 +640,17 @@ export interface Trap {
   duration: number;
   revealRange: number;
   onHit: OnHit;
+  abilityId: string;
+}
+
+/** A sphere of blood on its way to the champion `to` (GroundAoeAbility.spheres). */
+export interface Sphere {
+  id: number;
+  owner: number;
+  team: Team;
+  to: number;
+  x: number;
+  z: number;
   abilityId: string;
 }
 
@@ -1234,6 +1258,8 @@ export interface MatchState {
   gates: Gate[];
   folds: FoldLine[];
   domes: SlowDome[];
+  /** Spheres of blood on their way to friends (spheres.ts). */
+  spheres: Sphere[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -1366,6 +1392,9 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     maw: null,
     melt: null,
     hide: null,
+    possess: null,
+    vein: null,
+    blood: { charges: 0, time: 0 },
     perch: null,
     reel: null,
     recast: null,
@@ -1419,6 +1448,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     armLeft: 0,
     light: 0,
     caughtDiscs: undefined,
+    sips: undefined,
     charged: false,
     pinned: false,
     run: 0,
@@ -1551,6 +1581,7 @@ export function createMatch(config: MatchConfig): MatchState {
     gates: [],
     folds: [],
     domes: [],
+    spheres: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyAttacks: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1613,6 +1644,7 @@ export function startRound(state: MatchState): void {
   state.gates = [];
   state.folds = [];
   state.domes = [];
+  state.spheres = [];
   for (const o of state.obstacles) {
     delete o.padFlight;
     o.alive = true;

@@ -15,6 +15,7 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateEcho } from "./echo.ts";
 import { updateGusts } from "./gust.ts";
 import { updateStitches } from "./stitch.ts";
+import { updateSpheres } from "./spheres.ts";
 import { updateDomes, updateGrounds, updateClouds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
@@ -33,7 +34,7 @@ const MOVE_LENGTH_SLACK = 1e-9;
  * go can change a move's duration. Recheck it each tick without renewing the deadline. */
 function actionRemaining(state: MatchState, u: ChampionUnit): number {
   if (state.phase === "countdown") return state.phaseTime;
-  const move = u.dash ?? u.scurry ?? u.roll ?? u.brace ?? u.maw ?? u.melt ?? u.heave ?? u.yank;
+  const move = u.dash ?? u.scurry ?? u.roll ?? u.brace ?? u.maw ?? u.melt ?? u.heave ?? u.yank ?? u.possess;
   const flight = u.leap ? u.leap.duration - u.leap.t : 0;
   return Math.max(u.cast?.time ?? 0, u.channel?.time ?? 0, u.forced?.time ?? 0, move?.time ?? 0, flight, u.recovery);
 }
@@ -283,6 +284,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[],
   updateTraps(ctx);
   updateZones(ctx);
   updateDomes(ctx);
+  updateSpheres(ctx);
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);

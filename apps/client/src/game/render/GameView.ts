@@ -836,6 +836,7 @@ export class GameView {
       if (u.kind === "champion" && !u.dead) this.motion.set(u.id, { vx: u.vx, vz: u.vz });
     }
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
+    for (const s of state.spheres) this.prev.set(s.id, { x: s.x, z: s.z, face: 0 });
     for (const o of state.obstacles) if (o.kind === "crate") this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
 
@@ -922,6 +923,7 @@ export class GameView {
       after.projectiles,
       (a, b) => a.owner === b.owner && a.abilityId === b.abilityId,
     );
+    glideList(before.spheres, after.spheres, (a, b) => a.to === b.to);
   }
 
   private decayDrift(realDt: number): void {
@@ -2070,6 +2072,72 @@ export class GameView {
           // A shot turned away: a lilac spark where it was bent.
           p.emit(e.x, 1, e.z, { n: 12, spd: 4, up: 0.4, col: rgb("#f1ecff"), col2: rgb("#8f73ff"), life: 0.3, size: 0.3 });
           this.sound("shield_block", e.x, e.z, 0.6, undefined, focus(e.unit));
+          break;
+        }
+        case "possessIn":
+        case "possessOut": {
+          // Into a body and out of it: a burst of blood where it happened, and her own sounds.
+          if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
+          const u = unit(e.unit);
+          const a = u?.kind === "champion" ? getChampion(u.champion).abilities.mobility : undefined;
+          fx.wave(e.x, e.z, 1.6, a?.color ?? "#d84a62", 0.3, true);
+          p.emit(e.x, 1.1, e.z, { n: 22, spd: 4, vy: 1.4, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.4, size: 0.3 });
+          this.sound(e.t === "possessIn" ? a?.sfx?.hit : "mask_shroud", e.x, e.z, 1, e.unit, focus(e.unit));
+          break;
+        }
+        case "bloodPaid": {
+          const u = unit(e.unit);
+          if (!u || e.health <= 0 || this.unseen(state, u)) break;
+          // Her own health, given up: said in her colour, not as a blow.
+          overlay.floatText(e.x, 2.9, e.z, `−${Math.round(e.health)}`, "#f0788c");
+          p.emit(e.x, 1.2, e.z, { n: 10, spd: 1.6, vy: -0.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.5, size: 0.24, jit: 0.3 });
+          break;
+        }
+        case "pactTurn": {
+          const from = unit(e.unit), to = unit(e.to);
+          if (!from || !to || this.unseen(state, to)) break;
+          const d = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+          p.emit(from.x, 1.2, from.z, { n: 9, spd: Math.min(22, d / 0.25), dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.12, col: rgb("#ffb0b8"), col2: rgb("#c23a78"), life: 0.25, size: 0.3 });
+          break;
+        }
+        case "batHome": {
+          p.emit(e.x, 1.4, e.z, { n: 16, spd: 2, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
+          this.sound("sun_heal", e.x, e.z, 0.7, e.to, focus(e.to));
+          break;
+        }
+        case "vein":
+        case "veinDrip": {
+          // The vein takes hold, or a hit runs down it: drops from her to whoever it holds, and the green of a heal is theirs.
+          // (Tied to an enemy, a hit draws the other way: out of them, to her.)
+          const source = e.t === "veinDrip" && e.from !== null ? e.from : e.unit;
+          const from = source === -1 ? state.orb : unit(source), to = e.to === -1 ? state.orb : unit(e.to);
+          const seen = unit(e.to === -1 ? e.unit : e.to);
+          if (!from || !to || !seen || this.unseen(state, seen)) break;
+          const d = Math.hypot(to.x - from.x, to.z - from.z);
+          if (d > 0.5) p.emit(from.x, 1.2, from.z, { n: e.t === "vein" ? 16 : 10, spd: d / 0.25, dx: (to.x - from.x) / d, dz: (to.z - from.z) / d, cone: 0.06, col: rgb("#ffb0b8"), col2: rgb("#d84a62"), life: 0.25, size: 0.34 });
+          p.emit(to.x, 1.3, to.z, { n: 8, spd: 1.6, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.45, size: 0.28, jit: 0.3 });
+          if (e.t === "vein") this.sound(abilityById(e.abilityId)?.sfx?.hit, to.x, to.z, 0.8, seen.id, focus(seen.id));
+          break;
+        }
+        case "batBite": {
+          // A snap ahead of it: a fan of red, and a strike's sound when it met somebody.
+          const c = unit(e.unit);
+          if (!c || this.unseen(state, c)) break;
+          p.emit(e.x, 1.5, e.z, { n: e.hit ? 20 : 10, spd: e.range * 5, dx: Math.sin(e.face), dz: Math.cos(e.face), cone: 0.75, col: rgb("#ffd9d4"), col2: rgb("#d84a62"), life: 0.2, size: 0.36 });
+          this.sound(e.hit ? "hunt_bleed" : "gaff_sweep", e.x, e.z, e.hit ? 0.9 : 0.5, e.owner, focus(e.owner));
+          break;
+        }
+        case "spheres": {
+          // Blood torn out of whoever the rite struck: it sets out for her side.
+          if (this.fogOn(state) && !pointVisibleTo(state, this.viewerTeam, e)) break;
+          p.emit(e.x, 1.2, e.z, { n: 26, spd: 4, vy: 1.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.45, size: 0.34 });
+          break;
+        }
+        case "sphereHome": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.3, e.z, { n: 10, spd: 1.8, vy: 1, col: rgb("#f0405c"), col2: rgb("#ffd9d4"), life: 0.5, size: 0.28, jit: 0.3 });
+          this.sound("sun_heal", e.x, e.z, 0.5, u.id, focus(u.id));
           break;
         }
         case "companionToss":

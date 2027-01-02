@@ -7,9 +7,10 @@ import { TrailSpan } from "./vfx/TrailSpan.ts";
 import { ShotLights, shotLight } from "./vfx/ShotLights.ts";
 import { Threads } from "./Threads.ts";
 import * as THREE from "three";
+import { RiteSign } from "./bloodRite.ts";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { TICK_DT, abilityOf, allyLanding, championById, companionOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedReach, discRange, companionPushOf, hitsSolid, leapReach, effigyVictim, burstingSpirit, onField, possessExit, possessedBy, reach, spiritCommand, spiritEnemyHost, spiritOf, trapVisibleTo, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { OUTLINE, arcBand, supportBand, chevron, headFill, headLine, headSize, ringBand, teeth } from "./telegraphShapes.ts";
 import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, clockRadius, isSupportArea, zoneLook, seenByOthers, seesWindUp, soften, telegraphVoice } from "./telegraph.ts";
@@ -18,6 +19,17 @@ import { INTERRUPT, LINGER, TELEGRAPH, drawsWindUp, edgeRing, holdFull, hush, cl
 const STAKE_MARK = 0.35;
 /** The height a projectile flies at (m): the rim under it is drawn this far down, a creature runs this far down. */
 const FLIGHT_Y = 1.15;
+/** The ring round a body with somebody inside (m). */
+const POSSESSED_RING = 1.25;
+/** The arrow of the way out of a body is never shorter than this (m): with the cursor on the host it still says which way. */
+const EXIT_MIN = 1.2;
+/** How big a sphere of blood is drawn, and how far to its side it swings on its way (m). */
+const SPHERE_SIZE = 0.26;
+const SPHERE_SWING = 1.4;
+/** How high a vein runs, and how wide it and the glow round it are (m). */
+const VEIN_Y = 1.15;
+const VEIN_WIDTH = 0.09;
+const VEIN_GLOW = 0.34;
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
 import { characterModel, modelAnim, propModel } from "./characters.ts";
@@ -330,6 +342,18 @@ export class Fx {
   private readonly stakeMarks = new Map<number, AreaView>();
   /** Domes that slow shots (SlowDomeAbility), by dome id. */
   private readonly domes = new Map<number, AreaView>();
+  /** Champions with somebody inside them (PossessAbility), by the id of whoever is in there: a ring at their feet, closing with the time. */
+  private readonly possessed = new Map<number, AreaView>();
+  /** The way out of a body, for her own side: where she comes out if she leaves now, by the id of whoever is in there. */
+  private readonly exits = new Map<number, StripView>();
+  /** The ground a bat patrols, by the bat's id. */
+  private readonly patrols = new Map<number, AreaView>();
+  /** Spheres of blood on their way to friends (GroundAoeAbility.spheres): each swings out to its own side on the way. */
+  private readonly spheres = new Map<number, { group: THREE.Group; from: number; side: number }>();
+  /** Veins (VeinAbility), by `<her id>:<whom it holds>`: a line between the two, friend or foe. */
+  private readonly veins = new Map<string, { group: THREE.Group; line: THREE.Object3D }>();
+  /** The sign of a rite being drawn (bloodRite.ts), by the id of its ground effect. */
+  private readonly rites = new Map<number, RiteSign>();
   /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
   private readonly forks = new Map<number, AreaView>();
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
@@ -466,6 +490,8 @@ export class Fx {
         add(() => this.makeCast(u, a));
         const ex = "ex" in a ? (a.ex as Ability | undefined) : undefined;
         if (ex) add(() => this.makeCast(u, ex));
+        if (a.kind === "groundAoe" && a.spheres) add(() => new RiteSign(a.radius, a.color, 1));
+        if (a.kind === "vein") add(() => this.makeVein(a.color));
       }
     }
     add(() => this.makeTrap({ id: -1, owner: -1, team: 0, x: 0, z: 0, radius: 1, age: 0, armTime: 1, duration: 1, revealRange: 1, onHit: { damage: 0 }, abilityId: "" }));
@@ -675,6 +701,21 @@ export class Fx {
     return view;
   }
 
+  /** A vein: a line to be stretched along +z from 0 to 1. */
+  private makeVein(color: string): { group: THREE.Group; line: THREE.Object3D } {
+    const group = new THREE.Group();
+    const line = new THREE.Group();
+    const glow = new THREE.Mesh(G.line, basic(color, 0.4));
+    glow.scale.x = VEIN_GLOW;
+    const core = new THREE.Mesh(G.line, basic(color, 0.95, true));
+    core.scale.x = VEIN_WIDTH;
+    core.position.y = 0.01;
+    line.add(glow, core);
+    group.add(line);
+    this.group.add(group);
+    return { group, line };
+  }
+
   /** A wind-up's telegraph, drawn as telegraph.ts says (lighter than it is made). */
   private makeCast(u: ChampionUnit, a: Ability, quiet = 1): CastView | null {
     const v = this.buildCast(u, a);
@@ -777,6 +818,11 @@ export class Fx {
       for (const m of [edge, fill]) m.position.z = distance;
       group.add(edge, fill);
       progress = fill;
+    } else if (a.kind === "possess") {
+      // The way of the lunge, as wide as the body that makes it.
+      const strip = this.makeStrip(u.team, a.color, u.radius * 2, { head: true });
+      this.setLane(strip, a.range);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "projectile" || a.kind === "encore") {
       // A skill-shot's lane, as wide as its hitbox, to its range, with a head at the end.
       const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5), { head: true });
@@ -811,6 +857,11 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(this.rim(a.radius, team, 0.06), fill);
       progress = fill;
+    } else if (a.kind === "vein") {
+      // As far as the throw reaches, as wide as it takes hold.
+      const strip = this.makeStrip(u.team, a.color, a.radius * 2, { head: true });
+      this.setLane(strip, a.range);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, head: strip.head };
     } else if (a.kind === "nova" || (a.kind === "buff" && a.radius > 0)) {
       // A burst round the caster that has a wind-up (Efua's Dread, her Masquerade): its circle, filling.
       return this.burstCast(u, a, a.radius);
@@ -1412,6 +1463,18 @@ export class Fx {
           this.particles.emit(g.x + Math.cos(a) * r, 0.25, g.z + Math.sin(a) * r, { spd: g.drag * 1.6, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0, col, col2: rgb("#f1ecff"), life: 0.35, size: 0.4 });
         }
       }
+      const rite = abilityById(g.abilityId);
+      if (rite?.kind === "groundAoe" && rite.spheres) {
+        // The sign of a rite is its clock: the fill under it stays faint.
+        let sign = this.rites.get(g.id);
+        if (!sign) {
+          this.rites.set(g.id, (sign = new RiteSign(g.radius, rite.color, v.voice)));
+          this.group.add(sign.group);
+        }
+        sign.group.position.set(g.x, 0.03, g.z);
+        sign.update(k);
+        v.fill.material.opacity = 0.1 * v.voice;
+      }
       const hex = abilityById(g.abilityId)?.color ?? v.hex;
       if (v.look === "rock") this.meteor.fall(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.col);
       else if (v.look === "pot") this.ramen.fall(g.id, g.x, g.z, g.t, g.delay, dt, v.col, hex);
@@ -1427,6 +1490,7 @@ export class Fx {
       }
     }
     this.prune(this.grounds, seen);
+    this.prune(this.rites, seen);
     this.meteor.retain(seen);
     this.ramen.retainFalls(seen);
     this.maelstrom.retain(seen);
@@ -1597,6 +1661,16 @@ export class Fx {
             const length = chargedReach(a, full ? 1 : share) ?? Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
             this.setCastLane(v, length, a.charge ? { full } : undefined);
             if (!a.charge) v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "possess") {
+            // As far as the cursor: the lunge ends there if it meets nobody.
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            this.setCastLane(v, Math.min(a.range, Math.max(u.radius, ad)));
+            v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "vein") {
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "projectile" && a.thrown) {
             // It lies where the cursor is: the lane ends there.
             v.group.position.set(p.x, 0.04, p.z);
@@ -2122,6 +2196,114 @@ export class Fx {
     }
     this.prune(this.domes, seen);
 
+    // Somebody inside a body (PossessAbility): a ring of hers round its feet, its fill running out with her time in there.
+    seen.clear();
+    for (const u of state.units) {
+      const host = u.kind === "champion" && !u.dead ? possessedBy(state, u) : undefined;
+      if (!host || u.kind !== "champion" || !u.possess || this.hidden.has(host.id)) continue;
+      seen.add(u.id);
+      let v = this.possessed.get(u.id);
+      if (!v) {
+        v = this.makeArea(POSSESSED_RING, u.team, getChampion(u.champion).color, true);
+        this.possessed.set(u.id, v);
+      }
+      const q = pos(host);
+      v.group.position.set(q.x, 0.04, q.z);
+      v.fill?.scale.setScalar(Math.max(0.01, POSSESSED_RING * Math.max(0, u.possess.time / u.possess.total)));
+    }
+    this.prune(this.possessed, seen);
+    // And the way out, from the first moment: an arrow from the host toward the cursor, as far as she would slide. Her own
+    // side's alone: the enemy is not told where she will come out.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || u.team !== this.viewerTeam) continue;
+      const host = possessedBy(state, u);
+      // (Not where she is the one who walks the body, her bat or a puppet: the arrow would be in the way of it all along.)
+      const way = host?.kind === "champion" && !statusOf(host, "puppet") ? possessExit(state, u) : undefined;
+      if (!host || !way) continue;
+      seen.add(u.id);
+      let v = this.exits.get(u.id);
+      if (!v) this.exits.set(u.id, (v = this.voiced(this.makeStrip(u.team, getChampion(u.champion).color, u.radius * 1.4, { head: true }), u.team, u.id)));
+      const q = pos(host);
+      v.group.position.set(q.x + way.x - host.x, 0.05, q.z + way.z - host.z);
+      v.group.rotation.y = Math.atan2(way.nx, way.nz);
+      this.setLane(v, Math.max(EXIT_MIN, way.run));
+      v.fill.scale.z = Math.max(0.01, 1 - u.possess!.time / u.possess!.total);
+    }
+    this.prune(this.exits, seen);
+
+    // The ground a bat patrols (the `bat` command): whoever comes into it is its prey. The fill runs out with its time.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "hunt" || c.target >= 0) continue;
+      const owner = championById(state, c.owner);
+      const cmd = owner ? getChampion(owner.champion).companion?.command : undefined;
+      if (!owner || cmd?.kind !== "bat") continue;
+      seen.add(c.id);
+      let v = this.patrols.get(c.id);
+      if (!v) this.patrols.set(c.id, (v = this.voiced(this.makeArea(cmd.patrol.radius, c.team, getChampion(owner.champion).color, true), c.team, owner.id)));
+      v.group.position.set(c.tx, 0.035, c.tz);
+      v.fill?.scale.setScalar(Math.max(0.01, cmd.patrol.radius * Math.max(0, c.modeTime / cmd.patrol.time)));
+    }
+    this.prune(this.patrols, seen);
+
+    // Spheres of blood flying to friends: a dark drop in a pale one, swinging out on its way and in again.
+    seen.clear();
+    for (const f of state.spheres) {
+      const to = championById(state, f.to);
+      if (!to || (f.team !== this.viewerTeam && !(this.seenAt?.(state, f.owner, f.x, f.z) ?? true))) continue;
+      seen.add(f.id);
+      const hex = abilityById(f.abilityId)?.color ?? "#d84a62";
+      const q = pos(f);
+      const end = pos(to);
+      const dx = end.x - q.x;
+      const dz = end.z - q.z;
+      const d = Math.hypot(dx, dz) || 1;
+      let v = this.spheres.get(f.id);
+      if (!v) {
+        const group = new THREE.Group();
+        const glow = new THREE.Mesh(G.sphere, basic(hex, 0.55));
+        glow.scale.setScalar(SPHERE_SIZE);
+        const core = new THREE.Mesh(G.sphere, basic("#ffd9d4", 0.95));
+        core.scale.setScalar(SPHERE_SIZE * 0.5);
+        group.add(glow, core);
+        this.group.add(group);
+        this.spheres.set(f.id, (v = { group, from: d, side: ((f.id % 3) - 1) * SPHERE_SWING }));
+      }
+      const out = Math.sin(Math.PI * Math.min(1, d / v.from)) * v.side;
+      v.group.position.set(q.x - (dz / d) * out, FLIGHT_Y + Math.abs(out) * 0.4, q.z + (dx / d) * out);
+      const at = v.group.position;
+      this.particles.emit(at.x, at.y, at.z, { n: Math.random() < dt * 60 ? 1 : 0, spd: 0.5, vy: -0.4, col: rgb("#f0405c"), col2: rgb("#8e1f38"), life: 0.4, size: 0.28, jit: 0.12 });
+    }
+    this.prune(this.spheres, seen);
+
+    // Veins: a red line from her to whoever it holds, friend or foe, thinner as its time runs out.
+    const held = new Set<string>();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.vein) continue;
+      const a = abilityById(u.vein.abilityId);
+      if (a?.kind !== "vein") continue;
+      for (const id of u.vein.from !== undefined ? [u.vein.from] : u.vein.to) {
+        const t = id === -1 ? { id, ...state.orb } : championById(state, id);
+        if (!t || this.hidden.has(u.id) || this.hidden.has(id)) continue;
+        const key = `${u.id}:${id}`;
+        held.add(key);
+        let v = this.veins.get(key);
+        if (!v) this.veins.set(key, (v = this.makeVein(a.color)));
+        const p = pos(u);
+        const q = id === -1 ? t : pos(t);
+        const left = Math.max(0, Math.min(1, u.vein.time / a.time));
+        v.group.position.set(p.x, VEIN_Y, p.z);
+        v.group.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        v.line.scale.set(0.35 + 0.65 * left, 1, Math.max(0.01, Math.hypot(q.x - p.x, q.z - p.z)));
+      }
+    }
+    for (const [key, v] of this.veins) {
+      if (held.has(key)) continue;
+      discard(this.group, v.group);
+      this.veins.delete(key);
+    }
+
     // A fork standing: how far its pulse reaches (the shove's warning), filling up again after it was rung, and the
     // wider ring of its hum round it.
     seen.clear();
@@ -2355,6 +2537,13 @@ export class Fx {
     this.prune(this.gates, none);
     this.prune(this.folds, none);
     this.prune(this.domes, none);
+    this.prune(this.possessed, none);
+    this.prune(this.exits, none);
+    this.prune(this.spheres, none);
+    this.prune(this.patrols, none);
+    this.prune(this.rites, none);
+    for (const v of this.veins.values()) discard(this.group, v.group);
+    this.veins.clear();
     this.prune(this.forks, none);
     this.prune(this.rewinds, none);
   }

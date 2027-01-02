@@ -6,6 +6,9 @@ import { applyOnHit, damageStructuresInArea, dropCarried, heal, hittables, knock
 import { feedCompanion, launchCompanion, pushCompanion, ringCompanion, ripCompanion } from "./companions.ts";
 import { flingOf, updateYank } from "./fling.ts";
 import { hidden, scurryIntoJar } from "./jar.ts";
+import { updateBlood } from "./blood.ts";
+import { updateVein } from "./vein.ts";
+import { lunging, updatePossess } from "./possess.ts";
 import { updateMelody } from "./melody.ts";
 import { carried, mouthMoveFactor, unloadRiders, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
@@ -716,6 +719,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (!u.dead && state.phase === "fight") updateMelody(ctx, u);
+  if (!u.dead && state.phase === "fight") updateBlood(ctx, u);
+  updateVein(ctx, u);
   if (u.dead) {
     u.burst = null;
     u.weapon.chain = 0;
@@ -734,6 +739,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   // Inside another unit (swallowed, or hidden in its own jar): it goes where its holder goes and does nothing of its own.
   if (u.inside >= 0) {
     if (u.hide) hidden(ctx, u);
+    else if (u.possess) updatePossess(ctx, u);
     else carried(ctx, u);
     return;
   }
@@ -758,6 +764,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     charge(ctx, u);
   } else if (u.scurry) {
     scurry(ctx, u);
+  } else if (u.possess) {
+    updatePossess(ctx, u);
+    // It went in, and does nothing more of its own this tick.
+    if (u.inside >= 0) return;
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
@@ -915,7 +925,7 @@ export function collide(ctx: Ctx): void {
       // A body thrown over another passes it.
       const over = a.forced?.through === b.id || b.forced?.through === a.id;
       // (A melted champion is a puddle on the floor: it slips past the others as a scurry does.)
-      if (!a.scurry && !b.scurry && !a.melt && !b.melt && !over && d < m && d > 1e-4) {
+      if (!a.scurry && !b.scurry && !lunging(a) && !lunging(b) && !a.melt && !b.melt && !over && d < m && d > 1e-4) {
         // Each gives way by half; a braced champion does not give way at all.
         const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
         const ka = a.brace ? 0 : fixed ? 1 : 0.5;

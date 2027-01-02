@@ -4,9 +4,9 @@
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { LOW_HEALTH } from "./render/feel.ts";
-import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type Ability, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, worksWithNames } from "../ui/abilityText.ts";
-import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { isImmaterial, powerReady, abilityBlocked, abilityBlocker, canAct, canCommand, isReady, centerIncome, chargesLeft, championOfTeam, kitAbility, lacksWeapon, melodySpec, bloodMax, possessedBy, mouthBlocks, secondPressOf, slotCooldown, statusStrength, summarizeLastRound, tonesOf, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -75,6 +75,9 @@ interface Frame {
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** A button that draws blood (OnHit.drawsBlood) or is paid for with it (VeinAbility.paysBlood): it shows the charges held. */
+const drawsOrPays = (a: Ability): boolean => (a.kind === "projectile" && !!a.onHit.drawsBlood) || (a.kind === "vein" && !!a.paysBlood);
 
 export class Hud {
   private readonly frames: Frame[] = [];
@@ -165,9 +168,11 @@ export class Hud {
         // A button with charges (AbilityCommon.uses) shows them the same way: one pip a charge, lit while it is held.
         // A tune (ProjectileAbility.melody) shows the tones held, on the button that makes it and on the one that plays it.
         const tones = a.kind === "projectile" && (a.melody || a.chord) ? melodySpec(me.champion)?.tones : undefined;
-        const rounds = mag?.rounds ?? tones ?? (a.kind === "projectile" ? a.needle?.limit : undefined);
+        // Blood (Champion.blood): on the button that draws it and on the one it pays for.
+        const blood = drawsOrPays(a) ? bloodMax(me.champion) || undefined : undefined;
+        const rounds = mag?.rounds ?? tones ?? blood ?? (a.kind === "projectile" ? a.needle?.limit : undefined);
         const ammo = rounds
-          ? `<span class="ammo${tones ? " tones" : ""}">${Array.from({ length: rounds }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
+          ? `<span class="ammo${tones ? " tones" : blood ? " blood" : ""}">${Array.from({ length: rounds }, (_, i) => `<i${mag && hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>`
           : chain
             ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
             : a.uses
@@ -497,8 +502,8 @@ export class Hud {
         // (The next status that forbids it sets its own colour again.)
         view.blocker = null;
       }
-      // While it is full the basic attack's button spits: lit like a button that is being cast.
-      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp"));
+      // While it is full the basic attack's button spits, and inside her own bat it bites: lit like a button being cast.
+      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp") || possessedBy(state, me)?.kind === "companion");
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;
@@ -534,7 +539,7 @@ export class Hud {
       }
       // Rounds in the drum, or swings of a chain (the slot has one or the other).
       const tune = a.kind === "projectile" && (a.melody || a.chord) ? tonesOf(me) : undefined;
-      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (tune ?? charges ?? me.sewing?.pins.length ?? me.ammo);
+      const pips = a.kind === "cone" && a.combo ? me.weapon.chain : (tune ?? (bloodMax(me.champion) && drawsOrPays(a) ? me.blood.charges : undefined) ?? charges ?? me.sewing?.pins.length ?? me.ammo);
       // The next swing is a chain's last (ConeAbility.combo): the slot glows, as the weapon does on the model.
       view.el.classList.toggle("primed", empowered || (a.kind === "cone" && !!a.combo && me.weapon.chain === a.combo.every - 1)
         // The chord with every tone in it.

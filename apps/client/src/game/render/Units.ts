@@ -1268,6 +1268,42 @@ function buildEfua(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus, swingAxis: "x" };
 }
 
+/**
+ * Varga, a placeholder built in code until she has a concept and a model: a tall narrow figure in a garnet robe that
+ * flares to the floor, a high collar open at the back, white hair to the waist, and a bowl of blood held out in her
+ * right hand, which is what swings and glows. From above: the white hair, the collar's two points, the red bowl.
+ */
+function buildVarga(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  const robe = M(0x8e1f38), lining = M(0x4a1020), skin = M(0xe8d3cc), hair = M(0xf3ece8), silver = M(0xaab2bb);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  add(new THREE.CylinderGeometry(0.2, 0.46, 1.15, 14), robe, 0, 0.58, 0);
+  add(new THREE.CylinderGeometry(0.47, 0.5, 0.07, 14), lining, 0, 0.05, 0);
+  add(new THREE.CylinderGeometry(0.24, 0.19, 0.42, 12), robe, 0, 1.34, 0);
+  add(new THREE.TorusGeometry(0.2, 0.03, 6, 16), silver, 0, 1.14, 0).rotation.x = Math.PI / 2;
+  add(G.sphere, robe, 0, 1.56, 0, [0.35, 0.12, 0.2]);
+  // The collar: two blades rising behind the head.
+  for (const sx of [-1, 1]) {
+    const blade = add(G.box, lining, sx * 0.2, 1.8, -0.14, [0.05, 0.5, 0.26]);
+    blade.rotation.set(-0.25, 0, -sx * 0.35);
+  }
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.18, 8), skin, 0, 1.68, 0.02);
+  add(G.sphere, skin, 0, 1.9, 0.05, [0.17, 0.21, 0.18]);
+  add(G.sphere, hair, 0, 1.96, -0.03, [0.2, 0.2, 0.2]);
+  add(G.box, hair, 0, 1.5, -0.24, [0.3, 0.9, 0.08]).rotation.x = 0.1;
+  limb(body, robe, V(-0.3, 1.54, 0), V(-0.44, 1.14, 0.1), 0.085, 0.12);
+  limb(body, skin, V(-0.44, 1.14, 0.1), V(-0.4, 0.94, 0.3), 0.05, 0.04);
+  const arm = new THREE.Group();
+  arm.position.set(0.31, 1.54, 0);
+  body.add(arm);
+  limb(arm, robe, V(0, 0, 0), V(0.14, -0.34, 0.18), 0.085, 0.12);
+  limb(arm, skin, V(0.14, -0.34, 0.18), V(0.1, -0.24, 0.5), 0.05, 0.04);
+  const focus = V(0.1, -0.1, 0.6);
+  add(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), silver, focus.x, focus.y, focus.z, [0.17, 0.13, 0.17], arm);
+  add(G.sphere, basic(0xe0304c), focus.x, focus.y, focus.z, [0.14, 0.05, 0.14], arm);
+  return { arm, focus, swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1405,7 +1441,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul, nagi: buildZari, efua: buildEfua, varga: buildVarga };
 
 /**
  * How see-through a champion is drawn for this viewer. Veiled: `ghost` for its own side, `shimmer` for an enemy whose
@@ -2614,6 +2650,27 @@ export class CompanionView {
       // stronger the light (update). Its reach is drawn on the ground while it hangs, as below.
       body.position.y = 1.8;
       this.addLightDisc();
+    } else if (kind === "bat") {
+      // A placeholder: a dark round body, two ears, two wings of a bent quad each that beat (update), red eyes none: a
+      // thing of hers, not a character. It swells as it drinks.
+      const { M, add } = builder(body, this.mats);
+      const fur = M(0x3a1420), skin = M(0xa32a42);
+      add(G.sphere, fur, 0, 0, 0, [0.17, 0.19, 0.22]);
+      for (const sx of [-1, 1]) {
+        add(G.cone, fur, sx * 0.09, 0.2, 0.06, [0.05, 0.16, 0.04]);
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.12, 0.04, 0);
+        body.add(wing);
+        add(G.box, skin, sx * 0.24, 0, 0, [0.46, 0.025, 0.34], wing).rotation.z = sx * 0.12;
+        add(G.box, skin, sx * 0.58, 0.02, -0.08, [0.3, 0.025, 0.2], wing).rotation.y = sx * 0.5;
+        this.wings.push(wing);
+      }
+      this.halo = new THREE.Mesh(G.sphere, basic(0xe0304c, 0.9));
+      this.halo.position.y = -0.14;
+      this.halo.scale.setScalar(0.001);
+      body.add(this.halo);
+      body.position.y = 1.7;
+      body.scale.setScalar(1.35);
     } else if (kind === "lanternMoth") {
       // A fat little moth whose belly is the lantern: ash-grey fur, glossy black eyes, two small wings, a foxfire
       // bulb banded with pewter under it that swells as the light grows. Its reach is drawn on the ground while it hangs.
@@ -3090,6 +3147,19 @@ export class CompanionView {
       const left = Math.hypot(c.tx - c.x, c.tz - c.z);
       this.body.position.y = standing ? 0 : Math.min(1.2, left * 0.25);
       if (this.lightRing) this.lightRing.visible = standing;
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "bat") {
+      // Quick wingbeats, and the drop under it that grows with every bite it has had. Its owner inside it, it is bigger.
+      this.body.scale.setScalar(c.mode === "ridden" ? 1.9 : 1.35);
+      this.body.position.y = 1.7 + Math.sin(time * 5 + this.seed) * 0.08;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.15 + Math.sin(time * 22 + this.seed) * 0.6)));
+      this.halo?.scale.setScalar(0.001 + 0.055 * (c.sips ?? 0));
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

@@ -11,7 +11,7 @@ const motifs = {
   pyra: plume, grakk: fang, cairn: plate, lune: curl, gochu: plume,
   quill: fang, tally: plate, hush: curl, feint: prism, gulp: curl,
   wick: plume, latch: thread, fold: prism, trill: curl, haul: curl,
-  borza: fang, ferro: plate, solara: prism, nagi: thread, efua: prism,
+  borza: fang, ferro: plate, solara: prism, nagi: thread, efua: prism, varga: curl,
 } satisfies Record<Exclude<ChampionId, "dummy">, number>;
 
 const FAN = /* glsl */ `

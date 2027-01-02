@@ -36,6 +36,9 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy, effigySpot, effigyTakes, tossCompanion } from "./companions.ts";
+import { payBlood } from "./blood.ts";
+import { lunge, possessPress } from "./possess.ts";
+import { throwVein, veinCatch } from "./vein.ts";
 import { playChord } from "./melody.ts";
 import { bigGulp, hitch, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import { jarPress } from "./jar.ts";
@@ -87,7 +90,7 @@ const committed = (u: ChampionUnit): boolean => !!u.cast && isImmaterial(u);
 /** Without a new press this is the ordinary idle check, also used by bots and held LMB.
  * Readiness, cost, and slot-specific blocks are separate checks and must pass before switching. */
 export function canAct(ctx: Pick<Ctx, "state">, u: ChampionUnit, fresh?: AbilitySlot): boolean {
-  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank || inCounter(u)) return false;
+  if (ctx.state.phase !== "fight" || u.dead || u.forced || u.leap || u.dash || u.scurry || u.possess || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.heave || u.yank || inCounter(u)) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   const active = u.cast ?? u.channel ?? u.burst;
   if (!active) return u.recovery <= 0;
@@ -333,7 +336,7 @@ function splitSummon(state: MatchState, u: ChampionUnit): boolean {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.possess || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.heave || u.yank) || u.recovery > 0;
 
 /** Extra checks for a new command after slot cooldown and status checks. An open whistle is free.
  * Commands can accompany a cast, but cannot spend the energy it reserves. A split moves its owner too. */
@@ -408,6 +411,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // Hidden in its own jar: its key again is the way out, nothing else is pressed (jar.ts).
   const hidden = jarPress(ctx, u, slot);
   if (hidden !== null) return hidden;
+  // Inside a body it lunged into: its key again lets it out, and in its bat the basic attack bites (possess.ts).
+  const possessing = possessPress(ctx, u, slot);
+  if (possessing !== null) return possessing;
   // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
   const mouth = mouthPress(ctx, u, slot);
   if (mouth !== null) return mouth;
@@ -1370,6 +1376,15 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: a.onEnemy?.onHit ?? TOUCH, visual: a.visual };
     const encore = { slot, emptyCooldown: a.emptyCooldown, ...(a.onEnemy ? { enemyCooldown: a.onEnemy.cooldown } : {}) };
     spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore });
+  },
+
+  possess(_ctx, u, a, slot) {
+    lunge(u, a, slot);
+  },
+
+  vein(ctx, u, a, slot) {
+    if (a.paysBlood && veinCatch(ctx.state, u, a)) payBlood(ctx, u);
+    throwVein(ctx, u, a, slot);
   },
 
   slowDome(ctx, u, a) {
